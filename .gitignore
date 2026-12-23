@@ -1,0 +1,46 @@
+# 系统文件
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# 编辑器与 IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 日志与临时文件
+*.log
+*.tmp
+*.bak
+
+# 导出的本地数据备份（避免误上传门店数据）
+*backup*.json
+*备份*.json
+
+# Web / Node 构建产物（如后续接入工程化）
+node_modules/
+dist/
+build/
+.env
+.env.local
+
+# iOS / Xcode（ios-swiftui/）
+DerivedData/
+*.xcworkspace/
+!default.xcworkspace
+xcuserdata/
+*.xcuserstate
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Android / Gradle（android/）
+.gradle/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+captures/

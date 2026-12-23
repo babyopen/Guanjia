@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="茶铺管家" />
+  <meta name="theme-color" content="#F4EDE6" />
+  <title>茶铺管家 · Liquid Glass</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/styles.css" />
+
+  <!-- UI 工具库（打包离线 App 时可改为本地引入） -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+<!-- 柔光折射背景 -->
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- 悬浮液态玻璃顶栏 -->
+    <header class="glass-header glass-strong">
+      <div class="flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="glass-icon-badge w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 text-white">
+            <i data-lucide="cup-soda" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-[17px] font-bold tracking-tight leading-tight truncate">茶铺管家</h1>
+            <p id="header-subtitle" class="text-[12px] truncate mt-0.5" style="color: var(--muted);">奶茶配方 · 共 4 款</p>
+          </div>
+        </div>
+        <button id="add-btn" type="button" class="btn-tap glass-pill-btn inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-[13px] font-semibold text-white shrink-0">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span id="add-btn-text">新配方</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="px-3.5 pt-3.5 space-y-3">
+      <!-- 通用液态玻璃搜索框与筛选栏 -->
+      <div id="search-filter-area" class="space-y-2">
+        <div class="search-wrap">
+          <i data-lucide="search" class="search-icon w-4 h-4"></i>
+          <input id="search-input" type="search" autocomplete="off" placeholder="搜索配方、原料或备注..." class="glass-input w-full pl-10 pr-10 py-2.5 rounded-full text-[13.5px]" />
+          <button id="search-clear" type="button" class="search-clear btn-tap hidden" aria-label="清空搜索">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <div id="filter-bar" class="filter-row"></div>
+      </div>
+
+      <!-- 配方视图 -->
+      <section id="view-recipes" class="space-y-3"></section>
+
+      <!-- 仓库视图 -->
+      <section id="view-inventory" class="space-y-3 hidden"></section>
+
+      <!-- 效期视图 -->
+      <section id="view-expiry" class="space-y-3 hidden"></section>
+
+      <!-- 我的视图（登录信息与设置） -->
+      <section id="view-profile" class="space-y-3 hidden"></section>
+    </main>
+    <input id="import-file-input" type="file" accept="application/json,.json" class="hidden" />
+
+    <!-- 悬浮胶囊底部导航栏 -->
+    <div class="bottom-nav-wrap">
+      <nav class="bottom-nav glass-strong" style="max-width: 430px;">
+        <div class="grid grid-cols-4 gap-1">
+          <button type="button" data-tab="recipes" class="tab-btn btn-tap flex flex-col items-center justify-center py-2">
+            <i data-lucide="book-open" class="w-[19px] h-[19px] mb-0.5"></i>
+            <span class="text-[11px] font-semibold">配方</span>
+          </button>
+          <button type="button" data-tab="inventory" class="tab-btn btn-tap flex flex-col items-center justify-center py-2 relative">
+            <i data-lucide="package" class="w-[19px] h-[19px] mb-0.5"></i>
+            <span class="text-[11px] font-semibold">仓库</span>
+            <span id="badge-inventory" class="hidden absolute top-1 right-3.5 min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow-sm" style="background: linear-gradient(135deg, #F05252, #C81E1E);"></span>
+          </button>
+          <button type="button" data-tab="expiry" class="tab-btn btn-tap flex flex-col items-center justify-center py-2 relative">
+            <i data-lucide="calendar-clock" class="w-[19px] h-[19px] mb-0.5"></i>
+            <span class="text-[11px] font-semibold">效期</span>
+            <span id="badge-expiry" class="hidden absolute top-1 right-3.5 min-w-[16px] h-[16px] px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow-sm" style="background: linear-gradient(135deg, #F59E0B, #D97706);"></span>
+          </button>
+          <button type="button" data-tab="profile" class="tab-btn btn-tap flex flex-col items-center justify-center py-2">
+            <i data-lucide="user-round" class="w-[19px] h-[19px] mb-0.5"></i>
+            <span class="text-[11px] font-semibold">我的</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <!-- 液态玻璃弹窗表单 -->
+  <div id="modal" class="fixed inset-0 z-40 hidden modal-backdrop flex items-end sm:items-center justify-center p-2.5 sm:p-4">
+    <div class="glass-strong sheet-anim w-full max-w-[460px] rounded-[28px] max-h-[86vh] flex flex-col overflow-hidden">
+      <div class="flex justify-center pt-2.5 pb-1 sm:hidden">
+        <div class="w-9 h-1 rounded-full" style="background: rgba(45, 30, 23, 0.18);"></div>
+      </div>
+      <div class="flex items-center justify-between px-5 py-3 border-b" style="border-color: rgba(255, 255, 255, 0.65);">
+        <h2 id="modal-title" class="text-[17px] font-bold tracking-tight">新增</h2>
+        <button id="modal-close" type="button" class="btn-tap glass-chip w-8 h-8 rounded-full flex items-center justify-center" style="color: var(--muted);">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="modal-form" class="p-5 space-y-3.5 overflow-y-auto"></form>
+    </div>
+  </div>
+
+  <!-- 液态玻璃轻提示 Toast -->
+  <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 hidden toast-anim px-4 py-2 rounded-full text-[13px] font-semibold text-white" style="background: rgba(30, 23, 19, 0.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.22); box-shadow: 0 10px 24px rgba(0,0,0,0.18);"></div>
+
+  <!-- 按职责拆分的 JS 模块：数据模型 -> 状态存储 -> 界面逻辑 -->
+  <script src="./js/data.js"></script>
+  <script src="./js/store.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
