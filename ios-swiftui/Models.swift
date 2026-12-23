@@ -1,0 +1,101 @@
+import Foundation
+
+/// 与网页端 js/data.js 中 DEFAULT_STATE 结构完全一一对应，可直接导入/导出 JSON 备份
+struct ShopState: Codable {
+    var recipes: [Recipe]
+    var inventory: [InventoryItem]
+    var batches: [ExpiryBatch]
+    var account: AccountInfo
+    var settings: AppSettings
+}
+
+struct CupVariant: Codable, Equatable {
+    var size: String
+    var ingredients: String
+    var steps: String
+}
+
+struct Recipe: Codable, Identifiable, Equatable {
+    var id: String
+    var name: String
+    var category: String
+    var size: String
+    var ingredients: String
+    var steps: String
+    /// 同类品名多杯型（中杯 / 大杯 / 霸王杯 / 自定义），可选值兼容旧版 JSON 备份
+    var variants: [CupVariant]? = nil
+
+    var resolvedVariants: [CupVariant] {
+        if let variants, !variants.isEmpty { return variants }
+        return [CupVariant(size: size, ingredients: ingredients, steps: steps)]
+    }
+}
+
+struct InventoryItem: Codable, Identifiable, Equatable {
+    var id: String
+    var name: String
+    var category: String
+    var qty: Int
+    var unit: String
+    var minQty: Int
+
+    var isLowStock: Bool { qty <= minQty }
+}
+
+struct ExpiryBatch: Codable, Identifiable, Equatable {
+    var id: String
+    var name: String
+    var storage: String
+    var expiryDate: String   // YYYY-MM-DD
+    var note: String
+
+    func daysLeft(from reference: Date = Date()) -> Int {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: reference)
+        let fmt = DateFormatter()
+        fmt.calendar = cal
+        fmt.dateFormat = "yyyy-MM-dd"
+        guard let target = fmt.date(from: expiryDate) else { return 0 }
+        return cal.dateComponents([.day], from: today, to: cal.startOfDay(for: target)).day ?? 0
+    }
+}
+
+struct AccountInfo: Codable, Equatable {
+    var loggedIn: Bool
+    var storeName: String
+    var userName: String
+    var role: String
+    var phone: String
+    /// 自定义头像 Data URL（base64 图片），可选值兼容旧版 JSON 备份
+    var avatar: String? = nil
+}
+
+struct AppSettings: Codable, Equatable {
+    var expiryWarningDays: Int
+    var ambientAnim: Bool
+    /// "auto" | "light" | "dark"，可选值保证兼容旧版 JSON 备份
+    var themeMode: String? = "auto"
+    /// 自定义配方分类列表（默认分类也可改名），可选值兼容旧版 JSON 备份
+    var recipeCategories: [String]? = nil
+    /// 自定义仓库原料分类列表（默认分类也可改名），可选值兼容旧版 JSON 备份
+    var inventoryCategories: [String]? = nil
+
+    var resolvedThemeMode: String {
+        switch themeMode {
+        case "light", "dark", "auto": return themeMode!
+        default: return "auto"
+        }
+    }
+
+    var resolvedRecipeCategories: [String] {
+        let fallback = ["奶茶系列", "鲜奶系列", "果茶系列", "纯茶奶盖", "季节限定"]
+        guard let list = recipeCategories, !list.isEmpty else { return fallback }
+        return list
+    }
+
+    var resolvedInventoryCategories: [String] {
+        let fallback = ["乳制品", "茶叶", "小料", "果酱", "包材", "糖浆"]
+        guard let list = inventoryCategories, !list.isEmpty else { return fallback }
+        return list
+    }
+}

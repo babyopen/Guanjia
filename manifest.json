@@ -1,0 +1,10 @@
+{
+  "name": "茶铺管家",
+  "short_name": "茶铺管家",
+  "description": "奶茶店配方、仓库库存与效期管理（iOS 27 液态玻璃风格）",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F4EDE6",
+  "theme_color": "#C86D2D",
+  "orientation": "portrait"
+}

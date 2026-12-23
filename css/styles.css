@@ -1,0 +1,710 @@
+/* 茶铺管家 · 主样式与 iOS 27 液态玻璃材质 */
+
+html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", "Inter", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background: #F4EDE6;
+      overflow-x: hidden;
+    }
+
+    /* 柔光环境渐变背景，让液态玻璃产生真实折射层次 */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 15% 12%, rgba(255, 214, 173, 0.85) 0%, transparent 45%),
+        radial-gradient(circle at 86% 18%, rgba(209, 232, 224, 0.78) 0%, transparent 42%),
+        radial-gradient(circle at 72% 76%, rgba(246, 206, 218, 0.68) 0%, transparent 46%),
+        radial-gradient(circle at 20% 82%, rgba(255, 236, 198, 0.82) 0%, transparent 48%),
+        linear-gradient(160deg, #FBF6F1 0%, #F1E8DF 50%, #EBE4EC 100%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(48px);
+      opacity: 0.62;
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+    .orb-1 {
+      width: 260px;
+      height: 260px;
+      top: -60px;
+      left: -40px;
+      background: radial-gradient(circle, rgba(244, 162, 97, 0.72), rgba(244, 162, 97, 0));
+    }
+    .orb-2 {
+      width: 280px;
+      height: 280px;
+      top: 18%;
+      right: -80px;
+      background: radial-gradient(circle, rgba(130, 192, 174, 0.62), rgba(130, 192, 174, 0));
+      animation-delay: -5s;
+    }
+    .orb-3 {
+      width: 250px;
+      height: 250px;
+      bottom: 8%;
+      left: -50px;
+      background: radial-gradient(circle, rgba(232, 180, 198, 0.58), rgba(232, 180, 198, 0));
+      animation-delay: -9s;
+    }
+
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to { transform: translate(22px, 18px) scale(1.08); }
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 480px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding-bottom: 108px;
+    }
+
+    /* 液态玻璃通用材质 */
+    .glass {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.34) 100%);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+        var(--glass-shadow);
+    }
+
+    .glass-strong {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.50) 100%);
+      backdrop-filter: blur(32px) saturate(210%);
+      -webkit-backdrop-filter: blur(32px) saturate(210%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.32),
+        0 18px 40px -14px rgba(74, 44, 22, 0.20),
+        0 2px 8px rgba(74, 44, 22, 0.06);
+    }
+
+    .glass-header {
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+      margin: 10px 14px 0;
+      border-radius: 26px;
+      padding: 12px 14px;
+    }
+
+    .card {
+      border-radius: 24px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(125deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0) 42%);
+    }
+
+    .glass-pill-btn {
+      background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.48);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        0 8px 20px -6px rgba(176, 86, 26, 0.52);
+    }
+
+    .glass-icon-badge {
+      background: linear-gradient(145deg, rgba(226, 134, 62, 0.95) 0%, rgba(176, 86, 26, 0.95) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow:
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
+        0 8px 18px -6px rgba(176, 86, 26, 0.45);
+    }
+
+    .glass-chip {
+      background: rgba(255, 255, 255, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .glass-input {
+      background: rgba(255, 255, 255, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: inset 0 1px 2px rgba(92, 56, 30, 0.06);
+      transition: all 0.18s ease;
+    }
+    .glass-input:focus {
+      outline: none;
+      background: rgba(255, 255, 255, 0.86);
+      border-color: rgba(200, 109, 45, 0.55);
+      box-shadow: 0 0 0 4px rgba(200, 109, 45, 0.14);
+    }
+
+    /* 悬浮胶囊底部导航栏（iOS 27 Liquid Glass 标志性设计） */
+    .bottom-nav-wrap {
+      position: fixed;
+      bottom: 14px;
+      left: 0;
+      right: 0;
+      z-index: 25;
+      display: flex;
+      justify-content: center;
+      padding: 0 16px;
+      pointer-events: none;
+    }
+
+    .bottom-nav {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 396px;
+      border-radius: 9999px;
+      padding: 6px;
+    }
+
+    .tab-btn {
+      border-radius: 9999px;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      color: rgba(58, 44, 35, 0.66);
+    }
+
+    .tab-btn.is-active {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.90) 0%, rgba(255, 255, 255, 0.58) 100%);
+      color: var(--accent-deep);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 1),
+        0 6px 16px -6px rgba(92, 56, 30, 0.22);
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 1px 4px;
+      scrollbar-width: none;
+    }
+    .filter-row::-webkit-scrollbar { display: none; }
+
+    .filter-pill {
+      white-space: nowrap;
+      border-radius: 9999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.46);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .filter-pill.is-active {
+      color: var(--accent-deep);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.68) 100%);
+      border-color: rgba(200, 109, 45, 0.36);
+      box-shadow: inset 0 1px 0 #fff, 0 6px 14px -6px rgba(92, 56, 30, 0.2);
+    }
+
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .search-clear {
+      position: absolute;
+      right: 10px;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    body.no-ambient-anim .orb {
+      animation: none !important;
+    }
+
+    .ios-switch {
+      width: 46px;
+      height: 28px;
+      border-radius: 9999px;
+      padding: 3px;
+      position: relative;
+      transition: background 0.22s ease;
+      background: rgba(120, 100, 88, 0.24);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      flex-shrink: 0;
+    }
+    .ios-switch.is-on {
+      background: linear-gradient(135deg, #E2863E 0%, #B0561A 100%);
+    }
+    .ios-switch-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translateX(0);
+    }
+    .ios-switch.is-on .ios-switch-thumb {
+      transform: translateX(18px);
+    }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+    }
+    .settings-row + .settings-row {
+      border-top: 1px solid rgba(255, 255, 255, 0.62);
+    }
+
+    .btn-tap {
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+    }
+    .btn-tap:active {
+      transform: scale(0.95);
+    }
+
+    .toast-anim {
+      animation: fadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translate(-50%, 12px) scale(0.96); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+
+    .modal-backdrop {
+      background: rgba(34, 24, 18, 0.28);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .sheet-anim {
+      animation: sheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes sheetUp {
+      from { opacity: 0; transform: translateY(24px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (min-width: 520px) {
+      .app-shell {
+        box-shadow: 0 0 60px rgba(90, 58, 35, 0.08);
+      }
+    }
+
+    /* ========== 深色液态玻璃模式（跟随系统或手动深色） ========== */
+    html[data-theme="dark"] body {
+      background: var(--bg-base);
+      color: var(--ink);
+    }
+
+    html[data-theme="dark"] .ambient-bg {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(214, 118, 48, 0.28) 0%, transparent 45%),
+        radial-gradient(circle at 86% 20%, rgba(62, 138, 120, 0.24) 0%, transparent 44%),
+        radial-gradient(circle at 72% 78%, rgba(168, 92, 124, 0.22) 0%, transparent 46%),
+        radial-gradient(circle at 20% 82%, rgba(186, 128, 62, 0.20) 0%, transparent 48%),
+        linear-gradient(160deg, #16110E 0%, #120E0D 50%, #141016 100%);
+    }
+
+    html[data-theme="dark"] .orb {
+      opacity: 0.42;
+    }
+
+    html[data-theme="dark"] .glass {
+      background: linear-gradient(135deg, rgba(44, 35, 30, 0.62) 0%, rgba(28, 22, 19, 0.46) 100%);
+      border-color: var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+        var(--glass-shadow);
+    }
+
+    html[data-theme="dark"] .glass-strong {
+      background: linear-gradient(145deg, rgba(50, 40, 34, 0.78) 0%, rgba(26, 20, 17, 0.66) 100%);
+      border-color: rgba(255, 255, 255, 0.20);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+        0 18px 42px -14px rgba(0, 0, 0, 0.62);
+    }
+
+    html[data-theme="dark"] .card::before {
+      background: linear-gradient(125deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 42%);
+    }
+
+    html[data-theme="dark"] .glass-chip {
+      background: rgba(255, 255, 255, 0.10);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: var(--ink);
+    }
+
+    html[data-theme="dark"] .glass-input {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: var(--ink);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+    html[data-theme="dark"] .glass-input::placeholder {
+      color: rgba(245, 236, 228, 0.44);
+    }
+    html[data-theme="dark"] .glass-input:focus {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(224, 138, 72, 0.65);
+      box-shadow: 0 0 0 4px rgba(224, 138, 72, 0.18);
+    }
+
+    html[data-theme="dark"] .tab-btn {
+      color: rgba(245, 236, 228, 0.62);
+    }
+    html[data-theme="dark"] .tab-btn.is-active {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.09) 100%);
+      color: var(--accent-deep);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        0 6px 16px -6px rgba(0, 0, 0, 0.48);
+    }
+
+    html[data-theme="dark"] .filter-pill {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.15);
+      color: var(--muted);
+    }
+    html[data-theme="dark"] .filter-pill.is-active {
+      color: var(--accent-deep);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.10) 100%);
+      border-color: rgba(224, 138, 72, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 14px -6px rgba(0, 0, 0, 0.4);
+    }
+
+    html[data-theme="dark"] .search-clear {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: var(--ink);
+    }
+
+    html[data-theme="dark"] .settings-row + .settings-row {
+      border-top-color: var(--divider);
+    }
+
+    html[data-theme="dark"] .ios-switch {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    html[data-theme="dark"] .modal-backdrop {
+      background: rgba(0, 0, 0, 0.56);
+    }
+
+    html[data-theme="dark"] .border-t,
+    html[data-theme="dark"] .border-b {
+      border-color: var(--divider) !important;
+    }
+
+    html[data-theme="dark"] select option {
+      background: #211A16;
+      color: #F5ECE4;
+    }
+
+    html[data-theme="dark"] .recipe-ingredients-box {
+      background: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(255, 255, 255, 0.14) !important;
+    }
+
+    @media (min-width: 520px) {
+      html[data-theme="dark"] .app-shell {
+        box-shadow: 0 0 60px rgba(0, 0, 0, 0.42);
+      }
+    }
+
+    /* 配方卡片 · 可点击杯型切换胶囊（无 hover，移动端优先） */
+    .cup-size-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .cup-size-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-right: 2px;
+    }
+    .cup-size-pill {
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.44);
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      transition: transform 0.14s ease, background 0.18s ease, color 0.18s ease;
+    }
+    .cup-size-pill:active {
+      transform: scale(0.95);
+    }
+    .cup-size-pill.is-active {
+      color: #FFFFFF;
+      background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
+      border-color: rgba(255, 255, 255, 0.46);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 10px -4px rgba(176, 86, 26, 0.5);
+    }
+    html[data-theme="dark"] .cup-size-pill {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: var(--muted);
+    }
+    html[data-theme="dark"] .cup-size-pill.is-active {
+      color: #FFFFFF;
+      background: linear-gradient(145deg, rgba(224, 138, 72, 0.94) 0%, rgba(182, 92, 32, 0.92) 100%);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .variant-editor-card {
+      background: rgba(255, 255, 255, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.66);
+      border-radius: 18px;
+      padding: 12px;
+    }
+    html[data-theme="dark"] .variant-editor-card {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    /* ========== 「我的」页面分组排版与自适应 ========== */
+    .profile-section-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      padding: 0 8px;
+      color: var(--muted);
+    }
+
+    .settings-select {
+      min-width: 108px;
+      padding: 7px 12px;
+    }
+
+    #view-profile:not(.hidden) {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    #view-profile > * {
+      margin-top: 0 !important;
+    }
+
+    /* 手机与平板竖屏：按使用频率垂直排列 */
+    #view-profile > :nth-child(1) { order: 1; }
+    #view-profile > :nth-child(2) { order: 2; }
+    #view-profile > .profile-group-general { order: 3; }
+    #view-profile > .profile-group-category { order: 4; }
+    #view-profile > .profile-group-data { order: 5; }
+    #view-profile > .profile-hint-note { order: 6; }
+
+    /* ========== 全端响应式布局（手机 / 平板 / 电脑） ========== */
+    .app-shell {
+      width: 100%;
+      max-width: 520px;
+      padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .glass-header {
+      margin: calc(10px + env(safe-area-inset-top, 0px)) 14px 0;
+    }
+
+    .bottom-nav-wrap {
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* 平板竖屏/横屏（>= 640px） */
+    @media (min-width: 640px) {
+      .app-shell {
+        max-width: 860px;
+        padding-left: 12px;
+        padding-right: 12px;
+        box-shadow: none !important;
+      }
+
+      .glass-header {
+        margin: 14px 14px 0;
+        padding: 14px 20px;
+      }
+
+      main {
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+      }
+
+      #view-recipes:not(.hidden) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+      }
+
+      #view-inventory:not(.hidden),
+      #view-expiry:not(.hidden) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        align-items: stretch;
+      }
+
+      /* 仓库与效期卡片统一高度与内部对齐 */
+      #view-inventory > article.card {
+        min-height: 108px;
+        height: 100%;
+        display: flex;
+        align-items: center;
+      }
+
+      #view-expiry > article.card {
+        min-height: 118px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      #view-recipes > *,
+      #view-inventory > *,
+      #view-expiry > * {
+        margin-top: 0 !important;
+      }
+
+      /* 统计栏、一键复制补货清单与空状态提示跨整行显示 */
+      #view-inventory > .grid,
+      #view-inventory > [data-action="copy-restock"],
+      #view-expiry > .grid,
+      #view-recipes > .text-center,
+      #view-inventory > .text-center,
+      #view-expiry > .text-center {
+        grid-column: 1 / -1;
+      }
+
+      /* 「我的」页面与顶栏同宽自适应 */
+      #view-profile {
+        max-width: none;
+        width: 100%;
+      }
+
+      .bottom-nav {
+        max-width: 480px !important;
+      }
+
+      #modal > div {
+        max-width: 540px !important;
+      }
+    }
+
+    /* 桌面电脑 / 大屏平板（>= 1024px） */
+    @media (min-width: 1024px) {
+      .app-shell {
+        max-width: 1180px;
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+      }
+
+      #search-filter-area:not(.hidden) {
+        display: grid;
+        grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+        align-items: center;
+        gap: 14px;
+      }
+
+      #search-filter-area > * {
+        margin-top: 0 !important;
+      }
+
+      #view-recipes:not(.hidden) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      #view-inventory:not(.hidden),
+      #view-expiry:not(.hidden) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      /* 桌面双栏均衡排布：左列（账号+统计+分类设置），右列（常规与外观+数据管理），底部提示居中跨列 */
+      #view-profile:not(.hidden) {
+        max-width: none;
+        display: grid;
+        grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+        gap: 18px 20px;
+        align-items: start;
+      }
+
+      #view-profile > :nth-child(1) {
+        grid-column: 1;
+        grid-row: 1;
+      }
+
+      #view-profile > :nth-child(2) {
+        grid-column: 1;
+        grid-row: 2;
+      }
+
+      #view-profile > .profile-group-category {
+        grid-column: 1;
+        grid-row: 3;
+      }
+
+      #view-profile > .profile-group-general {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+      }
+
+      #view-profile > .profile-group-data {
+        grid-column: 2;
+        grid-row: 3;
+      }
+
+      #view-profile > .profile-hint-note {
+        grid-column: 1 / -1;
+        grid-row: 4;
+        text-align: center;
+        padding-top: 4px;
+      }
+
+      .bottom-nav {
+        max-width: 540px !important;
+        padding: 7px 10px;
+      }
+
+      #modal > div {
+        max-width: 600px !important;
+      }
+    }

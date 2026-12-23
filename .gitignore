@@ -1,0 +1,27 @@
+# macOS 系统文件
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Xcode / iOS
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# Android / Gradle
+.gradle/
+local.properties
+*.iml
+.idea/
+
+# 环境与密钥
+.env
+.env.*
+*.keystore
+*.jks
+
+# 日志与临时文件
+*.log
+npm-debug.log*
