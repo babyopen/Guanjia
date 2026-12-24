@@ -15,7 +15,8 @@ struct ProfileView: View {
     @State private var includePrinterSecret = false
     @State private var showImporter = false
     @State private var showImportModeDialog = false
-    @State private var pendingImportData: Data?
+    @State private var pendingImport: PendingImportFile?
+    @State private var pendingImportError: String?
     @State private var showResetConfirm = false
     @State private var showAbout = false
     @State private var showUpdateSheet = false
@@ -278,42 +279,45 @@ struct ProfileView: View {
             AppUpdateSheet()
                 .presentationCornerRadius(32)
         }
-        .fileImporter(
-            isPresented: $showImporter,
-            allowedContentTypes: [.json, .plainText, .text, .data],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                guard let url = urls.first else {
-                    store.showToast("未选中任何文件", isError: true)
-                    return
-                }
-                let didAccess = url.startAccessingSecurityScopedResource()
-                defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
-                do {
-                    let data = try Data(contentsOf: url)
-                    pendingImportData = data
-                    // 等待系统文件选择器收起动画结束后再弹出确认框，避免弹窗被吞掉
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 250_000_000)
-                        showImportModeDialog = true
-                    }
-                } catch {
-                    store.showToast("读取文件失败：\(error.localizedDescription)", isError: true)
-                }
-            case .failure(let error):
-                store.showToast("选择文件失败：\(error.localizedDescription)", isError: true)
+        .sheet(isPresented: $showImporter, onDismiss: {
+            if let err = pendingImportError {
+                pendingImportError = nil
+                store.showToast(err, isError: true)
+            } else if pendingImport != nil {
+                showImportModeDialog = true
             }
+        }) {
+            JSONDocumentPicker { result in
+                switch result {
+                case .success(let file):
+                    pendingImport = file
+                    pendingImportError = nil
+                case .failure(let error):
+                    pendingImport = nil
+                    pendingImportError = "读取文件失败：\(error.localizedDescription)"
+                }
+                showImporter = false
+            } onCancel: {
+                pendingImport = nil
+                pendingImportError = nil
+                showImporter = false
+            }
+            .ignoresSafeArea()
         }
-        .confirmationDialog("选择导入方式", isPresented: $showImportModeDialog) {
+        .alert("选择导入方式", isPresented: $showImportModeDialog, presenting: pendingImport) { file in
             Button("合并导入（保留本地已有项）") {
-                if let data = pendingImportData { _ = store.importJSON(data, merge: true) }
+                _ = store.importJSON(file.data, merge: true)
+                pendingImport = nil
             }
             Button("覆盖恢复（替换为备份内容）", role: .destructive) {
-                if let data = pendingImportData { _ = store.importJSON(data, merge: false) }
+                _ = store.importJSON(file.data, merge: false)
+                pendingImport = nil
             }
-            Button("取消", role: .cancel) {}
+            Button("取消", role: .cancel) {
+                pendingImport = nil
+            }
+        } message: { file in
+            Text("已读取「\(file.name)」（\(file.formattedSize)），请选择如何恢复到本机。")
         }
         .alert("确定重置为默认示范数据？", isPresented: $showResetConfirm) {
             Button("取消", role: .cancel) {}
@@ -947,6 +951,69 @@ struct AppUpdateSheet: View {
             }
         } catch {
             state = .failed("无法连接更新服务：\(error.localizedDescription)")
+        }
+    }
+}
+
+// MARK: - 原生 UIDocumentPicker（asCopy: true 规避 iOS 26 最近项目与侧载权限问题）
+
+private struct PendingImportFile {
+    let name: String
+    let data: Data
+
+    var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)
+    }
+}
+
+private struct JSONDocumentPicker: UIViewControllerRepresentable {
+    let onComplete: (Result<PendingImportFile, Error>) -> Void
+    let onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onComplete: onComplete, onCancel: onCancel)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        var types: [UTType] = [.json, .plainText, .text]
+        if let jsonExt = UTType(filenameExtension: "json"), !types.contains(jsonExt) {
+            types.insert(jsonExt, at: 0)
+        }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.shouldShowFileExtensions = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let onComplete: (Result<PendingImportFile, Error>) -> Void
+        let onCancel: () -> Void
+
+        init(onComplete: @escaping (Result<PendingImportFile, Error>) -> Void, onCancel: @escaping () -> Void) {
+            self.onComplete = onComplete
+            self.onCancel = onCancel
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else {
+                onComplete(.failure(NSError(domain: "ChapuImport", code: -1, userInfo: [NSLocalizedDescriptionKey: "未选中任何文件"])))
+                return
+            }
+            let didAccess = url.startAccessingSecurityScopedResource()
+            defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                onComplete(.success(PendingImportFile(name: url.lastPathComponent, data: data)))
+            } catch {
+                onComplete(.failure(error))
+            }
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onCancel()
         }
     }
 }
