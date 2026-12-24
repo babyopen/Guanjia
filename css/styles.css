@@ -184,15 +184,15 @@ html, body {
     }
 
     .glass-pill-btn {
-      background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
+      background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
       border: none;
-      box-shadow: 0 8px 20px -6px rgba(176, 86, 26, 0.48);
+      box-shadow: 0 8px 20px -6px rgba(176, 86, 26, 0.35);
     }
 
     .glass-icon-badge {
-      background: linear-gradient(145deg, rgba(226, 134, 62, 0.95) 0%, rgba(176, 86, 26, 0.95) 100%);
+      background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
       border: none;
-      box-shadow: 0 8px 18px -6px rgba(176, 86, 26, 0.42);
+      box-shadow: 0 8px 18px -6px rgba(176, 86, 26, 0.32);
     }
 
     .glass-chip {
@@ -426,7 +426,7 @@ html, body {
       display: flex;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(145deg, rgba(220, 128, 56, 0.95) 0%, rgba(176, 86, 26, 0.93) 100%);
+      background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
       color: #FFFFFF;
       border: 1px solid rgba(255, 255, 255, 0.45);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 6px 14px -6px rgba(176, 86, 26, 0.55);
@@ -515,7 +515,7 @@ html, body {
       flex-shrink: 0;
     }
     .ios-switch.is-on {
-      background: linear-gradient(135deg, #E2863E 0%, #B0561A 100%);
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
     }
     .ios-switch-thumb {
       width: 20px;
@@ -780,7 +780,7 @@ html, body {
     }
     .cup-size-pill.is-active {
       color: #FFFFFF;
-      background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
+      background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
       border: none;
       box-shadow: 0 4px 10px -4px rgba(176, 86, 26, 0.45);
     }
@@ -827,12 +827,27 @@ html, body {
     /* 手机与平板竖屏：按使用频率垂直排列 */
     #view-profile > :nth-child(1) { order: 1; }
     #view-profile > :nth-child(2) { order: 2; }
-    #view-profile > .profile-group-tools { order: 3; }
-    #view-profile > .profile-group-general { order: 4; }
-    #view-profile > .profile-group-category { order: 5; }
-    #view-profile > .profile-group-printer { order: 6; }
-    #view-profile > .profile-group-data { order: 7; }
-    #view-profile > .profile-group-about { order: 8; }
+    #view-profile > .profile-group-general { order: 3; }
+    #view-profile > .profile-group-category { order: 4; }
+    #view-profile > .profile-group-printer { order: 5; }
+    #view-profile > .profile-group-data { order: 6; }
+    #view-profile > .profile-group-about { order: 7; }
+
+    /* 自定义主题色圆形色块 */
+    .accent-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+      padding: 0;
+      flex-shrink: 0;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .accent-swatch.is-active {
+      box-shadow: 0 0 0 2px var(--ink), 0 3px 8px rgba(0, 0, 0, 0.22);
+      transform: scale(1.1);
+    }
 
     /* ========== 全端响应式布局（手机 / 平板 / 电脑） ========== */
     .app-shell {
@@ -1038,19 +1053,14 @@ html, body {
         grid-row: 3;
       }
 
-      #view-profile > .profile-group-tools {
+      #view-profile > .profile-group-printer {
         grid-column: 1 / -1;
         grid-row: 4;
       }
 
-      #view-profile > .profile-group-printer {
-        grid-column: 1 / -1;
-        grid-row: 5;
-      }
-
       #view-profile > .profile-group-about {
         grid-column: 1 / -1;
-        grid-row: 6;
+        grid-row: 5;
       }
 
       .bottom-nav-default,
@@ -1227,7 +1237,7 @@ html, body {
       border: none;
     }
     .ai-msg-bubble.is-user {
-      background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
+      background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
       border: 1px solid rgba(255, 255, 255, 0.42);
       color: #FFFFFF;
       border-top-right-radius: 8px;
@@ -1343,7 +1353,7 @@ html, body {
       box-shadow: inset 0 0 0 1.5px rgba(245, 236, 228, 0.32);
     }
     .expiry-radio-row.is-active .expiry-radio-dot {
-      background: linear-gradient(145deg, rgba(220, 128, 56, 0.96) 0%, rgba(176, 86, 26, 0.94) 100%);
+      background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
       box-shadow: 0 4px 10px -4px rgba(176, 86, 26, 0.5);
     }
     .expiry-radio-row.is-active .expiry-radio-dot::after {
@@ -1369,7 +1379,7 @@ html, body {
     }
     .expiry-unit-pill.is-active {
       color: #FFFFFF;
-      background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
+      background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
       box-shadow: 0 4px 10px -4px rgba(176, 86, 26, 0.45);
     }
     #expiry-duration-controls.is-disabled {

@@ -219,6 +219,28 @@ function escapeHtml(str) {
 
     const __systemDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
+    function adjustHexBrightness(hex, factor) {
+      const m = /^#([0-9a-fA-F]{6})$/.exec(String(hex || '').trim());
+      if (!m) return '';
+      const num = parseInt(m[1], 16);
+      const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+      const r = clamp(((num >> 16) & 255) * factor);
+      const g = clamp(((num >> 8) & 255) * factor);
+      const b = clamp((num & 255) * factor);
+      return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    function mixHexWithWhite(hex, ratio) {
+      const m = /^#([0-9a-fA-F]{6})$/.exec(String(hex || '').trim());
+      if (!m) return '';
+      const num = parseInt(m[1], 16);
+      const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+      const r = clamp(((num >> 16) & 255) + (255 - ((num >> 16) & 255)) * ratio);
+      const g = clamp(((num >> 8) & 255) + (255 - ((num >> 8) & 255)) * ratio);
+      const b = clamp((num & 255) + (255 - (num & 255)) * ratio);
+      return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
     function applyTheme() {
       const mode = getThemeMode();
       const useDark = mode === 'dark' || (mode === 'auto' && Boolean(__systemDarkQuery && __systemDarkQuery.matches));
@@ -227,6 +249,18 @@ function escapeHtml(str) {
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) {
         metaTheme.setAttribute('content', useDark ? '#120E0C' : '#F4EDE6');
+      }
+      const accent = typeof sanitizeAccentColor === 'function'
+        ? sanitizeAccentColor(state.settings && state.settings.accentColor)
+        : '';
+      if (accent) {
+        const displayAccent = useDark ? mixHexWithWhite(accent, 0.16) : accent;
+        const deepAccent = useDark ? mixHexWithWhite(accent, 0.34) : adjustHexBrightness(accent, 0.78);
+        document.documentElement.style.setProperty('--accent', displayAccent);
+        document.documentElement.style.setProperty('--accent-deep', deepAccent);
+      } else {
+        document.documentElement.style.removeProperty('--accent');
+        document.documentElement.style.removeProperty('--accent-deep');
       }
       const bgLayer = document.getElementById('custom-bg-layer');
       const safeBg = sanitizeAvatarUrl(state.settings && state.settings.customBg);

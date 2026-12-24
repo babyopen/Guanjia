@@ -329,6 +329,7 @@ const DEFAULT_STATE = {
     expiryWarningDays: 2,
     ambientAnim: true,
     themeMode: 'auto',
+    accentColor: '',
     customBg: '',
     recipeCategories: ['奶茶系列', '鲜奶系列', '果茶系列', '纯茶奶盖', '季节限定'],
     inventoryCategories: ['乳制品', '茶叶', '小料', '果酱', '包材', '糖浆'],

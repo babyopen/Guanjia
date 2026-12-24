@@ -95,6 +95,11 @@ function sanitizeAvatarDataUrl(src) {
   return /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(val) ? val : '';
 }
 
+function sanitizeAccentColor(raw) {
+  const val = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(val) ? val.toUpperCase() : '';
+}
+
 function sanitizeState(parsed) {
   if (!parsed || !Array.isArray(parsed.recipes) || !Array.isArray(parsed.inventory) || !Array.isArray(parsed.batches)) {
     return null;
@@ -179,6 +184,7 @@ function sanitizeState(parsed) {
       expiryWarningDays: Number.isFinite(warnRaw) && warnRaw >= 1 ? Math.round(warnRaw) : DEFAULT_STATE.settings.expiryWarningDays,
       ambientAnim: rawSettings.ambientAnim !== false,
       themeMode: themeRaw === 'light' || themeRaw === 'dark' || themeRaw === 'auto' ? themeRaw : 'auto',
+      accentColor: sanitizeAccentColor(rawSettings.accentColor),
       customBg: sanitizeAvatarDataUrl(rawSettings.customBg),
       recipeCategories: sanitizeRecipeCategories(rawSettings.recipeCategories),
       inventoryCategories: sanitizeInventoryCategories(rawSettings.inventoryCategories),

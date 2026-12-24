@@ -132,6 +132,36 @@
                 <button type="button" data-action="pick-bg-image" class="btn-tap glass-chip px-2.5 py-1.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">选择图片</button>
               </div>
             </div>
+
+            <div class="settings-row relative z-10 flex-wrap">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: var(--accent-deep);">
+                  <i data-lucide="palette" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">自定义主题色</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+                ${[
+                  { hex: '', color: '#C86D2D', label: '默认琥珀' },
+                  { hex: '#2F7D5B', color: '#2F7D5B', label: '茶韵青' },
+                  { hex: '#3B6FD8', color: '#3B6FD8', label: '海盐蓝' },
+                  { hex: '#C2416C', color: '#C2416C', label: '洛神粉' },
+                  { hex: '#6D4CC2', color: '#6D4CC2', label: '香芋紫' },
+                  { hex: '#4A433D', color: '#4A433D', label: '焙茶灰' }
+                ].map(p => {
+                  const cur = sanitizeAccentColor(state.settings && state.settings.accentColor);
+                  const active = cur === p.hex;
+                  return `<button type="button" data-accent-preset="${p.hex}" title="${p.label}" aria-label="${p.label}" class="accent-swatch btn-tap ${active ? 'is-active' : ''}" style="background:${p.color};"></button>`;
+                }).join('')}
+                <label class="accent-picker-btn btn-tap glass-chip px-2 py-1 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer" style="color: var(--accent-deep);" title="自选颜色">
+                  <span>自选</span>
+                  <input id="setting-accent-color" type="color" value="${sanitizeAccentColor(state.settings && state.settings.accentColor) || '#C86D2D'}" class="sr-only" />
+                </label>
+                ${sanitizeAccentColor(state.settings && state.settings.accentColor) ? `<button type="button" id="reset-accent-btn" class="btn-tap glass-chip px-2 py-1 rounded-full text-[11.5px] font-semibold" style="color: var(--muted);">恢复默认</button>` : ''}
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -290,38 +320,48 @@
         </div>
       `;
 
-      const toolsGroup = `
-        <div class="profile-group-tools space-y-1.5">
-          <p class="profile-section-title">门店工具</p>
-          <div class="card glass overflow-hidden">
-            <button type="button" data-action="open-kb" class="settings-row w-full text-left btn-tap relative z-10">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: #B45309;">
-                  <i data-lucide="chef-hat" class="w-4 h-4"></i>
-                </div>
-                <div class="min-w-0">
-                  <p class="text-[14px] font-semibold">备料</p>
-                </div>
-              </div>
-              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
-            </button>
+      container.innerHTML = accountCard + statsCard + generalSettingsGroup + categorySettingsGroup + printerGroup + dataSettingsGroup + aboutGroup;
 
-            <button type="button" data-action="open-ai" class="settings-row w-full text-left btn-tap relative z-10">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(237, 233, 254, 0.88); color: #6D28D9;">
-                  <i data-lucide="sparkles" class="w-4 h-4"></i>
-                </div>
-                <div class="min-w-0">
-                  <p class="text-[14px] font-semibold">AI 门店助手</p>
-                </div>
-              </div>
-              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
-            </button>
-          </div>
-        </div>
-      `;
+      container.querySelectorAll('[data-accent-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const hex = sanitizeAccentColor(btn.getAttribute('data-accent-preset'));
+          state.settings.accentColor = hex;
+          saveState();
+          applyTheme();
+          renderProfile();
+          showToast(hex ? '已更换主题色' : '已恢复默认主题色');
+        });
+      });
 
-      container.innerHTML = accountCard + statsCard + toolsGroup + generalSettingsGroup + categorySettingsGroup + printerGroup + dataSettingsGroup + aboutGroup;
+      const accentInput = document.getElementById('setting-accent-color');
+      if (accentInput) {
+        accentInput.addEventListener('input', (e) => {
+          const hex = sanitizeAccentColor(e.target.value);
+          if (!hex) return;
+          state.settings.accentColor = hex;
+          applyTheme();
+        });
+        accentInput.addEventListener('change', (e) => {
+          const hex = sanitizeAccentColor(e.target.value);
+          if (!hex) return;
+          state.settings.accentColor = hex;
+          saveState();
+          applyTheme();
+          renderProfile();
+          showToast('已更换主题色');
+        });
+      }
+
+      const resetAccentBtn = document.getElementById('reset-accent-btn');
+      if (resetAccentBtn) {
+        resetAccentBtn.addEventListener('click', () => {
+          state.settings.accentColor = '';
+          saveState();
+          applyTheme();
+          renderProfile();
+          showToast('已恢复默认主题色');
+        });
+      }
 
       const themeSelect = document.getElementById('setting-theme-mode');
       if (themeSelect) {

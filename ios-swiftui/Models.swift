@@ -358,6 +358,7 @@ struct AppSettings: Codable, Equatable {
     var expiryWarningDays: Int
     var ambientAnim: Bool
     var themeMode: String // "auto" | "light" | "dark"
+    var accentColor: String
     var customBg: String
     var recipeCategories: [String]
     var inventoryCategories: [String]
@@ -369,6 +370,7 @@ struct AppSettings: Codable, Equatable {
         expiryWarningDays: Int = 2,
         ambientAnim: Bool = true,
         themeMode: String = "auto",
+        accentColor: String = "",
         customBg: String = "",
         recipeCategories: [String] = ShopState.defaultRecipeCategories,
         inventoryCategories: [String] = ShopState.defaultInventoryCategories,
@@ -379,6 +381,7 @@ struct AppSettings: Codable, Equatable {
         self.expiryWarningDays = expiryWarningDays
         self.ambientAnim = ambientAnim
         self.themeMode = themeMode
+        self.accentColor = accentColor
         self.customBg = customBg
         self.recipeCategories = recipeCategories
         self.inventoryCategories = inventoryCategories
@@ -387,7 +390,7 @@ struct AppSettings: Codable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case expiryWarningMinutes, expiryWarningDays, ambientAnim, themeMode
+        case expiryWarningMinutes, expiryWarningDays, ambientAnim, themeMode, accentColor
         case customBg, recipeCategories, inventoryCategories, prepCategories, printer
     }
 
@@ -398,6 +401,7 @@ struct AppSettings: Codable, Equatable {
         expiryWarningMinutes = try c.decodeIfPresent(Int.self, forKey: .expiryWarningMinutes) ?? 60
         ambientAnim = try c.decodeIfPresent(Bool.self, forKey: .ambientAnim) ?? true
         themeMode = try c.decodeIfPresent(String.self, forKey: .themeMode) ?? "auto"
+        accentColor = try c.decodeIfPresent(String.self, forKey: .accentColor) ?? ""
         customBg = try c.decodeIfPresent(String.self, forKey: .customBg) ?? ""
         recipeCategories = try c.decodeIfPresent([String].self, forKey: .recipeCategories) ?? ShopState.defaultRecipeCategories
         inventoryCategories = try c.decodeIfPresent([String].self, forKey: .inventoryCategories) ?? ShopState.defaultInventoryCategories

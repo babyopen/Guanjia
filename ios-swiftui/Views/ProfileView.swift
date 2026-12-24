@@ -5,8 +5,6 @@ import UniformTypeIdentifiers
 struct ProfileView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.colorScheme) private var scheme
-    @Binding var showPrep: Bool
-    @Binding var showAI: Bool
 
     @State private var showAccountSheet = false
     @State private var showPrinterSheet = false
@@ -123,18 +121,6 @@ struct ProfileView: View {
                     statCard(label: "效期批次", value: store.state.batches.count)
                 }
 
-                // 门店工具
-                VStack(spacing: 0) {
-                    menuRow(icon: "list.clipboard", color: .orange, title: "备料") {
-                        showPrep = true
-                    }
-                    Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "sparkles", color: .purple, title: "AI 门店助手") {
-                        showAI = true
-                    }
-                }
-                .contentCard(cornerRadius: 22)
-
                 // 常规与外观
                 VStack(spacing: 0) {
                     HStack {
@@ -194,6 +180,75 @@ struct ProfileView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
                             .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
+                        }
+                    }
+                    .padding(14)
+
+                    Divider().padding(.leading, 44).opacity(0.35)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 10) {
+                            Label("自定义主题色", systemImage: "paintpalette")
+                                .font(.subheadline.weight(.medium))
+                            Spacer()
+                            if !store.state.settings.accentColor.isEmpty {
+                                Button("恢复默认") {
+                                    store.state.settings.accentColor = ""
+                                    store.showToast("已恢复默认主题色")
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppTheme.brand(for: scheme))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
+                            }
+                            ColorPicker(
+                                "",
+                                selection: Binding(
+                                    get: { AppTheme.brand(for: scheme) },
+                                    set: { newColor in
+                                        let hex = newColor.toHexString
+                                        if !hex.isEmpty {
+                                            store.state.settings.accentColor = hex
+                                        }
+                                    }
+                                ),
+                                supportsOpacity: false
+                            )
+                            .labelsHidden()
+                        }
+
+                        HStack(spacing: 10) {
+                            ForEach([
+                                (hex: "", color: Color(red: 0.784, green: 0.427, blue: 0.176), label: "默认琥珀"),
+                                (hex: "#2F7D5B", color: Color(red: 0.184, green: 0.490, blue: 0.357), label: "茶韵青"),
+                                (hex: "#3B6FD8", color: Color(red: 0.231, green: 0.435, blue: 0.847), label: "海盐蓝"),
+                                (hex: "#C2416C", color: Color(red: 0.761, green: 0.255, blue: 0.424), label: "洛神粉"),
+                                (hex: "#6D4CC2", color: Color(red: 0.427, green: 0.298, blue: 0.761), label: "香芋紫"),
+                                (hex: "#4A433D", color: Color(red: 0.290, green: 0.263, blue: 0.239), label: "焙茶灰")
+                            ], id: \.hex) { preset in
+                                let isSelected = AppTheme.sanitizeHex(store.state.settings.accentColor) == preset.hex
+                                Button {
+                                    store.state.settings.accentColor = preset.hex
+                                    store.showToast(preset.hex.isEmpty ? "已恢复默认主题色" : "已更换主题色")
+                                } label: {
+                                    Circle()
+                                        .fill(preset.color)
+                                        .frame(width: 24, height: 24)
+                                        .overlay(
+                                            Circle()
+                                                .strokeBorder(Color.white, lineWidth: isSelected ? 2 : 0)
+                                        )
+                                        .overlay(
+                                            Circle()
+                                                .stroke(preset.color.opacity(0.65), lineWidth: isSelected ? 2 : 0)
+                                                .padding(-3)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(preset.label)
+                            }
+                            Spacer()
                         }
                     }
                     .padding(14)

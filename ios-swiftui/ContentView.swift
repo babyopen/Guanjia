@@ -127,7 +127,7 @@ struct ContentView: View {
             .badge(store.expiryAlertCount)
 
             Tab(MainTab.profile.title, systemImage: MainTab.profile.systemImage, value: MainTab.profile) {
-                ProfileView(showPrep: $showPrep, showAI: $showAI)
+                ProfileView()
                     .background { AmbientBackgroundView() }
             }
 
@@ -165,7 +165,7 @@ struct ContentView: View {
                 case .expiry:
                     ExpiryView(searchText: $expirySearch, selectedFilter: $expiryFilter)
                 case .profile, .ai:
-                    ProfileView(showPrep: $showPrep, showAI: $showAI)
+                    ProfileView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -57,7 +57,10 @@ private enum KeychainHelper {
 @MainActor
 final class ShopStore: ObservableObject {
     @Published var state: ShopState {
-        didSet { scheduleSave() }
+        didSet {
+            AppTheme.customAccentHex = state.settings.accentColor
+            scheduleSave()
+        }
     }
     @Published var toast: ToastMessage?
     @Published var messages: [ChatMessage] = [
@@ -98,8 +101,10 @@ final class ShopStore: ObservableObject {
             }
             self.lastSavedUKey = decoded.settings.printer.ukey
             self.lastSavedBg = decoded.settings.customBg
+            AppTheme.customAccentHex = decoded.settings.accentColor
             self.state = decoded
         } else {
+            AppTheme.customAccentHex = ""
             self.state = ShopState.defaultState
         }
         self.isBootstrapping = false

@@ -3,8 +3,22 @@ import SwiftUI
 // MARK: - 主题色板与设计令牌（对齐 DESIGN_GUIDELINES.md）
 
 enum AppTheme {
+    static var customAccentHex: String = ""
+
+    static func sanitizeHex(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard trimmed.count == 7, trimmed.hasPrefix("#") else { return "" }
+        let hexPart = trimmed.dropFirst()
+        guard hexPart.allSatisfy({ $0.isHexDigit }) else { return "" }
+        return trimmed
+    }
+
     static func brand(for scheme: ColorScheme) -> Color {
-        scheme == .dark
+        let clean = sanitizeHex(customAccentHex)
+        if !clean.isEmpty, let custom = Color(hex: clean, scheme: scheme) {
+            return custom
+        }
+        return scheme == .dark
             ? Color(red: 0.878, green: 0.541, blue: 0.282) // #E08A48
             : Color(red: 0.784, green: 0.427, blue: 0.176) // #C86D2D
     }
@@ -25,6 +39,33 @@ enum AppTheme {
 
     static func statusSuccess(for scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.38, green: 0.82, blue: 0.56) : Color(red: 0.13, green: 0.54, blue: 0.31)
+    }
+}
+
+extension Color {
+    init?(hex: String, scheme: ColorScheme = .light) {
+        let clean = AppTheme.sanitizeHex(hex)
+        guard !clean.isEmpty, let value = UInt64(clean.dropFirst(), radix: 16) else { return nil }
+        var r = Double((value >> 16) & 0xFF) / 255.0
+        var g = Double((value >> 8) & 0xFF) / 255.0
+        var b = Double(value & 0xFF) / 255.0
+        if scheme == .dark {
+            // 深色模式下略微提亮以保障对比度
+            r = r + (1.0 - r) * 0.16
+            g = g + (1.0 - g) * 0.16
+            b = b + (1.0 - b) * 0.16
+        }
+        self.init(red: r, green: g, blue: b)
+    }
+
+    var toHexString: String {
+        let uiColor = UIColor(self)
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+        guard uiColor.getRed(&r, green: &g, blue: &b, alpha: &a) else { return "" }
+        return String(format: "#%02X%02X%02X", Int(round(r * 255)), Int(round(g * 255)), Int(round(b * 255)))
     }
 }
 
