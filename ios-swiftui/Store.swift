@@ -224,7 +224,7 @@ final class ShopStore: ObservableObject {
             switch DateHelper.expiryInfo(for: batch, warnMinutes: warn).status {
             case .expired: expired += 1
             case .soon: soon += 1
-            case .ok: break
+            case .ok, .invalid: break
             }
         }
         return (expired, soon)

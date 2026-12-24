@@ -93,6 +93,7 @@ data class AppSettings(
     val expiryWarningDays: Int = 2,
     val ambientAnim: Boolean = true,
     val themeMode: String = "auto", // "auto" | "light" | "dark"
+    val accentColor: String? = null, // 自定义主题色 #RRGGBB，兼容旧版备份
     val customBg: String? = null, // 自定义全局背景图 Data URL，兼容旧版备份
     val printer: PrinterSettings? = null, // 飞鹅云标签打印机配置，兼容旧版备份
     val recipeCategories: List<String>? = null, // 自定义配方分类（默认分类也可改名）
