@@ -8,6 +8,7 @@ data class ShopState(
     val recipes: List<Recipe>,
     val inventory: List<InventoryItem>,
     val batches: List<ExpiryBatch>,
+    val sopDocs: List<SopDoc>? = null, // 门店 SOP 知识库文档，兼容旧版备份
     val account: AccountInfo,
     val settings: AppSettings
 )
@@ -25,11 +26,22 @@ data class Recipe(
     val size: String,
     val ingredients: String,
     val steps: String,
-    val variants: List<CupVariant>? = null // 中杯 / 大杯 / 霸王杯 / 自定义，兼容旧版备份
+    val variants: List<CupVariant>? = null, // 中杯 / 大杯 / 霸王杯 / 自定义，兼容旧版备份
+    val favorite: Boolean? = null // 收藏标记，兼容旧版备份
 ) {
     val resolvedVariants: List<CupVariant>
         get() = if (!variants.isNullOrEmpty()) variants else listOf(CupVariant(size, ingredients, steps))
 }
+
+/// 门店 SOP 知识库文档
+data class SopDoc(
+    val id: String,
+    val title: String,
+    val category: String,
+    val summary: String,
+    val content: String,
+    val updatedAt: String // YYYY-MM-DD
+)
 
 data class InventoryItem(
     val id: String,
@@ -63,6 +75,8 @@ data class AppSettings(
     val expiryWarningDays: Int,
     val ambientAnim: Boolean,
     val themeMode: String = "auto", // "auto" | "light" | "dark"
+    val customBg: String? = null, // 自定义全局背景图 Data URL，兼容旧版备份
+    val printer: PrinterSettings? = null, // 飞鹅云标签打印机配置，兼容旧版备份
     val recipeCategories: List<String>? = null, // 自定义配方分类（默认分类也可改名）
     val inventoryCategories: List<String>? = null // 自定义仓库原料分类（默认分类也可改名）
 ) {
@@ -80,3 +94,16 @@ data class AppSettings(
             listOf("乳制品", "茶叶", "小料", "果酱", "包材", "糖浆")
         }
 }
+
+/// 飞鹅云标签打印机配置
+data class PrinterSettings(
+    val enabled: Boolean,
+    val apiUrl: String,
+    val user: String,
+    val ukey: String,
+    val sn: String,
+    val paperWidth: Int,
+    val paperHeight: Int,
+    val direction: Int,
+    val copies: Int
+)

@@ -19,13 +19,17 @@ const LEGACY_SIZE_MAP = {
 
 let state = loadState();
 let activeTab = 'recipes';
+let lastMainTab = 'recipes';
 let expandedRecipeId = 'r1';
+let expandedKbId = 'sop1';
 let searchQuery = '';
 let selectedSizes = {}; // { [recipeId]: variant.size } 仅用于当前界面切换，不破坏旧备份结构
+let aiMessages = [];
 let filters = {
   recipes: '全部',
   inventory: '全部',
-  expiry: '全部'
+  expiry: '全部',
+  kb: '全部'
 };
 
 function cleanCupSizeLabel(raw) {
@@ -108,7 +112,8 @@ function sanitizeState(parsed) {
         ...normalizeRecipe(r),
         id: String(r.id || createId('r')),
         name: String(r.name || '').trim() || '未命名配方',
-        category: String(r.category || '奶茶系列').trim() || '奶茶系列'
+        category: String(r.category || '奶茶系列').trim() || '奶茶系列',
+        favorite: Boolean(r.favorite)
       })),
     inventory: parsed.inventory
       .filter(item => item && typeof item === 'object')
@@ -129,6 +134,18 @@ function sanitizeState(parsed) {
         expiryDate: String(b.expiryDate || '').trim(),
         note: String(b.note || '').trim()
       })),
+    sopDocs: Array.isArray(parsed.sopDocs)
+      ? parsed.sopDocs
+          .filter(doc => doc && typeof doc === 'object')
+          .map(doc => ({
+            id: String(doc.id || createId('sop')),
+            title: String(doc.title || '').trim() || '未命名文档',
+            category: String(doc.category || DEFAULT_SOP_CATEGORIES[0]).trim() || DEFAULT_SOP_CATEGORIES[0],
+            summary: String(doc.summary || '').trim(),
+            content: String(doc.content || '').trim(),
+            updatedAt: String(doc.updatedAt || offsetDate(0)).trim()
+          }))
+      : JSON.parse(JSON.stringify(DEFAULT_STATE.sopDocs || [])),
     account: {
       ...DEFAULT_STATE.account,
       ...rawAccount,
@@ -265,6 +282,9 @@ function loadState() {
     console.warn('[chapu] 读取本地状态失败，已回退默认数据:', e);
   }
   const result = loaded || JSON.parse(JSON.stringify(DEFAULT_STATE));
+  if (!Array.isArray(result.sopDocs)) {
+    result.sopDocs = JSON.parse(JSON.stringify(DEFAULT_STATE.sopDocs || []));
+  }
   const legacyBg = sanitizeAvatarDataUrl(result.settings && result.settings.customBg);
   const dedicatedBg = readCustomBgFromLocalStorage();
   if (dedicatedBg) {
@@ -599,4 +619,121 @@ function printExpiryLabel(batch, printerInput, copiesOverride) {
     content,
     times: String(times)
   }, cfg);
+}
+
+
+/* ========== 本地离线 AI 助手问答引擎（直接读取门店实时数据） ========== */
+function getSopDocs() {
+  if (!Array.isArray(state.sopDocs)) {
+    state.sopDocs = JSON.parse(JSON.stringify(DEFAULT_STATE.sopDocs || []));
+  }
+  return state.sopDocs;
+}
+
+function buildLocalAiReply(rawQuestion) {
+  const q = String(rawQuestion || '').trim();
+  const low = q.toLowerCase();
+  if (!q) {
+    return '你想查哪款配方、补货原料、临期批次还是 SOP 流程？直接告诉我关键词就行。';
+  }
+
+  // 1. 效期 / 临期 / 过期
+  if (/(效期|过期|临期|到期|保质|快坏)/.test(low)) {
+    const warnDays = getWarnDays();
+    const expired = [];
+    const soon = [];
+    state.batches.forEach(b => {
+      const d = getDaysLeft(b.expiryDate);
+      if (d === null) return;
+      if (d < 0) expired.push(`${b.name}（已过期 ${Math.abs(d)} 天，${b.storage}）`);
+      else if (d === 0) soon.push(`${b.name}（今天到期，${b.storage}）`);
+      else if (d <= warnDays) soon.push(`${b.name}（剩 ${d} 天，${b.storage}）`);
+    });
+    const parts = [];
+    if (expired.length > 0) {
+      parts.push(`已过期 ${expired.length} 项（请立即报废）：\n${expired.map(x => `• ${x}`).join('\n')}`);
+    }
+    if (soon.length > 0) {
+      parts.push(`临期（≤${warnDays}天）${soon.length} 项：\n${soon.map(x => `• ${x}`).join('\n')}`);
+    }
+    if (parts.length === 0) {
+      return `当前共 ${state.batches.length} 条效期记录，暂时没有已过期或临期（≤${warnDays}天）的原料，状态良好。`;
+    }
+    return parts.join('\n\n');
+  }
+
+  // 2. 缺货 / 补货 / 库存
+  if (/(缺货|补货|库存|仓库|进货|不够|买什么)/.test(low)) {
+    const lowItems = state.inventory.filter(i => Number(i.qty) <= Number(i.minQty));
+    if (lowItems.length === 0) {
+      return `目前仓库共 ${state.inventory.length} 种原料，全部高于警戒值，暂时无需补货。`;
+    }
+    const lines = lowItems.map(i => {
+      const suggest = Math.max(1, Number(i.minQty) * 2 - Number(i.qty));
+      return `• ${i.name}：剩 ${i.qty}${i.unit}（警戒 ${i.minQty}${i.unit}，建议补 ${suggest}${i.unit}）`;
+    });
+    return `当前共有 ${lowItems.length} 项原料偏低需要补货：\n${lines.join('\n')}\n\n提示：去「仓库」页点击「一键复制缺货补货清单」可直接粘到微信发采购。`;
+  }
+
+  // 3. 收藏配方
+  if (/(收藏|喜欢|常用|星标|红心)/.test(low)) {
+    const favs = state.recipes.filter(r => Boolean(r.favorite));
+    if (favs.length === 0) {
+      return '你还没有收藏任何配方。在「配方」页点击饮品卡片右上角的爱心图标即可收藏，筛选栏点「仅看收藏」可快速查看。';
+    }
+    return `你已收藏 ${favs.length} 款配方：\n${favs.map(r => `• ${r.name}（${r.category}）`).join('\n')}`;
+  }
+
+  // 4. 打印机 / 飞鹅
+  if (/(打印|飞鹅|贴纸|标签|小票)/.test(low)) {
+    const cfg = getPrinterSettings();
+    const ready = Boolean(cfg.user && cfg.ukey && cfg.sn);
+    if (ready) {
+      return `飞鹅标签打印机已配置（SN：${cfg.sn}，尺寸 ${cfg.paperWidth}×${cfg.paperHeight}mm，默认 ${cfg.copies} 份）。\n在「效期」页任意批次卡片点击「打印」即可直接出效期贴。`;
+    }
+    return '飞鹅标签打印机尚未配置。请到「我的 → 打印与设备 → 飞鹅标签打印机」填写 USER、UKEY 与 SN 后即可打印效期贴。';
+  }
+
+  // 5. 门店统计 / 概况
+  if (/(统计|概况|汇总|总览|多少)/.test(low)) {
+    const favCount = state.recipes.filter(r => Boolean(r.favorite)).length;
+    const lowCount = state.inventory.filter(i => Number(i.qty) <= Number(i.minQty)).length;
+    const alertCount = state.batches.filter(b => {
+      const d = getDaysLeft(b.expiryDate);
+      return d !== null && d <= getWarnDays();
+    }).length;
+    return `当前门店数据总览：\n• 配方：${state.recipes.length} 款（收藏 ${favCount} 款）\n• 仓库原料：${state.inventory.length} 种（需补货 ${lowCount} 项）\n• 效期批次：${state.batches.length} 条（临期/过期 ${alertCount} 项）\n• SOP 文档：${getSopDocs().length} 篇`;
+  }
+
+  // 6. 精准匹配某款配方
+  const hitRecipe = state.recipes.find(r => low.includes(String(r.name || '').toLowerCase()) || String(r.name || '').toLowerCase().includes(low));
+  if (hitRecipe) {
+    const v = getActiveVariant(hitRecipe);
+    return `【${hitRecipe.name}】· ${hitRecipe.category}（${v.size}）\n\n原料配比：\n${v.ingredients}\n\n制作步骤：\n${v.steps}`;
+  }
+
+  // 7. 匹配 SOP 文档
+  const docs = getSopDocs();
+  const hitDoc = docs.find(doc =>
+    [doc.title, doc.category, doc.summary, doc.content].some(field =>
+      String(field || '').toLowerCase().includes(low)
+    )
+  ) || docs.find(doc => {
+    const keywords = ['泡茶', '茶汤', '珍珠', '熬煮', '清洁', '消毒', '打烊', '新人', '培训', '上新', '新品', '效期', '贴标', 'sop', '备料', '开店'];
+    return keywords.some(kw => low.includes(kw) && `${doc.title} ${doc.category} ${doc.summary} ${doc.content}`.toLowerCase().includes(kw));
+  });
+  if (hitDoc) {
+    return `【SOP · ${hitDoc.category}】${hitDoc.title}\n${hitDoc.summary ? hitDoc.summary + '\n' : ''}\n${hitDoc.content}`;
+  }
+
+  // 8. 原料或配方模糊匹配
+  const fuzzyRecipes = state.recipes.filter(r => {
+    const blob = [r.name, r.category, ...getRecipeVariants(r).map(v => v.ingredients)].join(' ').toLowerCase();
+    return blob.includes(low);
+  });
+  if (fuzzyRecipes.length > 0) {
+    return `找到 ${fuzzyRecipes.length} 款相关配方：\n${fuzzyRecipes.map(r => `• ${r.name}（${r.category}）`).join('\n')}\n\n想看具体配比，可以直接输入饮品全称。`;
+  }
+
+  return `当前为离线本地助手，暂时没找到与「${q}」直接匹配的数据。\n\n你可以试试问我：\n• 今天哪些快过期？\n• 哪些原料需要补货？\n• 我收藏了哪些配方？\n• 黑糖珍珠鲜奶怎么做？\n• 清洁消毒 SOP`;
 }

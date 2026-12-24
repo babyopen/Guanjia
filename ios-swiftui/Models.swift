@@ -5,6 +5,8 @@ struct ShopState: Codable {
     var recipes: [Recipe]
     var inventory: [InventoryItem]
     var batches: [ExpiryBatch]
+    /// 门店 SOP 知识库文档，可选值兼容旧版 JSON 备份
+    var sopDocs: [SopDoc]? = nil
     var account: AccountInfo
     var settings: AppSettings
 }
@@ -24,11 +26,24 @@ struct Recipe: Codable, Identifiable, Equatable {
     var steps: String
     /// 同类品名多杯型（中杯 / 大杯 / 霸王杯 / 自定义），可选值兼容旧版 JSON 备份
     var variants: [CupVariant]? = nil
+    /// 收藏标记，可选值兼容旧版 JSON 备份
+    var favorite: Bool? = nil
 
     var resolvedVariants: [CupVariant] {
         if let variants, !variants.isEmpty { return variants }
         return [CupVariant(size: size, ingredients: ingredients, steps: steps)]
     }
+}
+
+/// 门店 SOP 知识库文档
+struct SopDoc: Codable, Identifiable, Equatable {
+    var id: String
+    var title: String
+    var category: String
+    var summary: String
+    var content: String
+    /// YYYY-MM-DD
+    var updatedAt: String
 }
 
 struct InventoryItem: Codable, Identifiable, Equatable {
@@ -75,6 +90,10 @@ struct AppSettings: Codable, Equatable {
     var ambientAnim: Bool
     /// "auto" | "light" | "dark"，可选值保证兼容旧版 JSON 备份
     var themeMode: String? = "auto"
+    /// 自定义全局背景图 Data URL，可选值兼容旧版 JSON 备份
+    var customBg: String? = nil
+    /// 飞鹅云标签打印机配置，可选值兼容旧版 JSON 备份
+    var printer: PrinterSettings? = nil
     /// 自定义配方分类列表（默认分类也可改名），可选值兼容旧版 JSON 备份
     var recipeCategories: [String]? = nil
     /// 自定义仓库原料分类列表（默认分类也可改名），可选值兼容旧版 JSON 备份
@@ -98,4 +117,17 @@ struct AppSettings: Codable, Equatable {
         guard let list = inventoryCategories, !list.isEmpty else { return fallback }
         return list
     }
+}
+
+/// 飞鹅云标签打印机配置
+struct PrinterSettings: Codable, Equatable {
+    var enabled: Bool
+    var apiUrl: String
+    var user: String
+    var ukey: String
+    var sn: String
+    var paperWidth: Int
+    var paperHeight: Int
+    var direction: Int
+    var copies: Int
 }

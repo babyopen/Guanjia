@@ -80,14 +80,20 @@ function escapeHtml(str) {
         searchInput.placeholder = '搜索饮品名、原料或制作步骤...';
       } else if (activeTab === 'inventory') {
         searchInput.placeholder = '搜索原料名或分类...';
+      } else if (activeTab === 'kb') {
+        searchInput.placeholder = '搜索 SOP 标题、分类或正文...';
       } else {
         searchInput.placeholder = '搜索批次名、保存方式或备注...';
       }
       clearBtn.classList.toggle('hidden', !searchQuery);
 
       const options = activeTab === 'recipes'
-        ? ['全部', ...getRecipeCategories()]
-        : (activeTab === 'inventory' ? ['全部', '仅看缺货', ...getInventoryCategories()] : (FILTER_OPTIONS[activeTab] || ['全部']));
+        ? ['全部', '仅看收藏', ...getRecipeCategories()]
+        : (activeTab === 'inventory'
+          ? ['全部', '仅看缺货', ...getInventoryCategories()]
+          : (activeTab === 'kb'
+            ? ['全部', ...DEFAULT_SOP_CATEGORIES]
+            : (FILTER_OPTIONS[activeTab] || ['全部'])));
       const current = filters[activeTab] || '全部';
       bar.innerHTML = options.map(opt => {
         const isActive = opt === current;
@@ -125,8 +131,17 @@ function escapeHtml(str) {
       const addBtn = document.getElementById('add-btn');
       const addBtnText = document.getElementById('add-btn-text');
       const addBtnIcon = addBtn.querySelector('i');
+      const kbEntryBtn = document.getElementById('kb-entry-btn');
+      const clearAiBtn = document.getElementById('clear-ai-btn');
+      const logoIcon = document.getElementById('header-logo-icon');
+
+      if (kbEntryBtn) kbEntryBtn.classList.toggle('hidden', activeTab !== 'recipes');
+      if (clearAiBtn) clearAiBtn.classList.toggle('hidden', activeTab !== 'ai' || aiMessages.length === 0);
+      if (logoIcon) logoIcon.setAttribute('data-lucide', activeTab === 'ai' ? 'sparkles' : (activeTab === 'kb' ? 'library' : 'cup-soda'));
+
       if (activeTab === 'recipes') {
-        subtitle.textContent = `奶茶配方 · 共 ${state.recipes.length} 款`;
+        const favCount = state.recipes.filter(r => Boolean(r.favorite)).length;
+        subtitle.textContent = `奶茶配方 · 共 ${state.recipes.length} 款${favCount > 0 ? ` · 收藏 ${favCount}` : ''}`;
         addBtnText.textContent = '新配方';
         addBtn.classList.remove('hidden');
         if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
@@ -140,6 +155,14 @@ function escapeHtml(str) {
         addBtnText.textContent = '记效期';
         addBtn.classList.remove('hidden');
         if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
+      } else if (activeTab === 'kb') {
+        subtitle.textContent = `SOP 知识库 · 共 ${getSopDocs().length} 篇`;
+        addBtnText.textContent = '新文档';
+        addBtn.classList.remove('hidden');
+        if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
+      } else if (activeTab === 'ai') {
+        subtitle.textContent = 'AI 助手 · 本地实时读取门店数据';
+        addBtn.classList.add('hidden');
       } else {
         subtitle.textContent = state.account.loggedIn ? `${state.account.storeName} · ${state.account.role}` : '未登录 · 点击卡片登录';
         addBtn.classList.add('hidden');
@@ -148,6 +171,22 @@ function escapeHtml(str) {
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.toggle('is-active', btn.dataset.tab === activeTab);
       });
+
+      const navWrap = document.getElementById('bottom-nav-wrap');
+      if (navWrap) {
+        navWrap.classList.toggle('is-ai-mode', activeTab === 'ai');
+      }
+      const backIcon = document.getElementById('ai-back-icon');
+      if (backIcon) {
+        const iconMap = {
+          recipes: 'book-open',
+          inventory: 'package',
+          expiry: 'calendar-clock',
+          profile: 'user-round',
+          kb: 'library'
+        };
+        backIcon.setAttribute('data-lucide', iconMap[lastMainTab] || 'book-open');
+      }
     }
 
     function renderRecipes() {
@@ -160,7 +199,7 @@ function escapeHtml(str) {
       const q = searchQuery.trim().toLowerCase();
       const cat = filters.recipes;
       const filtered = state.recipes.filter(r => {
-        const matchCat = cat === '全部' || r.category === cat;
+        const matchCat = cat === '全部' || (cat === '仅看收藏' ? Boolean(r.favorite) : r.category === cat);
         const vList = getRecipeVariants(r);
         const matchQ = !q || [r.name, r.category, r.size, ...vList.flatMap(v => [v.size, v.ingredients, v.steps])].some(v => String(v || '').toLowerCase().includes(q));
         return matchCat && matchQ;
@@ -192,9 +231,14 @@ function escapeHtml(str) {
                   ${pillsHtml}
                 </div>
               </div>
-              <button type="button" data-action="toggle-recipe" data-id="${escapeHtml(r.id)}" aria-label="${expanded ? '收起配方' : '展开配方'}" class="btn-tap glass-chip w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="color: var(--muted);">
-                <i data-lucide="${expanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-action="toggle-favorite" data-id="${escapeHtml(r.id)}" aria-label="${r.favorite ? '取消收藏' : '收藏配方'}" class="fav-btn btn-tap glass-chip w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${r.favorite ? 'is-fav' : ''}">
+                  <i data-lucide="heart" class="w-4 h-4"></i>
+                </button>
+                <button type="button" data-action="toggle-recipe" data-id="${escapeHtml(r.id)}" aria-label="${expanded ? '收起配方' : '展开配方'}" class="btn-tap glass-chip w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="color: var(--muted);">
+                  <i data-lucide="${expanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
+                </button>
+              </div>
             </div>
             ${expanded ? `
               <div class="px-4 pb-4 pt-3 border-t space-y-3 relative z-10" style="border-color: rgba(255, 255, 255, 0.62);">
@@ -683,13 +727,46 @@ function escapeHtml(str) {
         </div>
       `;
 
+      const toolsGroup = `
+        <div class="profile-group-tools space-y-1.5">
+          <p class="profile-section-title">门店工具</p>
+          <div class="card glass overflow-hidden">
+            <button type="button" data-action="open-kb" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: #B45309;">
+                  <i data-lucide="library" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">SOP 知识库</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">泡茶、备料、清洁消毒与新人培训规范（共 ${getSopDocs().length} 篇）</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+
+            <button type="button" data-action="open-ai" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(237, 233, 254, 0.88); color: #6D28D9;">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">AI 门店助手</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">随时查询配方、缺货清单、临期批次与 SOP 流程</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
       const profileHintNote = `
         <p class="profile-hint-note text-[11.5px] px-2 leading-relaxed" style="color: var(--muted);">
           提示：当前版本所有登录信息与业务数据均保存在本机浏览器中（演示模式，无云端密码校验）。后续接入云端后即可支持多台手机实时同步。
         </p>
       `;
 
-      container.innerHTML = accountCard + statsCard + generalSettingsGroup + categorySettingsGroup + printerGroup + dataSettingsGroup + aboutGroup + profileHintNote;
+      container.innerHTML = accountCard + statsCard + toolsGroup + generalSettingsGroup + categorySettingsGroup + printerGroup + dataSettingsGroup + aboutGroup + profileHintNote;
 
       const themeSelect = document.getElementById('setting-theme-mode');
       if (themeSelect) {
@@ -1253,21 +1330,208 @@ function escapeHtml(str) {
       }
     }
 
+    function enterAiMode() {
+      if (activeTab !== 'ai') {
+        lastMainTab = activeTab;
+      }
+      activeTab = 'ai';
+      render();
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      setTimeout(() => {
+        const input = document.getElementById('ai-bottom-input');
+        if (input && window.matchMedia && !window.matchMedia('(pointer: coarse)').matches) {
+          input.focus();
+        }
+      }, 160);
+    }
+
+    function exitAiMode() {
+      activeTab = lastMainTab || 'recipes';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function sendAiMessage(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      aiMessages.push({ role: 'user', text: clean });
+      aiMessages.push({ role: 'ai', text: buildLocalAiReply(clean) });
+      render();
+      setTimeout(() => {
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      }, 40);
+    }
+
+    function renderKb() {
+      const container = document.getElementById('view-kb');
+      if (!container) return;
+      const docs = getSopDocs();
+      if (docs.length === 0) {
+        container.innerHTML = `<div class="card glass p-7 text-center text-sm" style="color: var(--muted);">还没有 SOP 文档，点击右上角「新文档」开始沉淀吧。</div>`;
+        return;
+      }
+      const q = searchQuery.trim().toLowerCase();
+      const cat = filters.kb || '全部';
+      const filtered = docs.filter(doc => {
+        const matchCat = cat === '全部' || doc.category === cat;
+        const matchQ = !q || [doc.title, doc.category, doc.summary, doc.content].some(v => String(v || '').toLowerCase().includes(q));
+        return matchCat && matchQ;
+      });
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="card glass p-7 text-center text-sm" style="color: var(--muted);">没有找到匹配的 SOP 文档，换个关键词试试。</div>`;
+        return;
+      }
+      container.innerHTML = filtered.map(doc => {
+        const expanded = expandedKbId === doc.id;
+        return `
+          <article class="card glass">
+            <div class="p-4 flex items-start justify-between gap-3 relative z-10">
+              <button type="button" data-action="toggle-kb" data-id="${escapeHtml(doc.id)}" class="min-w-0 flex-1 text-left">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-[15.5px] font-bold tracking-tight">${escapeHtml(doc.title)}</h3>
+                  <span class="glass-chip text-[11px] px-2.5 py-0.5 rounded-full font-semibold" style="color: var(--accent-deep);">${escapeHtml(doc.category)}</span>
+                </div>
+                ${doc.summary ? `<p class="text-[12.5px] mt-1 leading-relaxed" style="color: var(--muted);">${escapeHtml(doc.summary)}</p>` : ''}
+              </button>
+              <button type="button" data-action="toggle-kb" data-id="${escapeHtml(doc.id)}" aria-label="${expanded ? '收起文档' : '展开文档'}" class="btn-tap glass-chip w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="color: var(--muted);">
+                <i data-lucide="${expanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
+              </button>
+            </div>
+            ${expanded ? `
+              <div class="px-4 pb-4 pt-3 border-t space-y-3 relative z-10" style="border-color: rgba(255, 255, 255, 0.62);">
+                <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5" style="background: rgba(255, 255, 255, 0.52); border: 1px solid rgba(255, 255, 255, 0.72);">${escapeHtml(doc.content)}</div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <span class="text-[11.5px]" style="color: var(--muted);">更新于 ${escapeHtml(doc.updatedAt || offsetDate(0))}</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" data-action="edit-kb" data-id="${escapeHtml(doc.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: var(--accent-deep);">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i> 编辑
+                    </button>
+                    <button type="button" data-action="delete-kb" data-id="${escapeHtml(doc.id)}" class="btn-tap inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72); border: 1px solid rgba(255, 255, 255, 0.75);">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 删除
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openKbModal(doc) {
+      const isEdit = Boolean(doc);
+      const title = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      if (!title || !form) return;
+
+      form.dataset.mode = isEdit ? 'edit-kb' : 'create-kb';
+      if (isEdit) {
+        form.dataset.editId = doc.id;
+      } else {
+        delete form.dataset.editId;
+      }
+      title.textContent = isEdit ? '编辑 SOP 文档' : '新建 SOP 文档';
+      form.innerHTML = `
+        <div>
+          <label class="field-label">文档标题 *</label>
+          <input name="title" required value="${isEdit ? escapeHtml(doc.title) : ''}" placeholder="例如：芒果切配与冷藏规范" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">所属分类</label>
+          ${renderSelectShell({
+            name: 'category',
+            selected: isEdit ? doc.category : DEFAULT_SOP_CATEGORIES[0],
+            options: DEFAULT_SOP_CATEGORIES
+          })}
+        </div>
+        <div>
+          <label class="field-label">摘要说明</label>
+          <input name="summary" value="${isEdit ? escapeHtml(doc.summary || '') : ''}" placeholder="一句话概括本篇 SOP 重点" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">操作步骤 / 正文 *</label>
+          <textarea name="content" rows="6" required placeholder="1. ...
+2. ...
+3. ..." class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[13.5px]">${isEdit ? escapeHtml(doc.content || '') : ''}</textarea>
+        </div>
+        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存修改' : '保存文档'}</button>
+      `;
+      showModal();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function openEditKbModal(id) {
+      const doc = getSopDocs().find(d => d.id === id);
+      if (doc) openKbModal(doc);
+    }
+
+    function renderAi() {
+      const container = document.getElementById('view-ai');
+      if (!container) return;
+      const quickList = [
+        '今天哪些快过期？',
+        '哪些原料需要补货？',
+        '我收藏了哪些配方？',
+        '门店数据总览',
+        '清洁消毒 SOP',
+        '黑糖珍珠熬煮规范'
+      ];
+      const quickHtml = quickList.map(q =>
+        `<button type="button" data-action="ai-quick" data-q="${escapeHtml(q)}" class="filter-pill btn-tap">${escapeHtml(q)}</button>`
+      ).join('');
+
+      if (aiMessages.length === 0) {
+        container.innerHTML = `
+          <div class="card glass p-5 space-y-3">
+            <div class="flex items-center gap-3 relative z-10">
+              <div class="glass-icon-badge w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0">
+                <i data-lucide="sparkles" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-[16px] font-bold">茶铺 AI 门店助手</h2>
+                <p class="text-[12px] mt-0.5" style="color: var(--muted);">直接读取本机配方、仓库、效期与 SOP（离线可用）</p>
+              </div>
+            </div>
+            <p class="text-[13px] leading-relaxed relative z-10" style="color: var(--muted);">点下方快捷问题直接查，或在底部输入栏问我任何关于饮品配比、临期预警、补货清单或操作规范的问题。</p>
+            <div class="ai-quick-row relative z-10">${quickHtml}</div>
+          </div>
+        `;
+        return;
+      }
+
+      const msgsHtml = aiMessages.map(m => `
+        <div class="ai-msg-row ${m.role === 'user' ? 'is-user' : 'is-ai'}">
+          <div class="ai-msg-bubble ${m.role === 'user' ? 'is-user' : 'is-ai'}">${escapeHtml(m.text)}</div>
+        </div>
+      `).join('');
+
+      container.innerHTML = `
+        <div class="ai-quick-row">${quickHtml}</div>
+        ${msgsHtml}
+      `;
+    }
+
     function render() {
       applyTheme();
       document.body.classList.toggle('no-ambient-anim', state.settings && state.settings.ambientAnim === false);
-      document.getElementById('search-filter-area').classList.toggle('hidden', activeTab === 'profile');
+      document.getElementById('search-filter-area').classList.toggle('hidden', activeTab === 'profile' || activeTab === 'ai');
       document.getElementById('view-recipes').classList.toggle('hidden', activeTab !== 'recipes');
       document.getElementById('view-inventory').classList.toggle('hidden', activeTab !== 'inventory');
       document.getElementById('view-expiry').classList.toggle('hidden', activeTab !== 'expiry');
+      document.getElementById('view-kb').classList.toggle('hidden', activeTab !== 'kb');
+      document.getElementById('view-ai').classList.toggle('hidden', activeTab !== 'ai');
       document.getElementById('view-profile').classList.toggle('hidden', activeTab !== 'profile');
 
-      if (activeTab !== 'profile') {
+      if (activeTab !== 'profile' && activeTab !== 'ai') {
         renderFilterBar();
       }
       renderRecipes();
       renderInventory();
       renderExpiry();
+      renderKb();
+      renderAi();
       renderProfile();
       updateBadgesAndHeader();
 
@@ -1406,6 +1670,9 @@ function escapeHtml(str) {
       } else if (activeTab === 'inventory') {
         openInventoryModal(null);
         return;
+      } else if (activeTab === 'kb') {
+        openKbModal(null);
+        return;
       } else {
         openExpiryModal(null);
         return;
@@ -1439,10 +1706,53 @@ function escapeHtml(str) {
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         activeTab = btn.dataset.tab;
+        lastMainTab = activeTab;
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
+
+    const __kbEntryBtn = document.getElementById('kb-entry-btn');
+    if (__kbEntryBtn) {
+      __kbEntryBtn.addEventListener('click', () => {
+        lastMainTab = activeTab !== 'ai' && activeTab !== 'kb' ? activeTab : lastMainTab;
+        activeTab = 'kb';
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    const __clearAiBtn = document.getElementById('clear-ai-btn');
+    if (__clearAiBtn) {
+      __clearAiBtn.addEventListener('click', () => {
+        aiMessages = [];
+        render();
+        showToast('已清空对话记录');
+      });
+    }
+
+    const __aiFabBtn = document.getElementById('ai-fab-btn');
+    if (__aiFabBtn) {
+      __aiFabBtn.addEventListener('click', enterAiMode);
+    }
+
+    const __aiBackBtn = document.getElementById('ai-back-btn');
+    if (__aiBackBtn) {
+      __aiBackBtn.addEventListener('click', exitAiMode);
+    }
+
+    const __aiBottomForm = document.getElementById('ai-bottom-form');
+    if (__aiBottomForm) {
+      __aiBottomForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('ai-bottom-input');
+        if (!input) return;
+        const text = String(input.value || '').trim();
+        if (!text) return;
+        input.value = '';
+        sendAiMessage(text);
+      });
+    }
 
     document.getElementById('add-btn').addEventListener('click', openModal);
     document.getElementById('modal-close').addEventListener('click', closeModal);
@@ -1889,6 +2199,53 @@ function escapeHtml(str) {
         return;
       }
 
+      if (mode === 'edit-kb') {
+        const editId = e.target.dataset.editId;
+        const target = getSopDocs().find(d => d.id === editId);
+        const docTitle = String(fd.get('title') || '').trim();
+        if (!docTitle) {
+          showToast('文档标题不能为空');
+          return;
+        }
+        if (target) {
+          target.title = docTitle;
+          target.category = String(fd.get('category') || target.category);
+          target.summary = String(fd.get('summary') || '').trim();
+          target.content = String(fd.get('content') || '').trim();
+          target.updatedAt = offsetDate(0);
+          expandedKbId = target.id;
+          saveState();
+          closeModal();
+          render();
+          showToast('SOP 文档已更新');
+        }
+        delete e.target.dataset.editId;
+        return;
+      }
+
+      if (mode === 'create-kb') {
+        const docTitle = String(fd.get('title') || '').trim();
+        if (!docTitle) {
+          showToast('文档标题不能为空');
+          return;
+        }
+        const docId = createId('sop');
+        getSopDocs().unshift({
+          id: docId,
+          title: docTitle,
+          category: String(fd.get('category') || DEFAULT_SOP_CATEGORIES[0]),
+          summary: String(fd.get('summary') || '').trim(),
+          content: String(fd.get('content') || '').trim(),
+          updatedAt: offsetDate(0)
+        });
+        expandedKbId = docId;
+        saveState();
+        closeModal();
+        render();
+        showToast('已添加 SOP 文档');
+        return;
+      }
+
       if (mode === 'edit-recipe') {
         const editId = e.target.dataset.editId;
         const target = state.recipes.find(r => r.id === editId);
@@ -2035,6 +2392,46 @@ function escapeHtml(str) {
           selectedSizes[id] = size;
           expandedRecipeId = id;
           render();
+        }
+      } else if (action === 'toggle-favorite') {
+        const target = state.recipes.find(r => r.id === id);
+        if (target) {
+          target.favorite = !Boolean(target.favorite);
+          saveState();
+          render();
+          showToast(target.favorite ? `已收藏「${target.name}」` : `已取消收藏「${target.name}」`);
+        }
+      } else if (action === 'toggle-kb') {
+        expandedKbId = expandedKbId === id ? null : id;
+        render();
+      } else if (action === 'edit-kb') {
+        openEditKbModal(id);
+      } else if (action === 'delete-kb') {
+        const target = getSopDocs().find(d => d.id === id);
+        openConfirmDialog({
+          title: '删除 SOP 文档',
+          message: target ? `确定删除「${target.title}」吗？删除后无法恢复。` : '确定删除这篇文档吗？',
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            state.sopDocs = getSopDocs().filter(d => d.id !== id);
+            if (expandedKbId === id) expandedKbId = null;
+            saveState();
+            render();
+            showToast('已删除 SOP 文档');
+          }
+        });
+      } else if (action === 'open-kb') {
+        lastMainTab = activeTab !== 'ai' && activeTab !== 'kb' ? activeTab : lastMainTab;
+        activeTab = 'kb';
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (action === 'open-ai') {
+        enterAiMode();
+      } else if (action === 'ai-quick') {
+        const promptText = btn.dataset.q || '';
+        if (promptText) {
+          sendAiMessage(promptText);
         }
       } else if (action === 'toggle-recipe') {
         expandedRecipeId = expandedRecipeId === id ? null : id;

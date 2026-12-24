@@ -328,16 +328,121 @@ html, body {
       z-index: 25;
       display: flex;
       justify-content: center;
-      padding: 0 16px;
+      padding: 0 14px;
       pointer-events: none;
+    }
+
+    .bottom-nav-default,
+    .bottom-nav-ai {
+      width: 100%;
+      max-width: 468px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .bottom-nav-ai {
+      display: none;
+    }
+
+    .bottom-nav-wrap.is-ai-mode .bottom-nav-default {
+      display: none;
+    }
+
+    .bottom-nav-wrap.is-ai-mode .bottom-nav-ai {
+      display: flex;
+      animation: navMorphIn 0.28s cubic-bezier(0.22, 1.08, 0.36, 1) forwards;
+    }
+
+    @keyframes navMorphIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .bottom-nav {
       pointer-events: auto;
-      width: 100%;
-      max-width: 396px;
+      flex: 1;
+      min-width: 0;
       border-radius: 9999px;
       padding: 6px;
+    }
+
+    .ai-circle-btn {
+      pointer-events: auto;
+      width: 62px;
+      height: 62px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+    }
+
+    .ai-circle-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1C1714;
+      color: #FFFFFF;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    html[data-theme="dark"] .ai-circle-badge {
+      background: linear-gradient(145deg, rgba(224, 138, 72, 0.96) 0%, rgba(182, 92, 32, 0.94) 100%);
+      color: #FFFFFF;
+    }
+
+    .ai-input-pill {
+      pointer-events: auto;
+      flex: 1;
+      min-width: 0;
+      height: 62px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px 0 18px;
+      box-sizing: border-box;
+    }
+
+    .ai-input-icon {
+      color: var(--accent-deep);
+    }
+
+    .ai-input-field {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1.2;
+    }
+
+    .ai-input-field::placeholder {
+      color: var(--muted);
+    }
+
+    .ai-send-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, rgba(220, 128, 56, 0.95) 0%, rgba(176, 86, 26, 0.93) 100%);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 6px 14px -6px rgba(176, 86, 26, 0.55);
     }
 
     .tab-btn {
@@ -744,12 +849,13 @@ html, body {
     /* 手机与平板竖屏：按使用频率垂直排列 */
     #view-profile > :nth-child(1) { order: 1; }
     #view-profile > :nth-child(2) { order: 2; }
-    #view-profile > .profile-group-general { order: 3; }
-    #view-profile > .profile-group-category { order: 4; }
-    #view-profile > .profile-group-printer { order: 5; }
-    #view-profile > .profile-group-data { order: 6; }
-    #view-profile > .profile-group-about { order: 7; }
-    #view-profile > .profile-hint-note { order: 8; }
+    #view-profile > .profile-group-tools { order: 3; }
+    #view-profile > .profile-group-general { order: 4; }
+    #view-profile > .profile-group-category { order: 5; }
+    #view-profile > .profile-group-printer { order: 6; }
+    #view-profile > .profile-group-data { order: 7; }
+    #view-profile > .profile-group-about { order: 8; }
+    #view-profile > .profile-hint-note { order: 9; }
 
     /* ========== 全端响应式布局（手机 / 平板 / 电脑） ========== */
     .app-shell {
@@ -785,13 +891,15 @@ html, body {
         padding-right: 14px !important;
       }
 
-      #view-recipes:not(.hidden) {
+      #view-recipes:not(.hidden),
+      #view-kb:not(.hidden) {
         display: block;
         column-count: 2;
         column-gap: 14px;
       }
 
-      #view-recipes > article.card {
+      #view-recipes > article.card,
+      #view-kb > article.card {
         display: inline-block;
         width: 100%;
         break-inside: avoid;
@@ -839,7 +947,8 @@ html, body {
         grid-column: 1 / -1;
       }
 
-      #view-recipes > .text-center {
+      #view-recipes > .text-center,
+      #view-kb > .text-center {
         column-span: all;
       }
 
@@ -849,8 +958,10 @@ html, body {
         width: 100%;
       }
 
-      .bottom-nav {
-        max-width: 480px !important;
+      .bottom-nav-default,
+      .bottom-nav-ai {
+        max-width: 560px;
+        gap: 12px;
       }
 
       #modal > div {
@@ -878,12 +989,14 @@ html, body {
         margin-top: 0 !important;
       }
 
-      #view-recipes:not(.hidden) {
+      #view-recipes:not(.hidden),
+      #view-kb:not(.hidden) {
         column-count: 2;
         column-gap: 16px;
       }
 
-      #view-recipes > article.card {
+      #view-recipes > article.card,
+      #view-kb > article.card {
         margin-bottom: 16px;
       }
 
@@ -927,25 +1040,35 @@ html, body {
         grid-row: 3;
       }
 
-      #view-profile > .profile-group-printer {
+      #view-profile > .profile-group-tools {
         grid-column: 1 / -1;
         grid-row: 4;
       }
 
-      #view-profile > .profile-group-about {
+      #view-profile > .profile-group-printer {
         grid-column: 1 / -1;
         grid-row: 5;
       }
 
-      #view-profile > .profile-hint-note {
+      #view-profile > .profile-group-about {
         grid-column: 1 / -1;
         grid-row: 6;
+      }
+
+      #view-profile > .profile-hint-note {
+        grid-column: 1 / -1;
+        grid-row: 7;
         text-align: center;
         padding-top: 4px;
       }
 
+      .bottom-nav-default,
+      .bottom-nav-ai {
+        max-width: 620px;
+        gap: 14px;
+      }
+
       .bottom-nav {
-        max-width: 540px !important;
         padding: 7px 10px;
       }
 
@@ -1046,5 +1169,86 @@ html, body {
         animation: none !important;
         opacity: 1 !important;
         transform: none !important;
+      }
+    }
+
+
+    /* ========== 配方收藏按钮 ========== */
+    .fav-btn {
+      color: var(--muted);
+    }
+    .fav-btn.is-fav {
+      color: #E11D48;
+      background: rgba(255, 228, 230, 0.85);
+      border-color: rgba(255, 255, 255, 0.85);
+    }
+    .fav-btn.is-fav svg {
+      fill: #E11D48;
+      stroke: #E11D48;
+    }
+    html[data-theme="dark"] .fav-btn.is-fav {
+      color: #FB7185;
+      background: rgba(225, 29, 72, 0.22);
+      border-color: rgba(251, 113, 133, 0.35);
+    }
+    html[data-theme="dark"] .fav-btn.is-fav svg {
+      fill: #FB7185;
+      stroke: #FB7185;
+    }
+
+    /* ========== AI 助手聊天视图 ========== */
+    #view-ai:not(.hidden) {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 12px;
+    }
+    .ai-msg-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .ai-msg-row.is-user {
+      justify-content: flex-end;
+    }
+    .ai-msg-bubble {
+      max-width: 86%;
+      padding: 12px 15px;
+      border-radius: 20px;
+      font-size: 14px;
+      line-height: 1.58;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .ai-msg-bubble.is-ai {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.68) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      color: var(--ink);
+      border-top-left-radius: 8px;
+    }
+    html[data-theme="dark"] .ai-msg-bubble.is-ai {
+      background: linear-gradient(155deg, rgba(44, 35, 30, 0.86) 0%, rgba(30, 24, 20, 0.78) 100%);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+    .ai-msg-bubble.is-user {
+      background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      color: #FFFFFF;
+      border-top-right-radius: 8px;
+      box-shadow: 0 8px 18px -8px rgba(176, 86, 26, 0.5);
+    }
+    .ai-quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    @media (max-width: 767px), (pointer: coarse) {
+      .ai-input-field {
+        font-size: 16px !important;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bottom-nav-wrap.is-ai-mode .bottom-nav-ai {
+        animation: none !important;
       }
     }
