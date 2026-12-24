@@ -8,7 +8,6 @@ struct RecipesView: View {
     @Binding var selectedFilter: String
 
     @State private var expandedIds: Set<String> = []
-    @State private var selectedSizes: [String: String] = [:]
     @State private var editingRecipe: Recipe?
     @State private var showEditor = false
 
@@ -146,7 +145,7 @@ struct RecipesView: View {
 
     private func recipeCard(_ recipe: Recipe) -> some View {
         let isExpanded = expandedIds.contains(recipe.id)
-        let activeSize = selectedSizes[recipe.id] ?? recipe.variants.first?.size ?? recipe.size
+        let activeSize = store.selectedSizes[recipe.id] ?? recipe.variants.first?.size ?? recipe.size
         let activeVariant = recipe.variants.first(where: { $0.size == activeSize }) ?? recipe.variants.first
         let ingredients = activeVariant?.ingredients ?? recipe.ingredients
         let steps = activeVariant?.steps ?? recipe.steps
@@ -182,7 +181,7 @@ struct RecipesView: View {
                                 .foregroundStyle(.secondary)
                             ForEach(recipe.variants) { v in
                                 Button {
-                                    selectedSizes[recipe.id] = v.size
+                                    store.selectedSizes[recipe.id] = v.size
                                 } label: {
                                     Text(v.size)
                                         .font(.caption.weight(.semibold))

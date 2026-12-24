@@ -76,6 +76,11 @@ final class ShopStore: ObservableObject {
     private var saveTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
 
+    /// 配方杯型选择 { [recipeId]: size }，供列表与 AI 助手共享
+    @Published var selectedSizes: [String: String] = [:]
+    /// 备料份量选择 { [docId]: size }，供列表与 AI 助手共享
+    @Published var selectedPortions: [String: String] = [:]
+
     init() {
         if let data = defaults.data(forKey: ShopState.storageKey),
            var decoded = try? JSONDecoder().decode(ShopState.self, from: data) {
@@ -147,19 +152,19 @@ final class ShopStore: ObservableObject {
     func setCustomBackground(_ imageData: Data) {
         Task.detached(priority: .userInitiated) { [weak self] in
             let dataUrl = Base64ImageHelper.compressToDataURL(imageData, maxSide: 1280, quality: 0.76)
-            await MainActor.run {
-                guard let self else { return }
-                if let dataUrl {
-                    self.state.settings.customBg = dataUrl
-                    self.saveNow()
-                    self.showToast("已更换自定义背景")
-                } else {
-                    self.showToast("背景图片读取失败", isError: true)
-                }
-            }
+            await self?.applyCustomBackground(dataUrl)
         }
     }
 
+    private func applyCustomBackground(_ dataUrl: String?) {
+        if let dataUrl {
+            state.settings.customBg = dataUrl
+            saveNow()
+            showToast("已更换自定义背景")
+        } else {
+            showToast("背景图片读取失败", isError: true)
+        }
+    }
     func clearCustomBackground() {
         state.settings.customBg = ""
         saveNow()
@@ -169,16 +174,17 @@ final class ShopStore: ObservableObject {
     func setAccountAvatar(_ imageData: Data) {
         Task.detached(priority: .userInitiated) { [weak self] in
             let dataUrl = Base64ImageHelper.compressToDataURL(imageData, maxSide: 256, quality: 0.82)
-            await MainActor.run {
-                guard let self else { return }
-                if let dataUrl {
-                    self.state.account.avatar = dataUrl
-                    self.saveNow()
-                    self.showToast("已更新头像")
-                } else {
-                    self.showToast("头像图片读取失败", isError: true)
-                }
-            }
+            await self?.applyAccountAvatar(dataUrl)
+        }
+    }
+
+    private func applyAccountAvatar(_ dataUrl: String?) {
+        if let dataUrl {
+            state.account.avatar = dataUrl
+            saveNow()
+            showToast("已更新头像")
+        } else {
+            showToast("头像图片读取失败", isError: true)
         }
     }
 
@@ -628,7 +634,7 @@ final class ShopStore: ObservableObject {
             .replacingOccurrences(of: "'", with: "&apos;")
     }
 
-    // MARK: - 本地离线 AI 助手
+    // MARK: - 本地离线 AI 助手（匹配逻辑与 Web 端 buildLocalAiReply 对齐）
 
     func sendAIMessage(_ query: String) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -645,55 +651,164 @@ final class ShopStore: ObservableObject {
     }
 
     private func generateLocalReply(for query: String) -> String {
-        let q = query.lowercased()
-
-        if q.contains("缺货") || q.contains("补货") || q.contains("库存") {
-            let lows = state.inventory.filter(\.isLowStock)
-            if lows.isEmpty { return "目前仓库全部原料库存充足，没有低于警戒值的项目。" }
-            let lines = lows.map { "• \($0.name)：剩 \($0.formattedQty) \($0.unit)（警戒 ≤ \($0.formattedMinQty)）" }
-            return "当前有 \(lows.count) 项原料需要补货：\n" + lines.joined(separator: "\n")
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let low = q.lowercased()
+        guard !q.isEmpty else {
+            return "你想查哪款配方、补货原料、临期批次还是备料？直接告诉我关键词就行。"
         }
 
-        if q.contains("过期") || q.contains("效期") || q.contains("临期") {
-            let warn = state.settings.expiryWarningMinutes
-            let alerts = state.batches.compactMap { b -> (ExpiryBatch, ExpiryInfo)? in
-                let info = DateHelper.expiryInfo(for: b, warnMinutes: warn)
-                return (info.status == .expired || info.status == .soon) ? (b, info) : nil
+        // 1. 效期 / 临期 / 过期
+        if matches(low, anyOf: ["效期", "过期", "临期", "到期", "保质", "快坏"]) {
+            let warnMins = warnMinutes
+            let warnLabel = DateHelper.formatWarnThreshold(warnMins)
+            var expired: [String] = []
+            var soon: [String] = []
+            for b in state.batches {
+                let info = DateHelper.expiryInfo(for: b, warnMinutes: warnMins)
+                if info.status == .expired {
+                    expired.append("\(b.name)（\(info.badgeText)，\(b.storage)）")
+                } else if info.status == .soon {
+                    soon.append("\(b.name)（\(info.badgeText)，\(b.storage)）")
+                }
             }
-            if alerts.isEmpty {
-                return "当前没有过期或临期（≤ \(DateHelper.formatWarnThreshold(warn))）批次，状态很健康！"
+            var parts: [String] = []
+            if !expired.isEmpty {
+                parts.append("已过期 \(expired.count) 项（请立即报废）：\n" + expired.map { "• \($0)" }.joined(separator: "\n"))
             }
-            let lines = alerts.map { "• \($0.0.name)：\($0.1.badgeText)（\($0.1.displayExpiry)）" }
-            return "当前有 \(alerts.count) 条过期/临期批次：\n" + lines.joined(separator: "\n")
-        }
-
-        if let recipe = state.recipes.first(where: { q.contains($0.name.lowercased()) }) {
-            let vText: String
-            if let v = recipe.variants.first(where: { $0.size == recipe.size }) ?? recipe.variants.first {
-                vText = "【\(v.size)】\n原料：\n\(v.ingredients)\n步骤：\n\(v.steps)"
-            } else {
-                vText = "原料：\n\(recipe.ingredients)\n步骤：\n\(recipe.steps)"
+            if !soon.isEmpty {
+                parts.append("临期（≤\(warnLabel)）\(soon.count) 项：\n" + soon.map { "• \($0)" }.joined(separator: "\n"))
             }
-            return "配方「\(recipe.name)」（\(recipe.category)）：\n\(vText)"
+            if parts.isEmpty {
+                return "当前共 \(state.batches.count) 条效期记录，暂时没有已过期或临期（≤\(warnLabel)）的原料，状态良好。"
+            }
+            return parts.joined(separator: "\n\n")
         }
 
-        if let sop = state.sopDocs.first(where: { q.contains($0.title.lowercased()) }) {
-            return "备料「\(sop.title)」（\(sop.category)）\n保存：\(sop.storage) · 保质期：\(sop.shelfLife)\n\(sop.content)"
+        // 2. 缺货 / 补货 / 库存
+        if matches(low, anyOf: ["缺货", "补货", "库存", "仓库", "进货", "不够", "买什么"]) {
+            let lowItems = state.inventory.filter(\.isLowStock)
+            if lowItems.isEmpty {
+                return "目前仓库共 \(state.inventory.count) 种原料，全部高于警戒值，暂时无需补货。"
+            }
+            let lines = lowItems.map { item -> String in
+                let suggest = max(1, (item.minQty * 2 - item.qty).rounded())
+                return "• \(item.name)：剩 \(item.formattedQty)\(item.unit)（警戒 \(item.formattedMinQty)\(item.unit)，建议补 \(InventoryItem.formatNumber(suggest))\(item.unit)）"
+            }
+            return "当前共有 \(lowItems.count) 项原料偏低需要补货：\n" + lines.joined(separator: "\n")
         }
 
-        if q.contains("备料") {
-            if state.sopDocs.isEmpty { return "当前暂无备料标准文档。" }
-            let lines = state.sopDocs.prefix(6).map { "• \($0.title)（\($0.category) · \($0.shelfLife)）" }
-            return "当前共有 \(state.sopDocs.count) 项备料标准：\n" + lines.joined(separator: "\n")
+        // 3. 收藏配方
+        if matches(low, anyOf: ["收藏", "喜欢", "常用", "星标", "红心"]) {
+            let favs = state.recipes.filter(\.favorite)
+            if favs.isEmpty {
+                return "你还没有收藏任何配方。在「配方」页点击饮品卡片右上角的爱心图标即可收藏，筛选栏点「仅看收藏」可快速查看。"
+            }
+            return "你已收藏 \(favs.count) 款配方：\n" + favs.map { "• \($0.name)（\($0.category)）" }.joined(separator: "\n")
         }
 
-        if q.contains("配方") || q.contains("收藏") {
-            let list = q.contains("收藏") ? state.recipes.filter(\.favorite) : state.recipes
-            if list.isEmpty { return "没有找到匹配的配方。" }
-            let lines = list.map { "• \($0.name)（\($0.category)\($0.favorite ? " · 已收藏" : "")）" }
-            return "共有 \(list.count) 款配方：\n" + lines.joined(separator: "\n")
+        // 4. 打印机 / 飞鹅
+        if matches(low, anyOf: ["打印", "飞鹅", "贴纸", "标签", "小票"]) {
+            let cfg = state.settings.printer
+            if cfg.isConfigured {
+                return "飞鹅标签打印机已配置（SN：\(cfg.sn)，尺寸 \(cfg.paperWidth)×\(cfg.paperHeight)mm，默认 \(cfg.copies) 份）。\n在「效期」页任意批次卡片点击「打印」即可直接出效期贴。"
+            }
+            return "飞鹅标签打印机尚未配置。请到「我的 → 打印与设备 → 飞鹅标签打印机」填写 USER、UKEY 与 SN 后即可打印效期贴。"
         }
 
-        return "我已读取当前门店数据：共 \(state.recipes.count) 款配方、\(state.inventory.count) 种原料（缺货 \(lowStockCount) 项）、\(state.batches.count) 条效期记录（提醒 \(expiryAlertCount) 项）、\(state.sopDocs.count) 项备料。你可以直接输入饮品名、原料名或问「缺货」「临期」。"
+        // 5. 门店统计 / 概况
+        if matches(low, anyOf: ["统计", "概况", "汇总", "总览", "多少"]) {
+            let favCount = state.recipes.filter(\.favorite).count
+            let lowCount = state.inventory.filter(\.isLowStock).count
+            let alertCount = state.batches.filter { b in
+                let info = DateHelper.expiryInfo(for: b, warnMinutes: warnMinutes)
+                return info.status == .expired || info.status == .soon
+            }.count
+            return "当前门店数据总览：\n• 配方：\(state.recipes.count) 款（收藏 \(favCount) 款）\n• 仓库原料：\(state.inventory.count) 种（需补货 \(lowCount) 项）\n• 效期批次：\(state.batches.count) 条（临期/过期 \(alertCount) 项）\n• 备料：\(state.sopDocs.count) 项"
+        }
+
+        // 6. 精准匹配某款配方（名称双向包含）
+        let hitRecipe = state.recipes.first { r in
+            let name = r.name.lowercased()
+            return low.contains(name) || name.contains(low)
+        }
+        if let hitRecipe = hitRecipe {
+            let v = activeVariant(for: hitRecipe)
+            return "【\(hitRecipe.name)】· \(hitRecipe.category)（\(v.size)）\n\n原料配比：\n\(v.ingredients)\n\n制作步骤：\n\(v.steps)"
+        }
+
+        // 7. 匹配备料（全文包含 + 关键词交叉命中）
+        let docs = state.sopDocs
+        let docBlob: (SopDoc) -> String = { doc in
+            let parts = [
+                doc.title, doc.category, doc.summary, doc.storage, doc.shelfLife,
+                doc.vessel, doc.utensils, doc.content, doc.tips, doc.yieldInfo
+            ] + doc.variants.flatMap { [$0.size, $0.ingredients, $0.yieldInfo] }
+            return parts.map { $0.lowercased() }.joined(separator: " ")
+        }
+        let prepKeywords = [
+            "茶汤", "奶底", "奶茶", "乌龙", "绿茶", "红茶", "珍珠", "西米", "芋圆", "芋泥",
+            "奶盖", "仙草", "糖度", "糖机", "校准", "小串", "炸鸡", "薯条", "备料", "舀料", "冰量", "温度"
+        ]
+        let hitDoc = docs.first { docBlob($0).contains(low) } ?? docs.first { doc in
+            let blob = docBlob(doc)
+            return prepKeywords.contains { kw in low.contains(kw) && blob.contains(kw) }
+        }
+        if let hitDoc = hitDoc {
+            var parts: [String] = ["【备料 · \(hitDoc.category)】\(hitDoc.title)"]
+            let meta = [hitDoc.storage, hitDoc.shelfLife.isEmpty ? "" : "保质期：\(hitDoc.shelfLife)"]
+                .filter { !$0.isEmpty }
+                .joined(separator: " · ")
+            if !meta.isEmpty { parts.append(meta) }
+            if !hitDoc.variants.isEmpty {
+                let chosen = selectedPortions[hitDoc.id]
+                let av = hitDoc.variants.first { $0.size == chosen } ?? hitDoc.variants[0]
+                parts.append("\n原料配比（\(av.size)）：\n\(av.ingredients)")
+                if !av.yieldInfo.isEmpty {
+                    parts.append("\n参考杯量：\n\(av.yieldInfo)")
+                }
+            }
+            if !hitDoc.content.isEmpty { parts.append("\n\(hitDoc.content)") }
+            if !hitDoc.tips.isEmpty { parts.append("\n注意事项：\n\(hitDoc.tips)") }
+            return parts.joined(separator: "\n")
+        }
+
+        // 8. 原料或配方模糊匹配
+        let fuzzyRecipes = state.recipes.filter { r in
+            let blob = ([r.name, r.category] + resolvedVariants(for: r).map(\.ingredients)).joined(separator: " ").lowercased()
+            return blob.contains(low)
+        }
+        if !fuzzyRecipes.isEmpty {
+            return "找到 \(fuzzyRecipes.count) 款相关配方：\n" + fuzzyRecipes.map { "• \($0.name)（\($0.category)）" }.joined(separator: "\n") + "\n\n想看具体配比，可以直接输入饮品全称。"
+        }
+
+        return "当前为离线本地助手，暂时没找到与「\(q)」直接匹配的数据。\n\n你可以试试问我：\n• 今天哪些快过期？\n• 哪些原料需要补货？\n• 我收藏了哪些配方？\n• 黑糖珍珠鲜奶怎么做？\n• 开店泡茶"
+    }
+
+    /// 当前生效的警戒分钟数，非法值回落到 60
+    private var warnMinutes: Int {
+        let m = state.settings.expiryWarningMinutes
+        return m >= 1 ? m : 60
+    }
+
+    /// 关键词匹配，语义对齐 Web 端正则 /(kw1|kw2)/.test()
+    private func matches(_ text: String, anyOf keywords: [String]) -> Bool {
+        keywords.contains { text.contains($0) }
+    }
+
+    /// 配方杯型列表，兼容无 variants 的旧数据
+    private func resolvedVariants(for recipe: Recipe) -> [CupVariant] {
+        if !recipe.variants.isEmpty { return recipe.variants }
+        let size = recipe.size.isEmpty ? "中杯" : recipe.size
+        return [CupVariant(size: size, ingredients: recipe.ingredients, steps: recipe.steps)]
+    }
+
+    /// 当前生效的杯型，优先用户选择，其次默认杯型
+    private func activeVariant(for recipe: Recipe) -> CupVariant {
+        let variants = resolvedVariants(for: recipe)
+        if let chosen = selectedSizes[recipe.id],
+           let hit = variants.first(where: { $0.size == chosen }) {
+            return hit
+        }
+        return variants.first { $0.size == recipe.size } ?? variants[0]
     }
 }

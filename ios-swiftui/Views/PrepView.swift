@@ -8,7 +8,6 @@ struct PrepView: View {
     @State private var searchText = ""
     @State private var selectedFilter = "全部"
     @State private var expandedIds: Set<String> = []
-    @State private var selectedPortions: [String: String] = [:]
     @State private var editingDoc: SopDoc?
     @State private var showEditor = false
 
@@ -131,7 +130,7 @@ struct PrepView: View {
 
     private func prepCard(_ doc: SopDoc) -> some View {
         let isExpanded = expandedIds.contains(doc.id)
-        let activePortion = selectedPortions[doc.id] ?? doc.variants.first?.size ?? ""
+        let activePortion = store.selectedPortions[doc.id] ?? doc.variants.first?.size ?? ""
         let activeVariant = doc.variants.first(where: { $0.size == activePortion }) ?? doc.variants.first
 
         return VStack(alignment: .leading, spacing: 10) {
@@ -172,7 +171,7 @@ struct PrepView: View {
                         .foregroundStyle(.secondary)
                     ForEach(doc.variants) { v in
                         Button {
-                            selectedPortions[doc.id] = v.size
+                            store.selectedPortions[doc.id] = v.size
                         } label: {
                             Text(v.size)
                                 .font(.caption.weight(.semibold))
