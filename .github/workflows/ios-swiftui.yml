@@ -20,6 +20,7 @@ jobs:
   build-ios:
     name: Build Unsigned iOS App & IPA
     runs-on: macos-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -41,7 +42,11 @@ jobs:
           xcodebuild -version
           xcode-select -p
 
-      - name: Install XcodeGen
+      - name: Install XcodeGen (skip Homebrew auto-update)
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
@@ -52,10 +57,19 @@ jobs:
         working-directory: ios-swiftui
         run: xcodegen generate
 
+      - name: Cache DerivedData
+        uses: actions/cache@v4
+        with:
+          path: ios-swiftui/build/DerivedData
+          key: ios-derived-${{ runner.os }}-${{ hashFiles('ios-swiftui/**/*.swift', 'ios-swiftui/project.yml') }}
+          restore-keys: |
+            ios-derived-${{ runner.os }}-
+
       - name: Build unsigned iOS device app (.app)
         working-directory: ios-swiftui
         run: |
-          xcodebuild clean build \
+          rm -rf build/Payload build/*.ipa
+          xcodebuild build \
             -project ChapuGuanjia.xcodeproj \
             -scheme ChapuGuanjia \
             -configuration Release \
@@ -103,7 +117,7 @@ jobs:
             gh release create "$TAG" \
               --target "$COMMIT_SHA" \
               --title "茶铺管家 ${TAG}" \
-              --notes "GitHub Actions 自动构建发布（未签名 iOS IPA + Android Debug APK）。" \
+              --notes "GitHub Actions 自动构建发布（未签名 iOS IPA + Android Debug APK + Web 热更新包）。" \
               --latest || true
           fi
 
