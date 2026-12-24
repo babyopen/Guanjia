@@ -28,7 +28,61 @@ enum AppTheme {
     }
 }
 
-// MARK: - 高性能环境背景（使用 RadialGradient 替代大半径实时 blur，避免 GPU 掉帧）
+// MARK: - Base64 图片解码与内存缓存（避免主线程反复解码导致掉帧）
+
+enum Base64ImageHelper {
+    private static let cache = NSCache<NSString, UIImage>()
+
+    static func decode(_ raw: String) -> UIImage? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let key = trimmed as NSString
+        if let hit = cache.object(forKey: key) {
+            return hit
+        }
+        let base64String: String
+        if let comma = trimmed.firstIndex(of: ","), trimmed.hasPrefix("data:image") {
+            base64String = String(trimmed[trimmed.index(after: comma)...])
+        } else {
+            base64String = trimmed
+        }
+        guard let data = Data(base64Encoded: base64String),
+              let image = UIImage(data: data) else {
+            return nil
+        }
+        cache.setObject(image, forKey: key)
+        return image
+    }
+
+    static func decodeAsync(_ raw: String) async -> UIImage? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let hit = cache.object(forKey: trimmed as NSString) {
+            return hit
+        }
+        return await Task.detached(priority: .userInitiated) {
+            decode(trimmed)
+        }.value
+    }
+
+    static func compressToDataURL(_ imageData: Data, maxSide: CGFloat, quality: CGFloat) -> String? {
+        guard let uiImage = UIImage(data: imageData) else { return nil }
+        let maxDim = max(uiImage.size.width, uiImage.size.height)
+        guard maxDim > 0 else { return nil }
+        let scale = min(1.0, maxSide / maxDim)
+        let newSize = CGSize(width: uiImage.size.width * scale, height: uiImage.size.height * scale)
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1.0
+        let renderer = UIGraphicsImageRenderer(size: newSize, format: format)
+        let resized = renderer.image { _ in
+            uiImage.draw(in: CGRect(origin: .zero, size: newSize))
+        }
+        guard let jpeg = resized.jpegData(compressionQuality: quality) else { return nil }
+        return "data:image/jpeg;base64," + jpeg.base64EncodedString()
+    }
+}
+
+// MARK: - 高性能环境背景（GeometryReader 严格裁剪，绝不撑开父容器或截断底部导航）
 
 struct AmbientBackgroundView: View {
     @Environment(\.colorScheme) private var scheme
@@ -38,90 +92,98 @@ struct AmbientBackgroundView: View {
     @State private var cachedImage: UIImage?
 
     var body: some View {
-        ZStack {
-            AppTheme.canvasBase(for: scheme)
-                .ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack {
+                AppTheme.canvasBase(for: scheme)
 
-            if let uiImage = cachedImage {
-                Image(uiImage: uiImage)
-                    .resizable()
-                    .scaledToFill()
-                    .ignoresSafeArea()
-            } else {
-                // 使用 GPU 友好的 RadialGradient 渲染氛围光晕，零实时高斯模糊开销
-                ZStack {
-                    RadialGradient(
-                        colors: [
-                            AppTheme.brand(for: scheme).opacity(scheme == .dark ? 0.24 : 0.22),
-                            .clear
-                        ],
-                        center: phase ? UnitPoint(x: 0.22, y: 0.18) : UnitPoint(x: 0.12, y: 0.12),
-                        startRadius: 10,
-                        endRadius: 340
-                    )
+                if let uiImage = cachedImage {
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                } else {
+                    ZStack {
+                        RadialGradient(
+                            colors: [
+                                AppTheme.brand(for: scheme).opacity(scheme == .dark ? 0.24 : 0.22),
+                                .clear
+                            ],
+                            center: phase ? UnitPoint(x: 0.22, y: 0.18) : UnitPoint(x: 0.12, y: 0.12),
+                            startRadius: 10,
+                            endRadius: 340
+                        )
 
-                    RadialGradient(
-                        colors: [
-                            Color.mint.opacity(scheme == .dark ? 0.14 : 0.18),
-                            .clear
-                        ],
-                        center: phase ? UnitPoint(x: 0.86, y: 0.36) : UnitPoint(x: 0.78, y: 0.46),
-                        startRadius: 10,
-                        endRadius: 320
-                    )
+                        RadialGradient(
+                            colors: [
+                                Color.mint.opacity(scheme == .dark ? 0.14 : 0.18),
+                                .clear
+                            ],
+                            center: phase ? UnitPoint(x: 0.86, y: 0.36) : UnitPoint(x: 0.78, y: 0.46),
+                            startRadius: 10,
+                            endRadius: 320
+                        )
 
-                    RadialGradient(
-                        colors: [
-                            Color.orange.opacity(scheme == .dark ? 0.12 : 0.16),
-                            .clear
-                        ],
-                        center: phase ? UnitPoint(x: 0.42, y: 0.88) : UnitPoint(x: 0.58, y: 0.82),
-                        startRadius: 10,
-                        endRadius: 320
-                    )
+                        RadialGradient(
+                            colors: [
+                                Color.orange.opacity(scheme == .dark ? 0.12 : 0.16),
+                                .clear
+                            ],
+                            center: phase ? UnitPoint(x: 0.42, y: 0.88) : UnitPoint(x: 0.58, y: 0.82),
+                            startRadius: 10,
+                            endRadius: 320
+                        )
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .drawingGroup()
                 }
-                .ignoresSafeArea()
-                .drawingGroup()
             }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .task(id: store.state.settings.customBg) {
+            await refreshCachedImage()
         }
         .onAppear {
-            updateCachedImage()
-            if store.state.settings.ambientAnim && cachedImage == nil {
-                withAnimation(.easeInOut(duration: 12).repeatForever(autoreverses: true)) {
-                    phase = true
-                }
-            }
+            updateAnimationState()
         }
-        .onChange(of: store.state.settings.customBg) { _, _ in
-            updateCachedImage()
+        .onChange(of: store.state.settings.ambientAnim) { _, _ in
+            updateAnimationState()
         }
     }
 
-    private func updateCachedImage() {
+    private func updateAnimationState() {
+        if store.state.settings.ambientAnim && cachedImage == nil {
+            withAnimation(.easeInOut(duration: 12).repeatForever(autoreverses: true)) {
+                phase = true
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.2)) {
+                phase = false
+            }
+        }
+    }
+
+    private func refreshCachedImage() async {
         let raw = store.state.settings.customBg.trimmingCharacters(in: .whitespacesAndNewlines)
         guard raw != cachedImageRaw else { return }
         cachedImageRaw = raw
         guard !raw.isEmpty else {
             cachedImage = nil
+            updateAnimationState()
             return
         }
-        let base64String: String
-        if let comma = raw.firstIndex(of: ","), raw.hasPrefix("data:image") {
-            base64String = String(raw[raw.index(after: comma)...])
-        } else {
-            base64String = raw
+        let img = await Base64ImageHelper.decodeAsync(raw)
+        if !Task.isCancelled && raw == cachedImageRaw {
+            cachedImage = img
+            updateAnimationState()
         }
-        guard let data = Data(base64Encoded: base64String) else {
-            cachedImage = nil
-            return
-        }
-        cachedImage = UIImage(data: data)
     }
 }
 
 // MARK: - HIG + Liquid Glass 分层修饰器
-// 控制层（悬浮导航栏、AI 按钮、搜索框）使用 Liquid Glass（iOS 26+ 原生，低版本回退 Material）。
-// 内容层（列表卡片、筛选胶囊）使用轻量半透明材质，避免滚动时每帧离屏重绘模糊导致卡顿。
 
 struct GlassControlModifier<S: Shape>: ViewModifier {
     let shape: S

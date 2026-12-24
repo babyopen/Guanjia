@@ -87,8 +87,9 @@
 - [x] 深色模式输入框占位文字从 `0.44` 提亮至 `0.58`，增强可读性。
 - [x] 补充 `@media (prefers-reduced-transparency: reduce)` 与 `@media (prefers-contrast: more)` 无障碍降级规则。
 - [x] `index.html` 移除 `user-scalable=no, maximum-scale=1.0` 以支持系统级缩放。
+- [x] 已确认 `js/app.js` 中无 `if (false)` 死分支代码，并将分类拖拽排序拆分至 `js/drag-sort.js`。
+- [x] Tailwind（`3.4.17`）与 Lucide（`0.460.0`）已本地化至 `vendor/`，支持完全离线运行与 Android APK 打包。
 - [ ] 待优化：为 `.cup-size-pill`、`.search-clear`、排序箭头等小控件补充透明热区至 `44×44pt`。
-- [ ] 待优化：清理 `js/app.js` 中 `openModal()` 遗留的 `if (false)` 死分支代码。
 - [ ] 待优化：弱化卡片内部次要橙色元素，使品牌 Tint 更聚焦于主操作按钮。
 
 ---

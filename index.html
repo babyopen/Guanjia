@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="茶铺管家" />
@@ -14,9 +14,9 @@
   <link rel="stylesheet" href="./css/tokens.css?v=3.23" />
   <link rel="stylesheet" href="./css/styles.css?v=3.33" />
 
-  <!-- UI 工具库（打包离线 App 时可改为本地引入） -->
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- UI 工具库（已本地化至 vendor/，支持完全离线运行与打包） -->
+  <script src="./vendor/tailwindcss-3.4.17.js"></script>
+  <script src="./vendor/lucide-0.460.0.min.js"></script>
 </head>
 <body>
 <!-- 柔光折射背景 -->
@@ -170,6 +170,7 @@
   <script src="./js/views/profile.js?v=3.29"></script>
   <script src="./js/views/kb.js?v=3.33"></script>
   <script src="./js/views/ai.js?v=3.32"></script>
-  <script src="./js/app.js?v=3.33"></script>
+  <script src="./js/app.js?v=3.34"></script>
+  <script src="./js/drag-sort.js?v=3.34"></script>
 </body>
 </html>

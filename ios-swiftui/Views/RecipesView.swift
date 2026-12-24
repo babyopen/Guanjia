@@ -4,9 +4,9 @@ struct RecipesView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.colorScheme) private var scheme
     @Binding var showPrep: Bool
+    @Binding var searchText: String
+    @Binding var selectedFilter: String
 
-    @State private var searchText = ""
-    @State private var selectedFilter = "全部"
     @State private var expandedIds: Set<String> = []
     @State private var selectedSizes: [String: String] = [:]
     @State private var editingRecipe: Recipe?
@@ -17,10 +17,10 @@ struct RecipesView: View {
     }
 
     private var filteredRecipes: [Recipe] {
-        store.state.recipes.filter { r in
+        let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        return store.state.recipes.filter { r in
             if selectedFilter == "仅看收藏" && !r.favorite { return false }
             if selectedFilter != "全部" && selectedFilter != "仅看收藏" && r.category != selectedFilter { return false }
-            let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
             if q.isEmpty { return true }
             return r.name.lowercased().contains(q)
                 || r.category.lowercased().contains(q)
@@ -33,7 +33,7 @@ struct RecipesView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                // 内联搜索 + 功能按钮（无顶部厚重标题栏）
+                // 内联搜索 + 功能按钮
                 HStack(spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
@@ -45,7 +45,10 @@ struct RecipesView: View {
                             Button { searchText = "" } label: {
                                 Image(systemName: "xmark.circle.fill")
                                     .foregroundStyle(.secondary)
+                                    .frame(width: 28, height: 28)
+                                    .contentShape(Circle())
                             }
+                            .accessibilityLabel("清空搜索")
                         }
                     }
                     .padding(.horizontal, 14)
@@ -63,9 +66,11 @@ struct RecipesView: View {
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .glassControl(in: Capsule(), interactive: true)
+                    .accessibilityLabel("打开备料")
 
                     Button {
                         editingRecipe = nil
@@ -74,8 +79,9 @@ struct RecipesView: View {
                         Image(systemName: "plus")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
+                            .frame(width: 42, height: 42)
                             .background(AppTheme.brand(for: scheme), in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("新增配方")
@@ -91,8 +97,9 @@ struct RecipesView: View {
                                 Text(f)
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 14)
-                                    .padding(.vertical, 7)
+                                    .padding(.vertical, 8)
                                     .filterChip(selected: selectedFilter == f)
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -112,7 +119,7 @@ struct RecipesView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
-            .padding(.bottom, 96)
+            .padding(.bottom, 104)
         }
         .sheet(isPresented: $showEditor) {
             RecipeEditorSheet(
@@ -127,6 +134,16 @@ struct RecipesView: View {
         }
     }
 
+    private func toggleExpand(_ id: String) {
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+            if expandedIds.contains(id) {
+                expandedIds.remove(id)
+            } else {
+                expandedIds.insert(id)
+            }
+        }
+    }
+
     private func recipeCard(_ recipe: Recipe) -> some View {
         let isExpanded = expandedIds.contains(recipe.id)
         let activeSize = selectedSizes[recipe.id] ?? recipe.variants.first?.size ?? recipe.size
@@ -136,18 +153,27 @@ struct RecipesView: View {
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Text(recipe.name)
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                        Text(recipe.category)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.primary.opacity(0.08), in: Capsule())
+                VStack(alignment: .leading, spacing: 6) {
+                    // 标题区域独立作为展开/收起按钮，避免与杯型胶囊和心形收藏抢手势
+                    Button {
+                        toggleExpand(recipe.id)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text(recipe.name)
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            Text(recipe.category)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Color.primary.opacity(0.08), in: Capsule())
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(recipe.name)，点击\(isExpanded ? "收起" : "展开")详情")
 
                     if !recipe.variants.isEmpty {
                         HStack(spacing: 6) {
@@ -161,46 +187,50 @@ struct RecipesView: View {
                                     Text(v.size)
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(v.size == activeSize ? .white : .primary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 4)
+                                        .padding(.horizontal, 11)
+                                        .padding(.vertical, 6)
                                         .background(
                                             v.size == activeSize
                                                 ? AppTheme.brand(for: scheme)
                                                 : Color.primary.opacity(0.07),
                                             in: Capsule()
                                         )
+                                        .contentShape(Capsule())
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("切换到\(v.size)")
                             }
                         }
                     }
                 }
 
-                Spacer()
-
-                Button {
-                    store.toggleFavorite(recipe.id)
-                } label: {
-                    Image(systemName: recipe.favorite ? "heart.fill" : "heart")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(recipe.favorite ? .pink : .secondary)
-                        .frame(width: 34, height: 34)
-                        .background(Color.primary.opacity(0.06), in: Circle())
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                        if isExpanded { expandedIds.remove(recipe.id) } else { expandedIds.insert(recipe.id) }
+                HStack(spacing: 6) {
+                    Button {
+                        store.toggleFavorite(recipe.id)
+                    } label: {
+                        Image(systemName: recipe.favorite ? "heart.fill" : "heart")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(recipe.favorite ? .pink : .secondary)
+                            .frame(width: 40, height: 40)
+                            .background(Color.primary.opacity(0.06), in: Circle())
+                            .contentShape(Circle())
                     }
-                } label: {
-                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 34, height: 34)
-                        .background(Color.primary.opacity(0.06), in: Circle())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(recipe.favorite ? "取消收藏\(recipe.name)" : "收藏\(recipe.name)")
+
+                    Button {
+                        toggleExpand(recipe.id)
+                    } label: {
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 40, height: 40)
+                            .background(Color.primary.opacity(0.06), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isExpanded ? "收起详情" : "展开详情")
                 }
-                .buttonStyle(.plain)
             }
 
             if isExpanded {
@@ -235,21 +265,18 @@ struct RecipesView: View {
                         Label("编辑", systemImage: "pencil")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AppTheme.brand(for: scheme))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
                             .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("编辑\(recipe.name)")
                 }
             }
         }
         .padding(16)
         .contentCard(cornerRadius: 22)
-        .onTapGesture {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                if isExpanded { expandedIds.remove(recipe.id) } else { expandedIds.insert(recipe.id) }
-            }
-        }
     }
 
     private var emptyView: some View {

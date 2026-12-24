@@ -3,13 +3,14 @@ import SwiftUI
 struct InventoryView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.colorScheme) private var scheme
+    @Binding var searchText: String
+    @Binding var selectedFilter: String
 
-    @State private var searchText = ""
-    @State private var selectedFilter = "全部"
     @State private var editingItem: InventoryItem?
     @State private var showEditor = false
     @State private var inlineEditId: String?
     @State private var inlineQtyText = ""
+    @State private var hapticTick = 0
     @FocusState private var qtyFieldFocused: Bool
 
     private var filters: [String] {
@@ -17,10 +18,10 @@ struct InventoryView: View {
     }
 
     private var filteredItems: [InventoryItem] {
-        store.state.inventory.filter { item in
+        let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        return store.state.inventory.filter { item in
             if selectedFilter == "仅看缺货" && !item.isLowStock { return false }
             if selectedFilter != "全部" && selectedFilter != "仅看缺货" && item.category != selectedFilter { return false }
-            let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
             if q.isEmpty { return true }
             return item.name.lowercased().contains(q) || item.category.lowercased().contains(q)
         }
@@ -41,7 +42,10 @@ struct InventoryView: View {
                             Button { searchText = "" } label: {
                                 Image(systemName: "xmark.circle.fill")
                                     .foregroundStyle(.secondary)
+                                    .frame(width: 28, height: 28)
+                                    .contentShape(Circle())
                             }
+                            .accessibilityLabel("清空搜索")
                         }
                     }
                     .padding(.horizontal, 14)
@@ -55,8 +59,9 @@ struct InventoryView: View {
                         Image(systemName: "plus")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
+                            .frame(width: 42, height: 42)
                             .background(AppTheme.brand(for: scheme), in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("新增原料")
@@ -72,15 +77,16 @@ struct InventoryView: View {
                                 Text(f)
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 14)
-                                    .padding(.vertical, 7)
+                                    .padding(.vertical, 8)
                                     .filterChip(selected: selectedFilter == f)
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
 
-                // 统计卡片（不含一键复制缺货清单）
+                // 统计卡片
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("原料总种类")
@@ -139,8 +145,9 @@ struct InventoryView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
-            .padding(.bottom, 96)
+            .padding(.bottom, 104)
         }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: hapticTick)
         .sheet(isPresented: $showEditor) {
             InventoryEditorSheet(
                 existing: editingItem,
@@ -171,7 +178,7 @@ struct InventoryView: View {
     }
 
     private func inventoryCard(_ item: InventoryItem) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(item.name)
@@ -198,36 +205,40 @@ struct InventoryView: View {
                         Label("编辑", systemImage: "pencil")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(AppTheme.brand(for: scheme))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
                             .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("编辑\(item.name)")
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 4)
 
-            // - / 点击自定义输入 / +
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Button {
+                    hapticTick += 1
                     store.adjustStock(id: item.id, delta: -1)
                 } label: {
                     Image(systemName: "minus")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.primary)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 40, height: 40)
                         .background(Color.primary.opacity(0.09), in: Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("减少\(item.name)库存")
 
                 if inlineEditId == item.id {
                     TextField("", text: $inlineQtyText)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.center)
                         .font(.subheadline.bold())
-                        .frame(width: 56)
-                        .padding(.vertical, 5)
+                        .frame(width: 58)
+                        .padding(.vertical, 7)
                         .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                         .focused($qtyFieldFocused)
                         .onSubmit {
@@ -252,21 +263,26 @@ struct InventoryView: View {
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
-                        .frame(minWidth: 46)
+                        .frame(minWidth: 46, minHeight: 40)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("修改\(item.name)库存数量，当前\(item.formattedQty)\(item.unit)")
                 }
 
                 Button {
+                    hapticTick += 1
                     store.adjustStock(id: item.id, delta: 1)
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 40, height: 40)
                         .background(AppTheme.brand(for: scheme), in: Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("增加\(item.name)库存")
             }
         }
         .padding(14)

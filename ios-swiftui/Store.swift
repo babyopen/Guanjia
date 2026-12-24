@@ -57,7 +57,7 @@ private enum KeychainHelper {
 @MainActor
 final class ShopStore: ObservableObject {
     @Published var state: ShopState {
-        didSet { save() }
+        didSet { scheduleSave() }
     }
     @Published var toast: ToastMessage?
     @Published var messages: [ChatMessage] = [
@@ -68,7 +68,12 @@ final class ShopStore: ObservableObject {
     ]
 
     private let defaults = UserDefaults.standard
+    private let bgStorageKey = "milktea_manager_bg_v1"
     private let printerUKeyAccount = "feieyun_ukey"
+    private var lastSavedUKey: String = ""
+    private var lastSavedBg: String = ""
+    private var isBootstrapping = true
+    private var saveTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
 
     init() {
@@ -80,44 +85,107 @@ final class ShopStore: ObservableObject {
                 // 自动迁移旧版 UserDefaults 中的明文 UKEY 至 Keychain
                 KeychainHelper.save(decoded.settings.printer.ukey, account: printerUKeyAccount)
             }
+            // 读取独立的背景图存储键（与 Web 端保持一致，避免每次保存都重写大图）
+            if let dedicatedBg = defaults.string(forKey: bgStorageKey), !dedicatedBg.isEmpty {
+                decoded.settings.customBg = dedicatedBg
+            } else if !decoded.settings.customBg.isEmpty {
+                defaults.set(decoded.settings.customBg, forKey: bgStorageKey)
+            }
+            self.lastSavedUKey = decoded.settings.printer.ukey
+            self.lastSavedBg = decoded.settings.customBg
             self.state = decoded
         } else {
             self.state = ShopState.defaultState
         }
+        self.isBootstrapping = false
     }
 
-    // MARK: - 持久化（ukey 单独存入 Keychain）
+    // MARK: - 持久化（防抖保存 + Keychain 与背景图按需写入，消除主线程卡顿）
 
-    func save() {
-        KeychainHelper.save(state.settings.printer.ukey, account: printerUKeyAccount)
+    private func scheduleSave() {
+        guard !isBootstrapping else { return }
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.saveNow()
+        }
+    }
+
+    func saveNow() {
+        saveTask?.cancel()
+        saveTask = nil
+
+        let currentUKey = state.settings.printer.ukey
+        if currentUKey != lastSavedUKey {
+            KeychainHelper.save(currentUKey, account: printerUKeyAccount)
+            lastSavedUKey = currentUKey
+        }
+
+        let currentBg = state.settings.customBg
+        if currentBg != lastSavedBg {
+            if currentBg.isEmpty {
+                defaults.removeObject(forKey: bgStorageKey)
+            } else {
+                defaults.set(currentBg, forKey: bgStorageKey)
+            }
+            lastSavedBg = currentBg
+        }
+
         var sanitized = state
         sanitized.settings.printer.ukey = ""
-        if let data = try? JSONEncoder().encode(sanitized) {
-            defaults.set(data, forKey: ShopState.storageKey)
+        sanitized.settings.customBg = ""
+        let payload = sanitized
+        let storageKey = ShopState.storageKey
+        Task.detached(priority: .utility) {
+            if let data = try? JSONEncoder().encode(payload) {
+                UserDefaults.standard.set(data, forKey: storageKey)
+            }
         }
     }
 
     func setCustomBackground(_ imageData: Data) {
-        if let uiImage = UIImage(data: imageData) {
-            let maxSide: CGFloat = 1440
-            let scale = min(1.0, maxSide / max(uiImage.size.width, uiImage.size.height))
-            let newSize = CGSize(width: uiImage.size.width * scale, height: uiImage.size.height * scale)
-            let renderer = UIGraphicsImageRenderer(size: newSize)
-            let resized = renderer.image { _ in
-                uiImage.draw(in: CGRect(origin: .zero, size: newSize))
-            }
-            if let jpeg = resized.jpegData(compressionQuality: 0.78) {
-                state.settings.customBg = "data:image/jpeg;base64," + jpeg.base64EncodedString()
-                showToast("已更换自定义背景")
-                return
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let dataUrl = Base64ImageHelper.compressToDataURL(imageData, maxSide: 1280, quality: 0.76)
+            await MainActor.run {
+                guard let self else { return }
+                if let dataUrl {
+                    self.state.settings.customBg = dataUrl
+                    self.saveNow()
+                    self.showToast("已更换自定义背景")
+                } else {
+                    self.showToast("背景图片读取失败", isError: true)
+                }
             }
         }
-        showToast("背景图片读取失败", isError: true)
     }
 
     func clearCustomBackground() {
         state.settings.customBg = ""
+        saveNow()
         showToast("已恢复默认氛围背景")
+    }
+
+    func setAccountAvatar(_ imageData: Data) {
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let dataUrl = Base64ImageHelper.compressToDataURL(imageData, maxSide: 256, quality: 0.82)
+            await MainActor.run {
+                guard let self else { return }
+                if let dataUrl {
+                    self.state.account.avatar = dataUrl
+                    self.saveNow()
+                    self.showToast("已更新头像")
+                } else {
+                    self.showToast("头像图片读取失败", isError: true)
+                }
+            }
+        }
+    }
+
+    func clearAccountAvatar() {
+        state.account.avatar = ""
+        saveNow()
+        showToast("已恢复默认文字头像")
     }
 
     func showToast(_ text: String, isError: Bool = false) {
@@ -358,6 +426,7 @@ final class ShopStore: ObservableObject {
         }
         if !merge {
             state = incoming
+            saveNow()
             showToast("已覆盖恢复备份数据")
             return true
         }
@@ -382,6 +451,7 @@ final class ShopStore: ObservableObject {
         for cat in incoming.settings.prepCategories where !state.settings.prepCategories.contains(cat) {
             state.settings.prepCategories.append(cat)
         }
+        saveNow()
         showToast("已合并导入备份数据")
         return true
     }
@@ -390,6 +460,7 @@ final class ShopStore: ObservableObject {
         var next = ShopState.defaultState
         next.settings.printer = state.settings.printer
         state = next
+        saveNow()
         showToast("已重置为默认示范数据（保留打印机配置）")
     }
 

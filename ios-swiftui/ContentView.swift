@@ -1,10 +1,13 @@
 import SwiftUI
 
-enum MainTab: Int, CaseIterable, Identifiable {
+enum MainTab: Int, CaseIterable, Identifiable, Hashable {
     case recipes = 0
     case inventory = 1
     case expiry = 2
     case profile = 3
+    case ai = 4
+
+    static let mainTabs: [MainTab] = [.recipes, .inventory, .expiry, .profile]
 
     var id: Int { rawValue }
 
@@ -14,6 +17,7 @@ enum MainTab: Int, CaseIterable, Identifiable {
         case .inventory: return "仓库"
         case .expiry: return "效期"
         case .profile: return "我的"
+        case .ai: return "AI 助手"
         }
     }
 
@@ -23,6 +27,7 @@ enum MainTab: Int, CaseIterable, Identifiable {
         case .inventory: return "shippingbox"
         case .expiry: return "calendar.badge.clock"
         case .profile: return "person"
+        case .ai: return "sparkles"
         }
     }
 }
@@ -31,39 +36,140 @@ struct ContentView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.colorScheme) private var scheme
     @State private var selectedTab: MainTab = .recipes
+    @State private var lastMainTab: MainTab = .recipes
     @State private var dragX: CGFloat? = nil
     @State private var showAI = false
     @State private var showPrep = false
 
+    // 保留各页面搜索与筛选状态，配合单页渲染既流畅又不丢失浏览位置状态
+    @State private var recipeSearch = ""
+    @State private var recipeFilter = "全部"
+    @State private var inventorySearch = ""
+    @State private var inventoryFilter = "全部"
+    @State private var expirySearch = ""
+    @State private var expiryFilter = "全部"
+
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: .top) {
+            mainTabContainer
+
+            // Toast 通知（顶层悬浮，不拦截点击）
+            if let toast = store.toast {
+                Text(toast.text)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(
+                        toast.isError
+                            ? AppTheme.statusDanger(for: scheme)
+                            : Color.black.opacity(0.82),
+                        in: Capsule()
+                    )
+                    .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+                    .padding(.top, 12)
+                    .allowsHitTesting(false)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .animation(.spring(response: 0.35, dampingFraction: 0.8), value: store.toast)
+                    .zIndex(99)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            // 将背景放在 .background 中，绝不参与前景布局计算，彻底杜绝顶栏被顶出安全区与底栏被截断
             AmbientBackgroundView()
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .sheet(isPresented: $showAI) {
+            AIAssistantView()
+                .presentationCornerRadius(32)
+        }
+        .sheet(isPresented: $showPrep) {
+            PrepView()
+                .presentationCornerRadius(32)
+        }
+    }
 
-            // 保活 4 个页面，切换瞬间完成且保留各自滚动位置与筛选状态
-            ZStack {
-                RecipesView(showPrep: $showPrep)
-                    .opacity(selectedTab == .recipes ? 1 : 0)
-                    .allowsHitTesting(selectedTab == .recipes)
-                    .accessibilityHidden(selectedTab != .recipes)
+    @ViewBuilder
+    private var mainTabContainer: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            nativeLiquidGlassTabView
+        } else {
+            legacyFloatingTabContainer
+        }
+        #else
+        legacyFloatingTabContainer
+        #endif
+    }
 
-                InventoryView()
-                    .opacity(selectedTab == .inventory ? 1 : 0)
-                    .allowsHitTesting(selectedTab == .inventory)
-                    .accessibilityHidden(selectedTab != .inventory)
+    // MARK: - iOS 26+ 原生 TabView + 系统悬浮胶囊 + 滚动自动最小化 + 分离式 AI 圆形按钮
 
-                ExpiryView()
-                    .opacity(selectedTab == .expiry ? 1 : 0)
-                    .allowsHitTesting(selectedTab == .expiry)
-                    .accessibilityHidden(selectedTab != .expiry)
+    #if compiler(>=6.2)
+    @available(iOS 26.0, *)
+    private var nativeLiquidGlassTabView: some View {
+        TabView(selection: $selectedTab) {
+            Tab(MainTab.recipes.title, systemImage: MainTab.recipes.systemImage, value: MainTab.recipes) {
+                RecipesView(showPrep: $showPrep, searchText: $recipeSearch, selectedFilter: $recipeFilter)
+                    .background { AmbientBackgroundView() }
+            }
 
+            Tab(MainTab.inventory.title, systemImage: MainTab.inventory.systemImage, value: MainTab.inventory) {
+                InventoryView(searchText: $inventorySearch, selectedFilter: $inventoryFilter)
+                    .background { AmbientBackgroundView() }
+            }
+            .badge(store.lowStockCount)
+
+            Tab(MainTab.expiry.title, systemImage: MainTab.expiry.systemImage, value: MainTab.expiry) {
+                ExpiryView(searchText: $expirySearch, selectedFilter: $expiryFilter)
+                    .background { AmbientBackgroundView() }
+            }
+            .badge(store.expiryAlertCount)
+
+            Tab(MainTab.profile.title, systemImage: MainTab.profile.systemImage, value: MainTab.profile) {
                 ProfileView(showPrep: $showPrep, showAI: $showAI)
-                    .opacity(selectedTab == .profile ? 1 : 0)
-                    .allowsHitTesting(selectedTab == .profile)
-                    .accessibilityHidden(selectedTab != .profile)
+                    .background { AmbientBackgroundView() }
+            }
+
+            // 利用原生 role: .search 在悬浮胶囊右侧生成系统级分离圆形 Liquid Glass 按钮
+            Tab(value: MainTab.ai, role: .search) {
+                Color.clear
+                    .background { AmbientBackgroundView() }
+            } label: {
+                Label(MainTab.ai.title, systemImage: MainTab.ai.systemImage)
+            }
+        }
+        .tint(AppTheme.brand(for: scheme))
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .onChange(of: selectedTab) { _, next in
+            if next == .ai {
+                selectedTab = lastMainTab
+                showAI = true
+            } else {
+                lastMainTab = next
+            }
+        }
+    }
+    #endif
+
+    // MARK: - iOS 17–25 及旧版 SDK 平滑回退：自定义悬浮胶囊导航栏
+
+    private var legacyFloatingTabContainer: some View {
+        ZStack(alignment: .bottom) {
+            Group {
+                switch selectedTab {
+                case .recipes:
+                    RecipesView(showPrep: $showPrep, searchText: $recipeSearch, selectedFilter: $recipeFilter)
+                case .inventory:
+                    InventoryView(searchText: $inventorySearch, selectedFilter: $inventoryFilter)
+                case .expiry:
+                    ExpiryView(searchText: $expirySearch, selectedFilter: $expiryFilter)
+                case .profile, .ai:
+                    ProfileView(showPrep: $showPrep, showAI: $showAI)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            // 悬浮 Liquid Glass 可点击 + 左右滑动底部导航栏 + 右侧 AI 按钮
             HStack(spacing: 12) {
                 SlidingGlassTabBar(
                     selectedTab: $selectedTab,
@@ -91,40 +197,8 @@ struct ContentView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 10)
             .ignoresSafeArea(.keyboard, edges: .bottom)
-
-            // Toast 通知
-            if let toast = store.toast {
-                VStack {
-                    Text(toast.text)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .background(
-                            toast.isError
-                                ? AppTheme.statusDanger(for: scheme)
-                                : Color.black.opacity(0.82),
-                            in: Capsule()
-                        )
-                        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
-                        .padding(.top, 12)
-                    Spacer()
-                }
-                .allowsHitTesting(false)
-                .transition(.move(edge: .top).combined(with: .opacity))
-                .animation(.spring(response: 0.35, dampingFraction: 0.8), value: store.toast)
-                .zIndex(99)
-            }
         }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        .sheet(isPresented: $showAI) {
-            AIAssistantView()
-                .presentationCornerRadius(32)
-        }
-        .sheet(isPresented: $showPrep) {
-            PrepView()
-                .presentationCornerRadius(32)
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func badgeCount(for tab: MainTab) -> Int {
@@ -136,7 +210,7 @@ struct ContentView: View {
     }
 }
 
-// MARK: - 支持全槽位点击与按住左右滑动的 Liquid Glass 导航栏
+// MARK: - 回退方案：支持全槽位点击与按住左右滑动的 Liquid Glass 导航栏
 
 private struct SlidingGlassTabBar: View {
     @Environment(\.colorScheme) private var scheme
@@ -144,7 +218,7 @@ private struct SlidingGlassTabBar: View {
     @Binding var dragX: CGFloat?
     let badgeForTab: (MainTab) -> Int
 
-    private let tabs = MainTab.allCases
+    private let tabs = MainTab.mainTabs
     private let barPadding: CGFloat = 5
     private let barHeight: CGFloat = 56
 
@@ -155,7 +229,6 @@ private struct SlidingGlassTabBar: View {
             let activeOffset = indicatorOffset(slotWidth: slotWidth, innerWidth: innerWidth)
 
             ZStack(alignment: .leading) {
-                // 滑动选中胶囊（跟随手指实时移动）
                 Capsule()
                     .fill(
                         scheme == .dark
@@ -165,9 +238,8 @@ private struct SlidingGlassTabBar: View {
                     .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.08), radius: 6, x: 0, y: 2)
                     .frame(width: slotWidth, height: barHeight - barPadding * 2)
                     .offset(x: barPadding + activeOffset)
-                    .animation(dragX == nil ? .spring(response: 0.28, dampingFraction: 0.80) : nil, value: selectedTab)
+                    .animation(dragX == nil ? .spring(response: 0.26, dampingFraction: 0.82) : nil, value: selectedTab)
 
-                // 4 个等宽标签项（全槽位命中测试）
                 HStack(spacing: 0) {
                     ForEach(tabs) { tab in
                         let isSelected = tab == selectedTab
@@ -200,6 +272,8 @@ private struct SlidingGlassTabBar: View {
                             }
                         }
                         .frame(width: slotWidth, height: barHeight)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel(badge > 0 ? "\(tab.title)，\(badge) 项提醒" : tab.title)
                     }
                 }
                 .padding(.horizontal, barPadding)
@@ -212,17 +286,17 @@ private struct SlidingGlassTabBar: View {
                         let localX = min(max(0, value.location.x - barPadding), innerWidth - 1)
                         dragX = localX
                         let idx = min(tabs.count - 1, max(0, Int(localX / slotWidth)))
-                        if let target = MainTab(rawValue: idx), target != selectedTab {
+                        if let target = tabs[safe: idx], target != selectedTab {
                             selectedTab = target
                         }
                     }
                     .onEnded { value in
                         let localX = min(max(0, value.location.x - barPadding), innerWidth - 1)
                         let idx = min(tabs.count - 1, max(0, Int(localX / slotWidth)))
-                        if let target = MainTab(rawValue: idx) {
+                        if let target = tabs[safe: idx] {
                             selectedTab = target
                         }
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) {
+                        withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
                             dragX = nil
                         }
                     }
@@ -239,5 +313,11 @@ private struct SlidingGlassTabBar: View {
             return clamped
         }
         return CGFloat(selectedTab.rawValue) * slotWidth
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
     }
 }

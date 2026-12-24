@@ -34,36 +34,86 @@ struct ProfileView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                // 账号卡片
-                HStack(spacing: 14) {
-                    Circle()
-                        .fill(AppTheme.brand(for: scheme).opacity(0.18))
-                        .frame(width: 56, height: 56)
-                        .overlay(
-                            Text(String(store.state.account.userName.prefix(1)))
-                                .font(.title2.bold())
-                                .foregroundStyle(AppTheme.brand(for: scheme))
-                        )
+                // 账号卡片（对齐 Web：全卡片可点 + 头像图片 + 角色胶囊 + 电话 + 未登录态）
+                if store.state.account.loggedIn {
+                    Button {
+                        showAccountSheet = true
+                    } label: {
+                        HStack(spacing: 14) {
+                            AccountAvatarView(
+                                avatarRaw: store.state.account.avatar,
+                                fallbackName: store.state.account.userName,
+                                size: 56
+                            )
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(store.state.account.storeName)
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 8) {
+                                    Text(store.state.account.userName.isEmpty ? "店长" : store.state.account.userName)
+                                        .font(.headline.weight(.bold))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                    Text(store.state.account.role.isEmpty ? "店长" : store.state.account.role)
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(AppTheme.brand(for: scheme))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 2)
+                                        .background(AppTheme.brand(for: scheme).opacity(0.14), in: Capsule())
+                                }
+                                Text(store.state.account.storeName)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                Text("账号：\(store.state.account.phone.isEmpty ? "未绑定" : store.state.account.phone)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .contentCard(cornerRadius: 22)
+                } else {
+                    VStack(spacing: 10) {
+                        Image(systemName: "person.circle")
+                            .font(.system(size: 44))
+                            .foregroundStyle(.secondary)
+                        Text("当前未登录")
                             .font(.headline)
-                        Text("\(store.state.account.userName) · \(store.state.account.role)")
+                        Text("登录后可显示门店与员工身份，便于交接班管理。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button {
+                            store.state.account.loggedIn = true
+                            showAccountSheet = true
+                        } label: {
+                            Text("立即登录 / 绑定门店")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(AppTheme.brand(for: scheme), in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    Spacer()
-                    Button("编辑") {
-                        showAccountSheet = true
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(AppTheme.brand(for: scheme))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
+                    .padding(18)
+                    .contentCard(cornerRadius: 22)
                 }
-                .padding(16)
-                .contentCard(cornerRadius: 22)
+
+                // 门店数据概览（对齐 Web：配方数 / 原料种数 / 效期批次）
+                HStack(spacing: 10) {
+                    statCard(label: "配方数", value: store.state.recipes.count)
+                    statCard(label: "原料种数", value: store.state.inventory.count)
+                    statCard(label: "效期批次", value: store.state.batches.count)
+                }
 
                 // 门店工具
                 VStack(spacing: 0) {
@@ -124,14 +174,18 @@ struct ProfileView: View {
                             Label("更换背景照片", systemImage: "photo")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
-                        Spacer()
                         if !store.state.settings.customBg.isEmpty {
                             Button("恢复默认") {
                                 store.clearCustomBackground()
                             }
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AppTheme.brand(for: scheme))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
                         }
                     }
                     .padding(14)
@@ -215,14 +269,32 @@ struct ProfileView: View {
             ExportBackupSheet(includePrinterSecret: $includePrinterSecret)
                 .presentationCornerRadius(32)
         }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
-            if case .success(let url) = result,
-               url.startAccessingSecurityScopedResource() {
-                defer { url.stopAccessingSecurityScopedResource() }
-                if let data = try? Data(contentsOf: url) {
-                    pendingImportData = data
-                    showImportModeDialog = true
+        .fileImporter(
+            isPresented: $showImporter,
+            allowedContentTypes: [.json, .plainText, .text, .data],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else {
+                    store.showToast("未选中任何文件", isError: true)
+                    return
                 }
+                let didAccess = url.startAccessingSecurityScopedResource()
+                defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    let data = try Data(contentsOf: url)
+                    pendingImportData = data
+                    // 等待系统文件选择器收起动画结束后再弹出确认框，避免弹窗被吞掉
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                        showImportModeDialog = true
+                    }
+                } catch {
+                    store.showToast("读取文件失败：\(error.localizedDescription)", isError: true)
+                }
+            case .failure(let error):
+                store.showToast("选择文件失败：\(error.localizedDescription)", isError: true)
             }
         }
         .confirmationDialog("选择导入方式", isPresented: $showImportModeDialog) {
@@ -245,6 +317,20 @@ struct ProfileView: View {
         } message: {
             Text("版本 v\(ShopState.appVersion)（\(ShopState.appBuildDate)）\n纯原生 SwiftUI · HIG & Liquid Glass 分层设计\n飞鹅云 UKEY 已启用 Keychain 安全存储\n数据键：\(ShopState.storageKey)")
         }
+    }
+
+    private func statCard(label: String, value: Int) -> some View {
+        VStack(spacing: 3) {
+            Text(label)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
+            Text("\(value)")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.primary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .contentCard(cornerRadius: 18)
     }
 
     private func menuRow(icon: String, color: Color, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
@@ -270,8 +356,50 @@ struct ProfileView: View {
                     .foregroundStyle(.tertiary)
             }
             .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 通用头像渲染组件（缓存解码 Base64 图片或回退首字）
+
+struct AccountAvatarView: View {
+    @Environment(\.colorScheme) private var scheme
+    let avatarRaw: String
+    let fallbackName: String
+    let size: CGFloat
+
+    @State private var avatarImage: UIImage?
+
+    var body: some View {
+        Group {
+            if let avatarImage {
+                Image(uiImage: avatarImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else {
+                Circle()
+                    .fill(AppTheme.brand(for: scheme))
+                    .frame(width: size, height: size)
+                    .overlay(
+                        Text(String((fallbackName.isEmpty ? "茶" : fallbackName).prefix(1)))
+                            .font(.system(size: size * 0.42, weight: .bold))
+                            .foregroundStyle(.white)
+                    )
+            }
+        }
+        .task(id: avatarRaw) {
+            let trimmed = avatarRaw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                avatarImage = nil
+            } else {
+                avatarImage = await Base64ImageHelper.decodeAsync(trimmed)
+            }
+        }
     }
 }
 
@@ -291,6 +419,13 @@ struct ExportBackupSheet: View {
                     .font(.subheadline)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
+
+                Text("备份已包含账号头像与自定义背景图数据（Base64），默认不包含飞鹅云 UKEY。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
 
                 Divider()
 
@@ -427,23 +562,81 @@ struct CategoryManagerSheet: View {
 }
 
 struct AccountEditorSheet: View {
+    @EnvironmentObject private var store: ShopStore
     @Environment(\.dismiss) private var dismiss
     @Binding var account: AccountInfo
+
+    @State private var pickedAvatar: PhotosPickerItem?
+    @State private var showLogoutConfirm = false
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField("门店名称", text: $account.storeName)
-                TextField("店员昵称", text: $account.userName)
-                TextField("职位/角色", text: $account.role)
-                TextField("联系电话", text: $account.phone)
+                Section("头像") {
+                    HStack(spacing: 14) {
+                        AccountAvatarView(
+                            avatarRaw: account.avatar,
+                            fallbackName: account.userName,
+                            size: 64
+                        )
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            PhotosPicker(selection: $pickedAvatar, matching: .images) {
+                                Label("上传头像图片", systemImage: "photo.badge.plus")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            if !account.avatar.isEmpty {
+                                Button("恢复默认文字头像", role: .destructive) {
+                                    store.clearAccountAvatar()
+                                }
+                                .font(.caption)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section("门店与身份") {
+                    TextField("门店名称", text: $account.storeName)
+                    TextField("店员昵称", text: $account.userName)
+                    TextField("职位/角色", text: $account.role)
+                    TextField("联系电话 / 员工账号", text: $account.phone)
+                }
+
+                Section {
+                    Button("退出登录", role: .destructive) {
+                        showLogoutConfirm = true
+                    }
+                }
             }
             .navigationTitle("门店与账号")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
+                    Button("完成") {
+                        store.saveNow()
+                        dismiss()
+                    }
                 }
+            }
+            .onChange(of: pickedAvatar) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        store.setAccountAvatar(data)
+                    }
+                    pickedAvatar = nil
+                }
+            }
+            .alert("确定退出当前门店账号？", isPresented: $showLogoutConfirm) {
+                Button("取消", role: .cancel) {}
+                Button("退出登录", role: .destructive) {
+                    account.loggedIn = false
+                    store.saveNow()
+                    dismiss()
+                }
+            } message: {
+                Text("本机保存的配方、仓库与效期数据不会被删除。")
             }
         }
     }
@@ -538,6 +731,7 @@ struct PrinterSettingsSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") {
                         trimFields()
+                        store.saveNow()
                         dismiss()
                     }
                 }

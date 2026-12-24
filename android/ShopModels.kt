@@ -1,14 +1,14 @@
 package com.chapumanager.app.model
 
 /**
- * 与网页端 js/data.js 中 DEFAULT_STATE 字段完全一一对应
+ * 与网页端 js/data.js 及 iOS ios-swiftui/Models.swift 字段完全一一对应
  * 后续可直接使用 kotlinx.serialization 或 Gson 与导出的 JSON 备份互通
  */
 data class ShopState(
     val recipes: List<Recipe>,
     val inventory: List<InventoryItem>,
     val batches: List<ExpiryBatch>,
-    val sopDocs: List<SopDoc>? = null, // 门店 SOP 知识库文档，兼容旧版备份
+    val sopDocs: List<SopDoc>? = null, // 门店备料 / SOP 知识库文档，兼容旧版备份
     val account: AccountInfo,
     val settings: AppSettings
 )
@@ -33,7 +33,7 @@ data class Recipe(
         get() = if (!variants.isNullOrEmpty()) variants else listOf(CupVariant(size, ingredients, steps))
 }
 
-/// 门店 SOP 知识库文档
+/** 门店备料 / SOP 知识库文档 */
 data class SopDoc(
     val id: String,
     val title: String,
@@ -61,9 +61,9 @@ data class InventoryItem(
     val id: String,
     val name: String,
     val category: String,
-    val qty: Int,
+    val qty: Double, // 支持小数库存，与 Web / iOS 保持一致
     val unit: String,
-    val minQty: Int
+    val minQty: Double
 ) {
     val isLowStock: Boolean get() = qty <= minQty
 }
@@ -72,7 +72,10 @@ data class ExpiryBatch(
     val id: String,
     val name: String,
     val storage: String,
-    val expiryDate: String, // YYYY-MM-DD
+    val expiryDate: String, // YYYY-MM-DD 或 YYYY-MM-DD HH:mm
+    val expiryMode: String? = "duration", // "duration" | "closing"（当天打烊），兼容旧版备份
+    val shelfLifeValue: Int? = null, // 时长数值，兼容旧版备份
+    val shelfLifeUnit: String? = null, // "minute" | "hour" | "day"，兼容旧版备份
     val note: String
 )
 
@@ -86,13 +89,15 @@ data class AccountInfo(
 )
 
 data class AppSettings(
-    val expiryWarningDays: Int,
-    val ambientAnim: Boolean,
+    val expiryWarningMinutes: Int = 60, // 分钟级临期提醒阈值，兼容旧版备份
+    val expiryWarningDays: Int = 2,
+    val ambientAnim: Boolean = true,
     val themeMode: String = "auto", // "auto" | "light" | "dark"
     val customBg: String? = null, // 自定义全局背景图 Data URL，兼容旧版备份
     val printer: PrinterSettings? = null, // 飞鹅云标签打印机配置，兼容旧版备份
     val recipeCategories: List<String>? = null, // 自定义配方分类（默认分类也可改名）
-    val inventoryCategories: List<String>? = null // 自定义仓库原料分类（默认分类也可改名）
+    val inventoryCategories: List<String>? = null, // 自定义仓库原料分类（默认分类也可改名）
+    val prepCategories: List<String>? = null // 自定义备料分类（默认分类也可改名）
 ) {
     val resolvedRecipeCategories: List<String>
         get() = if (!recipeCategories.isNullOrEmpty()) {
@@ -107,9 +112,16 @@ data class AppSettings(
         } else {
             listOf("乳制品", "茶叶", "小料", "果酱", "包材", "糖浆")
         }
+
+    val resolvedPrepCategories: List<String>
+        get() = if (!prepCategories.isNullOrEmpty()) {
+            prepCategories
+        } else {
+            listOf("茶汤与奶底", "小料与奶盖", "备料制作表", "现炸小食与小串", "注意事项与糖机")
+        }
 }
 
-/// 飞鹅云标签打印机配置
+/** 飞鹅云标签打印机配置 */
 data class PrinterSettings(
     val enabled: Boolean,
     val apiUrl: String,

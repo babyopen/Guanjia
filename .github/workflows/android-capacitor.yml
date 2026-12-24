@@ -8,6 +8,7 @@ on:
       - "manifest.json"
       - "css/**"
       - "js/**"
+      - "vendor/**"
       - "package.json"
       - "capacitor.config.json"
       - "scripts/**"

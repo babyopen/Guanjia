@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const rootDir = process.cwd();
 const outDir = path.join(rootDir, 'www');
-const itemsToCopy = ['index.html', 'manifest.json', 'css', 'js'];
+const itemsToCopy = ['index.html', 'manifest.json', 'css', 'js', 'vendor'];
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
