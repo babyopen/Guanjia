@@ -103,7 +103,7 @@ struct ContentView: View {
         #endif
     }
 
-    // MARK: - iOS 26+ 原生 TabView + 系统悬浮胶囊 + 滚动自动最小化 + 分离式 AI 圆形按钮
+    // MARK: - iOS 26+ 原生 TabView + 系统悬浮胶囊 + 底栏常驻不收起 + 分离式 AI 圆形按钮
 
     #if compiler(>=6.2)
     @available(iOS 26.0, *)
@@ -140,7 +140,7 @@ struct ContentView: View {
             }
         }
         .tint(AppTheme.brand(for: scheme))
-        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabBarMinimizeBehavior(.never)
         .onChange(of: selectedTab) { _, next in
             if next == .ai {
                 selectedTab = lastMainTab
