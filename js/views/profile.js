@@ -301,8 +301,8 @@
                   <i data-lucide="chef-hat" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
-                  <p class="text-[14px] font-semibold">后厨配方</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">泡茶、备料、小料熬煮与后厨制作规范（共 ${getSopDocs().length} 篇）</p>
+                  <p class="text-[14px] font-semibold">备料</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">茶汤奶底、小料奶盖、备料表、现炸小食与糖机标准（共 ${getSopDocs().length} 项）</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -315,7 +315,7 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">AI 门店助手</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">随时查询配方、缺货清单、临期批次与后厨配方</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">随时查询配方、缺货清单、临期批次与备料</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>

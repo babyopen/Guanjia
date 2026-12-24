@@ -40,7 +40,21 @@ data class SopDoc(
     val category: String,
     val summary: String,
     val content: String,
+    val storage: String? = null, // 保存方式
+    val shelfLife: String? = null, // 保质期
+    val vessel: String? = null, // 器皿器具
+    val utensils: String? = null, // 所需工具
+    val tips: String? = null, // 注意事项
+    val yieldInfo: String? = null, // 出杯参考
+    val variants: List<PrepVariant>? = null, // 多份量配比，兼容旧版备份
     val updatedAt: String // YYYY-MM-DD
+)
+
+/** 备料多份量配比 */
+data class PrepVariant(
+    val size: String,
+    val ingredients: String,
+    val yieldInfo: String? = null // 该份量下的参考杯量
 )
 
 data class InventoryItem(

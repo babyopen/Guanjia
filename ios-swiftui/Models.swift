@@ -42,8 +42,30 @@ struct SopDoc: Codable, Identifiable, Equatable {
     var category: String
     var summary: String
     var content: String
+    /// 保存方式
+    var storage: String? = nil
+    /// 保质期
+    var shelfLife: String? = nil
+    /// 器皿器具
+    var vessel: String? = nil
+    /// 所需工具
+    var utensils: String? = nil
+    /// 注意事项
+    var tips: String? = nil
+    /// 出杯参考
+    var yieldInfo: String? = nil
+    /// 多份量配比（1 份 / 2 份 / …），可选值兼容旧版 JSON 备份
+    var variants: [PrepVariant]? = nil
     /// YYYY-MM-DD
     var updatedAt: String
+}
+
+/// 备料多份量配比
+struct PrepVariant: Codable, Equatable {
+    var size: String
+    var ingredients: String
+    /// 该份量下的参考杯量
+    var yieldInfo: String? = nil
 }
 
 struct InventoryItem: Codable, Identifiable, Equatable {

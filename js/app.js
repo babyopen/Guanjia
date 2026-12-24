@@ -531,20 +531,26 @@
         const target = getSopDocs().find(d => d.id === editId);
         const docTitle = String(fd.get('title') || '').trim();
         if (!docTitle) {
-          showToast('配方标题不能为空');
+          showToast('备料名称不能为空');
           return;
         }
         if (target) {
           target.title = docTitle;
           target.category = String(fd.get('category') || target.category);
+          target.storage = String(fd.get('storage') || '').trim();
+          target.shelfLife = String(fd.get('shelfLife') || '').trim();
+          target.vessel = String(fd.get('vessel') || '').trim();
+          target.utensils = String(fd.get('utensils') || '').trim();
           target.summary = String(fd.get('summary') || '').trim();
           target.content = String(fd.get('content') || '').trim();
+          target.yieldInfo = String(fd.get('yieldInfo') || '').trim();
+          target.tips = String(fd.get('tips') || '').trim();
           target.updatedAt = offsetDate(0);
           expandedKbId = target.id;
           saveState();
           closeModal();
           render();
-          showToast('后厨配方已更新');
+          showToast('备料已更新');
         }
         delete e.target.dataset.editId;
         return;
@@ -553,23 +559,30 @@
       if (mode === 'create-kb') {
         const docTitle = String(fd.get('title') || '').trim();
         if (!docTitle) {
-          showToast('配方标题不能为空');
+          showToast('备料名称不能为空');
           return;
         }
-        const docId = createId('sop');
+        const docId = createId('bl');
         getSopDocs().unshift({
           id: docId,
           title: docTitle,
           category: String(fd.get('category') || DEFAULT_SOP_CATEGORIES[0]),
+          storage: String(fd.get('storage') || '').trim(),
+          shelfLife: String(fd.get('shelfLife') || '').trim(),
+          vessel: String(fd.get('vessel') || '').trim(),
+          utensils: String(fd.get('utensils') || '').trim(),
           summary: String(fd.get('summary') || '').trim(),
           content: String(fd.get('content') || '').trim(),
+          yieldInfo: String(fd.get('yieldInfo') || '').trim(),
+          tips: String(fd.get('tips') || '').trim(),
+          variants: [],
           updatedAt: offsetDate(0)
         });
         expandedKbId = docId;
         saveState();
         closeModal();
         render();
-        showToast('已添加后厨配方');
+        showToast('已添加备料');
         return;
       }
 
@@ -648,7 +661,9 @@
       if (mode === 'reset') {
         state = JSON.parse(JSON.stringify(DEFAULT_STATE));
         selectedSizes = {};
+        selectedPrepSizes = {};
         expandedRecipeId = 'r1';
+        expandedKbId = 'bl_demo_1';
         searchQuery = '';
         filters = { recipes: '全部', inventory: '全部', expiry: '全部' };
         document.getElementById('search-input').value = '';
@@ -728,6 +743,13 @@
           render();
           showToast(target.favorite ? `已收藏「${target.name}」` : `已取消收藏「${target.name}」`);
         }
+      } else if (action === 'switch-prep-size') {
+        const size = btn.dataset.size;
+        if (id && size) {
+          selectedPrepSizes[id] = size;
+          expandedKbId = id;
+          render();
+        }
       } else if (action === 'toggle-kb') {
         expandedKbId = expandedKbId === id ? null : id;
         render();
@@ -736,16 +758,17 @@
       } else if (action === 'delete-kb') {
         const target = getSopDocs().find(d => d.id === id);
         openConfirmDialog({
-          title: '删除后厨配方',
-          message: target ? `确定删除「${target.title}」吗？删除后无法恢复。` : '确定删除这条后厨配方吗？',
+          title: '删除备料',
+          message: target ? `确定删除「${target.title}」吗？删除后无法恢复。` : '确定删除这条备料吗？',
           confirmText: '确认删除',
           icon: 'trash-2',
           onConfirm: () => {
             state.sopDocs = getSopDocs().filter(d => d.id !== id);
+            delete selectedPrepSizes[id];
             if (expandedKbId === id) expandedKbId = null;
             saveState();
             render();
-            showToast('已删除后厨配方');
+            showToast('已删除备料');
           }
         });
       } else if (action === 'open-kb') {
@@ -936,7 +959,7 @@
             const { state: nextState, added } = merged;
             openConfirmDialog({
               title: '增量合并数据',
-              message: `将保留现有数据并新增：配方 ${added.recipes} 款、原料 ${added.inventory} 项、效期 ${added.batches} 条、后厨配方 ${added.sopDocs} 篇。`,
+              message: `将保留现有数据并新增：配方 ${added.recipes} 款、原料 ${added.inventory} 项、效期 ${added.batches} 条、备料 ${added.sopDocs} 项。`,
               confirmText: '确认合并',
               icon: 'file-plus-2',
               onConfirm: () => {

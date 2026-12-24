@@ -21,9 +21,10 @@ let state = loadState();
 let activeTab = 'recipes';
 let lastMainTab = 'recipes';
 let expandedRecipeId = 'r1';
-let expandedKbId = 'sop1';
+let expandedKbId = 'bl_demo_1';
 let searchQuery = '';
 let selectedSizes = {}; // { [recipeId]: variant.size } 仅用于当前界面切换，不破坏旧备份结构
+let selectedPrepSizes = {}; // { [docId]: variant.size } 备料份量切换
 let aiMessages = [];
 let filters = {
   recipes: '全部',
@@ -139,10 +140,25 @@ function sanitizeState(parsed) {
           .filter(doc => doc && typeof doc === 'object')
           .map(doc => ({
             id: String(doc.id || createId('sop')),
-            title: String(doc.title || '').trim() || '未命名文档',
+            title: String(doc.title || '').trim() || '未命名备料',
             category: String(doc.category || DEFAULT_SOP_CATEGORIES[0]).trim() || DEFAULT_SOP_CATEGORIES[0],
             summary: String(doc.summary || '').trim(),
             content: String(doc.content || '').trim(),
+            storage: String(doc.storage || '').trim(),
+            shelfLife: String(doc.shelfLife || '').trim(),
+            vessel: String(doc.vessel || '').trim(),
+            utensils: String(doc.utensils || '').trim(),
+            tips: String(doc.tips || '').trim(),
+            yieldInfo: String(doc.yieldInfo || '').trim(),
+            variants: Array.isArray(doc.variants)
+              ? doc.variants
+                  .filter(v => v && typeof v === 'object' && String(v.size || '').trim())
+                  .map(v => ({
+                    size: String(v.size || '').trim(),
+                    ingredients: String(v.ingredients || '').trim(),
+                    yieldInfo: String(v.yieldInfo || '').trim()
+                  }))
+              : [],
             updatedAt: String(doc.updatedAt || offsetDate(0)).trim()
           }))
       : JSON.parse(JSON.stringify(DEFAULT_STATE.sopDocs || [])),
@@ -280,6 +296,13 @@ function loadState() {
   const result = loaded || JSON.parse(JSON.stringify(DEFAULT_STATE));
   if (!Array.isArray(result.sopDocs)) {
     result.sopDocs = JSON.parse(JSON.stringify(DEFAULT_STATE.sopDocs || []));
+  } else if (
+    typeof DEFAULT_BEILIAO_DOCS !== 'undefined' &&
+    result.sopDocs.length > 0 &&
+    result.sopDocs.every(d => /^sop[1-6]$/.test(String(d && d.id || '')))
+  ) {
+    // 自动升级未修改过的旧版示例 sop1~sop6 为新版备料架构
+    result.sopDocs = JSON.parse(JSON.stringify(DEFAULT_BEILIAO_DOCS));
   }
   const legacyBg = sanitizeAvatarDataUrl(result.settings && result.settings.customBg);
   const dedicatedBg = readCustomBgFromLocalStorage();
@@ -701,7 +724,7 @@ function buildLocalAiReply(rawQuestion) {
   const q = String(rawQuestion || '').trim();
   const low = q.toLowerCase();
   if (!q) {
-    return '你想查哪款配方、补货原料、临期批次还是后厨配方？直接告诉我关键词就行。';
+    return '你想查哪款配方、补货原料、临期批次还是备料？直接告诉我关键词就行。';
   }
 
   // 1. 效期 / 临期 / 过期
@@ -769,7 +792,7 @@ function buildLocalAiReply(rawQuestion) {
       const d = getDaysLeft(b.expiryDate);
       return d !== null && d <= getWarnDays();
     }).length;
-    return `当前门店数据总览：\n• 配方：${state.recipes.length} 款（收藏 ${favCount} 款）\n• 仓库原料：${state.inventory.length} 种（需补货 ${lowCount} 项）\n• 效期批次：${state.batches.length} 条（临期/过期 ${alertCount} 项）\n• 后厨配方：${getSopDocs().length} 篇`;
+    return `当前门店数据总览：\n• 配方：${state.recipes.length} 款（收藏 ${favCount} 款）\n• 仓库原料：${state.inventory.length} 种（需补货 ${lowCount} 项）\n• 效期批次：${state.batches.length} 条（临期/过期 ${alertCount} 项）\n• 备料：${getSopDocs().length} 项`;
   }
 
   // 6. 精准匹配某款配方
@@ -779,18 +802,30 @@ function buildLocalAiReply(rawQuestion) {
     return `【${hitRecipe.name}】· ${hitRecipe.category}（${v.size}）\n\n原料配比：\n${v.ingredients}\n\n制作步骤：\n${v.steps}`;
   }
 
-  // 7. 匹配后厨配方
+  // 7. 匹配备料
   const docs = getSopDocs();
-  const hitDoc = docs.find(doc =>
-    [doc.title, doc.category, doc.summary, doc.content].some(field =>
-      String(field || '').toLowerCase().includes(low)
-    )
-  ) || docs.find(doc => {
-    const keywords = ['泡茶', '茶汤', '珍珠', '熬煮', '清洁', '消毒', '打烊', '新人', '培训', '上新', '新品', '效期', '贴标', 'sop', '备料', '开店', '后厨'];
-    return keywords.some(kw => low.includes(kw) && `${doc.title} ${doc.category} ${doc.summary} ${doc.content}`.toLowerCase().includes(kw));
+  const docBlob = (doc) => [
+    doc.title, doc.category, doc.summary, doc.storage, doc.shelfLife, doc.vessel, doc.utensils, doc.content, doc.tips, doc.yieldInfo,
+    ...(Array.isArray(doc.variants) ? doc.variants.flatMap(v => [v.size, v.ingredients, v.yieldInfo]) : [])
+  ].map(x => String(x || '').toLowerCase()).join(' ');
+  const hitDoc = docs.find(doc => docBlob(doc).includes(low)) || docs.find(doc => {
+    const keywords = ['茶汤', '奶底', '奶茶', '乌龙', '绿茶', '红茶', '珍珠', '西米', '芋圆', '芋泥', '奶盖', '仙草', '糖度', '糖机', '校准', '小串', '炸鸡', '薯条', '备料', '舀料', '冰量', '温度'];
+    return keywords.some(kw => low.includes(kw) && docBlob(doc).includes(kw));
   });
   if (hitDoc) {
-    return `【后厨配方 · ${hitDoc.category}】${hitDoc.title}\n${hitDoc.summary ? hitDoc.summary + '\n' : ''}\n${hitDoc.content}`;
+    const meta = [hitDoc.storage, hitDoc.shelfLife ? `保质期：${hitDoc.shelfLife}` : ''].filter(Boolean).join(' · ');
+    const parts = [`【备料 · ${hitDoc.category}】${hitDoc.title}`];
+    if (meta) parts.push(meta);
+    const vList = Array.isArray(hitDoc.variants) ? hitDoc.variants : [];
+    if (vList.length > 0) {
+      const chosen = selectedPrepSizes[hitDoc.id];
+      const av = vList.find(v => v.size === chosen) || vList[0];
+      parts.push(`\n原料配比（${av.size}）：\n${av.ingredients}`);
+      if (av.yieldInfo) parts.push(`\n参考杯量：\n${av.yieldInfo}`);
+    }
+    if (hitDoc.content) parts.push(`\n${hitDoc.content}`);
+    if (hitDoc.tips) parts.push(`\n注意事项：\n${hitDoc.tips}`);
+    return parts.join('\n');
   }
 
   // 8. 原料或配方模糊匹配

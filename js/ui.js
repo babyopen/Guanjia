@@ -78,7 +78,7 @@ function escapeHtml(str) {
       } else if (activeTab === 'inventory') {
         searchInput.placeholder = '搜索原料名或分类...';
       } else if (activeTab === 'kb') {
-        searchInput.placeholder = '搜索后厨配方标题、分类或正文...';
+        searchInput.placeholder = '搜索备料名称、原料、器皿或步骤...';
       } else {
         searchInput.placeholder = '搜索批次名、保存方式或备注...';
       }
@@ -153,8 +153,8 @@ function escapeHtml(str) {
         addBtn.classList.remove('hidden');
         if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
       } else if (activeTab === 'kb') {
-        subtitle.textContent = `后厨配方 · 共 ${getSopDocs().length} 篇`;
-        addBtnText.textContent = '新配方';
+        subtitle.textContent = `备料 · 共 ${getSopDocs().length} 项`;
+        addBtnText.textContent = '新备料';
         addBtn.classList.remove('hidden');
         if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
       } else if (activeTab === 'ai') {
