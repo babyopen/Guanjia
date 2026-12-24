@@ -70,8 +70,8 @@ jobs:
         run: |
           rm -rf build/Payload build/*.ipa
           xcodebuild build \
-            -project ChapuGuanjia.xcodeproj \
-            -scheme ChapuGuanjia \
+            -project TeaSpace.xcodeproj \
+            -scheme TeaSpace \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build/DerivedData \
@@ -87,7 +87,7 @@ jobs:
           APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
           test -n "$APP_PATH"
           echo "Found app bundle: $APP_PATH"
-          IPA_NAME="ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-unsigned.ipa"
+          IPA_NAME="TeaSpace-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-unsigned.ipa"
           mkdir -p build/Payload
           cp -R "$APP_PATH" build/Payload/
           cd build
@@ -97,8 +97,8 @@ jobs:
       - name: Upload unsigned IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChapuGuanjia-iOS-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-unsigned-ipa
-          path: ios-swiftui/build/ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-unsigned.ipa
+          name: TeaSpace-iOS-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-unsigned-ipa
+          path: ios-swiftui/build/TeaSpace-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
 
@@ -110,13 +110,13 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
         run: |
           TAG="v${APP_VERSION}"
-          IPA_PATH="ios-swiftui/build/ChapuGuanjia-v${APP_VERSION}-b${BUILD_NUMBER}-unsigned.ipa"
+          IPA_PATH="ios-swiftui/build/TeaSpace-v${APP_VERSION}-b${BUILD_NUMBER}-unsigned.ipa"
           test -f "$IPA_PATH"
 
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
               --target "$COMMIT_SHA" \
-              --title "茶铺管家 ${TAG}" \
+              --title "Tea Space ${TAG}" \
               --notes "GitHub Actions 自动构建发布（未签名 iOS IPA + Android Debug APK + Web 热更新包）。" \
               --latest || true
           fi

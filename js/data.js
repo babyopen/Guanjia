@@ -10,9 +10,14 @@
  *   settings:  AppSettings
  */
 
-const STORAGE_KEY = 'milktea_manager_v1';
+const STORAGE_KEY = 'teaspace_manager_v1';
 
-const BG_STORAGE_KEY = 'milktea_manager_bg_v1';
+// 旧版存储键（茶铺管家时期），仅用于一次性数据迁移，迁移后不再写入
+const LEGACY_STORAGE_KEYS = ['milktea_manager_v1'];
+
+const BG_STORAGE_KEY = 'teaspace_manager_bg_v1';
+
+const LEGACY_BG_STORAGE_KEYS = ['milktea_manager_bg_v1'];
 
 const APP_VERSION = '3.17';
 

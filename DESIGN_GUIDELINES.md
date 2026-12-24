@@ -1,6 +1,6 @@
-# 茶铺管家（chapu-app）· SwiftUI & Liquid Glass 设计规范
+# Tea Space· SwiftUI & Liquid Glass 设计规范
 
-本文档以苹果官方 **Human Interface Guidelines (HIG)** 为核心，结合 **Liquid Glass** 材质体系，为「茶铺管家」的 Web 原型（`css/tokens.css`、`css/styles.css`、`index.html`、`js/app.js`）以及后续原生 **SwiftUI / Android** 实现提供统一的设计标准与对照表。
+本文档以苹果官方 **Human Interface Guidelines (HIG)** 为核心，结合 **Liquid Glass** 材质体系，为「Tea Space」的 Web 原型（`css/tokens.css`、`css/styles.css`、`index.html`、`js/app.js`）以及后续原生 **SwiftUI / Android** 实现提供统一的设计标准与对照表。
 
 ---
 

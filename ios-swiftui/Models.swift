@@ -420,7 +420,12 @@ struct ShopState: Codable, Equatable {
     var account: AccountInfo
     var settings: AppSettings
 
-    static let storageKey = "milktea_manager_v1"
+    static let storageKey = "teaspace_manager_v1"
+    static let bgStorageKey = "teaspace_manager_bg_v1"
+    /// 旧版存储键（茶铺管家时期），仅用于一次性数据迁移
+    static let legacyStorageKeys = ["milktea_manager_v1"]
+    /// 旧版背景图存储键（茶铺管家时期），仅用于一次性数据迁移
+    static let legacyBgStorageKeys = ["milktea_manager_bg_v1"]
     static let appVersion = "3.17"
     static let appBuildDate = "2026-12-24"
     static let cupSizePresets = ["中杯", "大杯", "霸王杯"]

@@ -1,4 +1,4 @@
-package com.chapumanager.app.model
+package com.teaspace.app.model
 
 /**
  * 与网页端 js/data.js 及 iOS ios-swiftui/Models.swift 字段完全一一对应

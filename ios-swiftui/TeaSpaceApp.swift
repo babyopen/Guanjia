@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct ChapuGuanjiaApp: App {
+struct TeaSpaceApp: App {
     @StateObject private var store = ShopStore()
 
     var body: some Scene {

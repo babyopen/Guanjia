@@ -106,7 +106,7 @@ jobs:
           SERVER_URL: ${{ github.server_url }}
         run: |
           mkdir -p artifacts
-          APK_NAME="ChapuGuanjia-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk"
+          APK_NAME="TeaSpace-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk"
           cp capacitor-android/app/build/outputs/apk/debug/app-debug.apk "artifacts/${APK_NAME}"
 
           (cd www && zip -r -y "../artifacts/www-update.zip" .)
@@ -118,7 +118,7 @@ jobs:
           const fs = require('node:fs');
           const { APP_VERSION, BUILD_NUMBER, REPO, SERVER_URL } = process.env;
           const tag = `v${APP_VERSION}`;
-          const apkName = `ChapuGuanjia-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk`;
+          const apkName = `TeaSpace-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk`;
           const base = `${SERVER_URL}/${REPO}/releases/download/${tag}`;
           const manifest = {
             appVersion: APP_VERSION,
@@ -137,9 +137,9 @@ jobs:
       - name: Upload Android APK & OTA artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ChapuGuanjia-Android-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug-apk
+          name: TeaSpace-Android-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug-apk
           path: |
-            artifacts/ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug.apk
+            artifacts/TeaSpace-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug.apk
             artifacts/www-update.zip
             artifacts/update-manifest.json
           if-no-files-found: error
@@ -153,7 +153,7 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
         run: |
           TAG="v${APP_VERSION}"
-          APK_PATH="artifacts/ChapuGuanjia-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk"
+          APK_PATH="artifacts/TeaSpace-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk"
           ZIP_PATH="artifacts/www-update.zip"
           MANIFEST_PATH="artifacts/update-manifest.json"
           test -f "$APK_PATH"
@@ -163,7 +163,7 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
               --target "$COMMIT_SHA" \
-              --title "茶铺管家 ${TAG}" \
+              --title "Tea Space ${TAG}" \
               --notes "GitHub Actions 自动构建发布（未签名 iOS IPA + Android Debug APK + Web 热更新包）。" \
               --latest || true
           fi

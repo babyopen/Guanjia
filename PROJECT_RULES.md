@@ -1,4 +1,4 @@
-# 茶铺管家（chapu-app）项目开发规范
+# Tea Space项目开发规范
 
 - 基线：轻量级零构建拆分版 Web（HTML / CSS / JS）+ iOS（Swift / SwiftUI）模型与骨架 + Android（Kotlin / WebView）模型与壳工程
 - 核心目标：在不破坏现有功能的前提下，让每一次修改都可理解、可检查、可验证、可回退

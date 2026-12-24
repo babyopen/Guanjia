@@ -284,7 +284,7 @@
                   <i data-lucide="info" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
-                  <p class="text-[14px] font-semibold">茶铺管家</p>
+                  <p class="text-[14px] font-semibold">Tea Space</p>
                 </div>
               </div>
               <span class="glass-chip shrink-0 px-2.5 py-1 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">v${escapeHtml(APP_VERSION)}</span>
@@ -540,7 +540,7 @@
             <i data-lucide="cup-soda" class="w-7 h-7"></i>
           </div>
           <div>
-            <h3 class="text-[17px] font-bold tracking-tight">茶铺管家</h3>
+            <h3 class="text-[17px] font-bold tracking-tight">Tea Space</h3>
             <span class="glass-chip inline-block mt-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">当前版本 v${escapeHtml(APP_VERSION)} · ${escapeHtml(APP_BUILD_DATE)}</span>
           </div>
         </div>

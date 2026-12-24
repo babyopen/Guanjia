@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 /**
- * test-core.js — 茶铺管家核心纯函数单元测试（零依赖，兼容 Node.js 与 macOS JavaScriptCore `jsc`）
+ * test-core.js — Tea Space 核心纯函数单元测试（零依赖，兼容 Node.js 与 macOS JavaScriptCore `jsc`）
  * 用法：
  *   Node: node scripts/test-core.js
  *   macOS: /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc scripts/test-core.js

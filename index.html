@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="茶铺管家" />
+  <meta name="apple-mobile-web-app-title" content="Tea Space" />
   <meta name="theme-color" content="#F4EDE6" />
   <meta name="color-scheme" content="light dark" />
-  <title>茶铺管家 · Liquid Glass</title>
+  <title>Tea Space · Liquid Glass</title>
   <script>
     (function () {
       try {
-        var raw = localStorage.getItem('milktea_manager_v1');
+        var raw = localStorage.getItem('teaspace_manager_v1') || localStorage.getItem('milktea_manager_v1');
         var parsed = raw ? JSON.parse(raw) : null;
         var mode = (parsed && parsed.settings && parsed.settings.themeMode) || 'auto';
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;

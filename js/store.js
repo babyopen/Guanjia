@@ -7,9 +7,12 @@
  *   - Android 原生: Room / DataStore / 云端 API
  */
 
-const BG_DB_NAME = 'chapu_assets_db';
+const BG_DB_NAME = 'teaspace_assets_db';
 const BG_DB_STORE = 'assets';
 const BG_DB_KEY = 'customBg';
+
+// 旧版 IndexedDB 库名（茶铺管家时期），仅用于背景图读取兜底
+const LEGACY_BG_DB_NAMES = ['chapu_assets_db'];
 
 const LEGACY_SIZE_MAP = {
   '中杯 500ml': '中杯',
@@ -194,14 +197,14 @@ function sanitizeState(parsed) {
   };
 }
 
-function openBgDb() {
+function openBgDb(dbName) {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB unavailable'));
       return;
     }
     try {
-      const req = indexedDB.open(BG_DB_NAME, 1);
+      const req = indexedDB.open(dbName || BG_DB_NAME, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(BG_DB_STORE)) {
@@ -242,30 +245,59 @@ function writeCustomBgToIDB(dataUrl) {
 }
 
 function readCustomBgFromIDB() {
-  return openBgDb().then(db => new Promise((resolve, reject) => {
-    try {
-      const tx = db.transaction(BG_DB_STORE, 'readonly');
-      const req = tx.objectStore(BG_DB_STORE).get(BG_DB_KEY);
-      req.onsuccess = () => {
+  const readFrom = (dbName) => new Promise((resolve, reject) => {
+    openBgDb(dbName).then(db => new Promise((res, rej) => {
+      try {
+        const tx = db.transaction(BG_DB_STORE, 'readonly');
+        const req = tx.objectStore(BG_DB_STORE).get(BG_DB_KEY);
+        req.onsuccess = () => {
+          db.close();
+          res(sanitizeAvatarDataUrl(req.result));
+        };
+        req.onerror = () => {
+          db.close();
+          rej(req.error || new Error('IndexedDB read failed'));
+        };
+      } catch (err) {
         db.close();
-        resolve(sanitizeAvatarDataUrl(req.result));
-      };
-      req.onerror = () => {
-        db.close();
-        reject(req.error || new Error('IndexedDB read failed'));
-      };
-    } catch (err) {
-      db.close();
-      reject(err);
+        rej(err);
+      }
+    })).then(resolve, reject);
+  });
+
+  return readFrom(BG_DB_NAME).then(result => {
+    if (result) return result;
+    // 旧库兜底：茶铺管家时期的 chapu_assets_db
+    const legacyNames = LEGACY_BG_DB_NAMES || [];
+    let chain = Promise.resolve('');
+    for (const legacyName of legacyNames) {
+      if (!legacyName || legacyName === BG_DB_NAME) continue;
+      chain = chain.then(prev => (prev ? prev : readFrom(legacyName).catch(() => '')));
     }
-  }));
+    return chain;
+  });
 }
 
 function readCustomBgFromLocalStorage() {
   try {
-    return sanitizeAvatarDataUrl(localStorage.getItem(BG_STORAGE_KEY));
+    const current = sanitizeAvatarDataUrl(localStorage.getItem(BG_STORAGE_KEY));
+    if (current) return current;
+    // 旧版背景图键迁移
+    for (const legacyKey of LEGACY_BG_STORAGE_KEYS || []) {
+      if (!legacyKey || legacyKey === BG_STORAGE_KEY) continue;
+      const legacy = sanitizeAvatarDataUrl(localStorage.getItem(legacyKey));
+      if (legacy) {
+        try {
+          localStorage.setItem(BG_STORAGE_KEY, legacy);
+        } catch (e) {
+          console.warn('[teaspace] 迁移旧版背景图失败:', e);
+        }
+        return legacy;
+      }
+    }
+    return '';
   } catch (e) {
-    console.warn('[chapu] 读取背景图缓存失败:', e);
+    console.warn('[teaspace] 读取背景图缓存失败:', e);
     return '';
   }
 }
@@ -282,13 +314,13 @@ function saveCustomBg(dataUrl) {
       lsOk = true;
     }
   } catch (e) {
-    console.warn('[chapu] 背景图写入 localStorage 失败:', e);
+    console.warn('[teaspace] 背景图写入 localStorage 失败:', e);
   }
 
   return writeCustomBgToIDB(safe)
     .then(() => ({ ok: true, localStorageOk: lsOk, idbOk: true }))
     .catch((err) => {
-      console.warn('[chapu] 背景图写入 IndexedDB 失败:', err);
+      console.warn('[teaspace] 背景图写入 IndexedDB 失败:', err);
       return { ok: lsOk, localStorageOk: lsOk, idbOk: false };
     });
 }
@@ -303,7 +335,30 @@ function loadState() {
       if (clean) loaded = clean;
     }
   } catch (e) {
-    console.warn('[chapu] 读取本地状态失败，已回退默认数据:', e);
+    console.warn('[teaspace] 读取本地状态失败，已回退默认数据:', e);
+  }
+  // 旧版键迁移：茶铺管家时期的 milktea_manager_v1 读取一次并写入新键，原键保留作兜底
+  if (!loaded) {
+    for (const legacyKey of LEGACY_STORAGE_KEYS || []) {
+      if (!legacyKey || legacyKey === STORAGE_KEY) continue;
+      try {
+        const legacyRaw = localStorage.getItem(legacyKey);
+        if (!legacyRaw) continue;
+        const legacyParsed = JSON.parse(legacyRaw);
+        const legacyClean = sanitizeState(legacyParsed);
+        if (legacyClean) {
+          loaded = legacyClean;
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded));
+          } catch (e) {
+            console.warn('[teaspace] 迁移旧版主数据失败:', e);
+          }
+          break;
+        }
+      } catch (e) {
+        console.warn('[teaspace] 读取旧版主数据失败:', e);
+      }
+    }
   }
   const result = loaded || JSON.parse(JSON.stringify(DEFAULT_STATE));
   if (!Array.isArray(result.sopDocs)) {
@@ -325,7 +380,7 @@ function loadState() {
     try {
       localStorage.setItem(BG_STORAGE_KEY, legacyBg);
     } catch (e) {
-      console.warn('[chapu] 迁移旧背景图到独立存储键失败:', e);
+      console.warn('[teaspace] 迁移旧背景图到独立存储键失败:', e);
     }
     writeCustomBgToIDB(legacyBg).catch(() => {});
   }
@@ -348,7 +403,7 @@ function saveState() {
     }
     return true;
   } catch (e) {
-    console.warn('[chapu] saveState 失败:', e);
+    console.warn('[teaspace] saveState 失败:', e);
     if (typeof showToast === 'function') {
       const errName = e && e.name ? e.name : '';
       if (errName === 'QuotaExceededError' || errName === 'NS_ERROR_DOM_QUOTA_REACHED') {
@@ -660,7 +715,7 @@ function buildExpiryLabelContent(batch, printerInput) {
   const expInfo = getExpiryInfo(batch, getWarnMinutes());
   const expiryDate = escapeFeieXml(expInfo.labelExpiry || (batch && batch.expiryDate) || offsetDate(2));
   const note = escapeFeieXml((batch && batch.note) || '');
-  const storeName = escapeFeieXml((state.account && state.account.storeName) || '茶铺管家');
+  const storeName = escapeFeieXml((state.account && state.account.storeName) || 'Tea Space');
   const nowStr = escapeFeieXml(formatDateTime(new Date()));
 
   const lines = [
@@ -709,7 +764,7 @@ function feieRequest(apiname, extraParams, printerInput) {
       return { ok: false, msg: (json && json.msg) || `返回码 ${json ? json.ret : res.status}`, raw: json };
     })
     .catch((err) => {
-      console.warn('[chapu] 飞鹅接口请求失败:', err);
+      console.warn('[teaspace] 飞鹅接口请求失败:', err);
       return {
         ok: false,
         msg: '请求失败（纯网页可能触发 CORS 跨域限制，可在接口地址填写代理网关或打包到 App 中使用）'

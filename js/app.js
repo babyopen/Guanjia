@@ -618,7 +618,7 @@
           name: '测试效期贴 · 椰乳',
           storage: '冷藏',
           expiryDate: offsetDate(2),
-          note: '茶铺管家测试'
+          note: 'Tea Space 测试'
         };
         printExpiryLabel(sampleBatch, draft, 1).then((res) => {
           if (box) {
@@ -1323,7 +1323,7 @@
         }
       }
     }).catch((err) => {
-      console.warn('[chapu] 从 IndexedDB 恢复背景图失败:', err);
+      console.warn('[teaspace] 从 IndexedDB 恢复背景图失败:', err);
     });
 
     // 禁用双指捏合缩放（覆盖 iOS Safari / Android 触屏 / Mac 触控板 pinch 缩放）

@@ -294,7 +294,7 @@ struct ProfileView: View {
                         showUpdateSheet = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "info.circle", color: .gray, title: "关于茶铺管家") {
+                    menuRow(icon: "info.circle", color: .gray, title: "关于 Tea Space") {
                         showAbout = true
                     }
                 }
@@ -392,7 +392,7 @@ struct ProfileView: View {
                 store.resetDemoData()
             }
         }
-        .alert("茶铺管家", isPresented: $showAbout) {
+        .alert("Tea Space", isPresented: $showAbout) {
             Button("知道了", role: .cancel) {}
         } message: {
             Text("版本 v\(ShopState.appVersion)（\(ShopState.appBuildDate)）\n纯原生 SwiftUI · HIG & Liquid Glass 分层设计\n飞鹅云 UKEY 已启用 Keychain 安全存储\n数据键：\(ShopState.storageKey)")
@@ -524,7 +524,7 @@ struct ExportBackupSheet: View {
                     }
                     ShareLink(
                         item: jsonText,
-                        preview: SharePreview("chapu-backup.json")
+                        preview: SharePreview("teaspace-backup.json")
                     ) {
                         Image(systemName: "square.and.arrow.up")
                     }
@@ -847,7 +847,7 @@ struct AppUpdateSheet: View {
     }
 
     @State private var state: UpdateState = .checking
-    @State private var apiURLText: String = UserDefaults.standard.string(forKey: "chapu_release_api_url") ?? ""
+    @State private var apiURLText: String = UserDefaults.standard.string(forKey: "teaspace_release_api_url") ?? ""
 
     private var currentVersion: String { ShopState.appVersion }
     private var currentBuild: Int {
@@ -859,7 +859,7 @@ struct AppUpdateSheet: View {
             Form {
                 Section("当前版本") {
                     HStack {
-                        Text("茶铺管家 iOS")
+                        Text("Tea Space iOS")
                         Spacer()
                         Text("v\(currentVersion)\(currentBuild > 0 ? " (b\(currentBuild))" : "")")
                             .font(.subheadline.weight(.semibold))
@@ -874,7 +874,7 @@ struct AppUpdateSheet: View {
                         .font(.caption)
                     Button("保存并重新检查") {
                         let cleaned = apiURLText.trimmingCharacters(in: .whitespacesAndNewlines)
-                        UserDefaults.standard.set(cleaned, forKey: "chapu_release_api_url")
+                        UserDefaults.standard.set(cleaned, forKey: "teaspace_release_api_url")
                         Task { await checkForUpdate() }
                     }
                 }
@@ -1060,7 +1060,7 @@ private struct JSONDocumentPicker: UIViewControllerRepresentable {
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
             guard let url = urls.first else {
-                onComplete(.failure(NSError(domain: "ChapuImport", code: -1, userInfo: [NSLocalizedDescriptionKey: "未选中任何文件"])))
+                onComplete(.failure(NSError(domain: "TeaSpaceImport", code: -1, userInfo: [NSLocalizedDescriptionKey: "未选中任何文件"])))
                 return
             }
             let didAccess = url.startAccessingSecurityScopedResource()

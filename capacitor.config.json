@@ -1,6 +1,6 @@
 {
-  "appId": "com.chapu.guanjia",
-  "appName": "茶铺管家",
+  "appId": "com.teaspace.app",
+  "appName": "Tea Space",
   "webDir": "www",
   "android": {
     "path": "capacitor-android",

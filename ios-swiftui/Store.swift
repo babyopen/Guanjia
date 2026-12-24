@@ -19,7 +19,7 @@ struct ToastMessage: Identifiable, Equatable {
 // MARK: - Keychain 安全存储（仅用于飞鹅云 UKEY 等敏感凭证）
 
 private enum KeychainHelper {
-    private static let service = "com.chapu.guanjia.secrets"
+    private static let service = "com.teaspace.app.secrets"
 
     static func save(_ value: String, account: String) {
         let data = Data(value.utf8)
@@ -66,12 +66,12 @@ final class ShopStore: ObservableObject {
     @Published var messages: [ChatMessage] = [
         ChatMessage(
             isUser: false,
-            text: "你好！我是茶铺管家门店助手。你可以问我：「现在有哪些缺货？」「哪些快过期了？」「黑糖珍珠鲜奶怎么做的？」「有哪些备料标准？」"
+            text: "你好！我是 Tea Space 门店助手。你可以问我：「现在有哪些缺货？」「哪些快过期了？」「黑糖珍珠鲜奶怎么做的？」「有哪些备料标准？」"
         )
     ]
 
     private let defaults = UserDefaults.standard
-    private let bgStorageKey = "milktea_manager_bg_v1"
+    private let bgStorageKey = ShopState.bgStorageKey
     private let printerUKeyAccount = "feieyun_ukey"
     private var lastSavedUKey: String = ""
     private var lastSavedBg: String = ""
@@ -85,8 +85,8 @@ final class ShopStore: ObservableObject {
     @Published var selectedPortions: [String: String] = [:]
 
     init() {
-        if let data = defaults.data(forKey: ShopState.storageKey),
-           var decoded = try? JSONDecoder().decode(ShopState.self, from: data) {
+        let loadedData = Self.loadStoredState()
+        if var decoded = loadedData {
             if let secureKey = KeychainHelper.read(account: printerUKeyAccount), !secureKey.isEmpty {
                 decoded.settings.printer.ukey = secureKey
             } else if !decoded.settings.printer.ukey.isEmpty {
@@ -96,6 +96,9 @@ final class ShopStore: ObservableObject {
             // 读取独立的背景图存储键（与 Web 端保持一致，避免每次保存都重写大图）
             if let dedicatedBg = defaults.string(forKey: bgStorageKey), !dedicatedBg.isEmpty {
                 decoded.settings.customBg = dedicatedBg
+            } else if let legacyBg = Self.legacyBgValue(), !legacyBg.isEmpty {
+                defaults.set(legacyBg, forKey: bgStorageKey)
+                decoded.settings.customBg = legacyBg
             } else if !decoded.settings.customBg.isEmpty {
                 defaults.set(decoded.settings.customBg, forKey: bgStorageKey)
             }
@@ -108,6 +111,34 @@ final class ShopStore: ObservableObject {
             self.state = ShopState.defaultState
         }
         self.isBootstrapping = false
+    }
+
+    /// 读取主状态：新键优先，其次旧版键（迁移一次后写入新键，旧键保留作兜底）
+    private static func loadStoredState() -> ShopState? {
+        if let data = UserDefaults.standard.data(forKey: ShopState.storageKey),
+           let decoded = try? JSONDecoder().decode(ShopState.self, from: data) {
+            return decoded
+        }
+        for legacyKey in ShopState.legacyStorageKeys where legacyKey != ShopState.storageKey {
+            if let data = UserDefaults.standard.data(forKey: legacyKey),
+               let decoded = try? JSONDecoder().decode(ShopState.self, from: data) {
+                if let migrated = try? JSONEncoder().encode(decoded) {
+                    UserDefaults.standard.set(migrated, forKey: ShopState.storageKey)
+                }
+                return decoded
+            }
+        }
+        return nil
+    }
+
+    /// 旧版背景图存储键兜底读取
+    private static func legacyBgValue() -> String? {
+        for legacyKey in ShopState.legacyBgStorageKeys where legacyKey != ShopState.bgStorageKey {
+            if let value = UserDefaults.standard.string(forKey: legacyKey), !value.isEmpty {
+                return value
+            }
+        }
+        return nil
     }
 
     // MARK: - 持久化（防抖保存 + Keychain 与背景图按需写入，消除主线程卡顿）
@@ -554,7 +585,7 @@ final class ShopStore: ObservableObject {
         let lines = [
             "<SIZE>\(printer.paperWidth),\(printer.paperHeight)</SIZE>",
             "<DIRECTION>\(printer.direction)</DIRECTION>",
-            "<TEXT x=\"16\" y=\"16\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">茶铺管家 测试贴</TEXT>",
+            "<TEXT x=\"16\" y=\"16\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">Tea Space 测试贴</TEXT>",
             "<TEXT x=\"16\" y=\"56\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">门店：\(xmlEscape(state.account.storeName))</TEXT>",
             "<TEXT x=\"16\" y=\"92\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">时间：\(now)</TEXT>",
             "<TEXT x=\"16\" y=\"128\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">规格：\(printer.paperWidth)x\(printer.paperHeight)mm</TEXT>"

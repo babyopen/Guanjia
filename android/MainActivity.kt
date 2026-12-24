@@ -1,4 +1,4 @@
-package com.chapumanager.app
+package com.teaspace.app
 
 import android.annotation.SuppressLint
 import android.os.Bundle
@@ -11,7 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 /**
  * Android 标准 WebView 壳工程入口
  * 使用步骤：
- * 1. 将 chapu-app 目录下的 index.html、manifest.json、css/、js/ 放入
+ * 1. 将 项目根目录下的 index.html、manifest.json、css/、js/ 放入
  *    app/src/main/assets/web/
  * 2. 在 AndroidManifest.xml 添加 android.permission.INTERNET（若使用 CDN 图标/样式）
  * 3. 直接构建即可生成可安装的 Android APK
