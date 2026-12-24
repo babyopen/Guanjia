@@ -28,70 +28,100 @@ enum AppTheme {
     }
 }
 
-// MARK: - 环境背景（支持极光渐变 / 静态纯色 / 自定义照片）
+// MARK: - 高性能环境背景（使用 RadialGradient 替代大半径实时 blur，避免 GPU 掉帧）
 
 struct AmbientBackgroundView: View {
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var store: ShopStore
-    @State private var animate = false
+    @State private var phase = false
+    @State private var cachedImageRaw: String = ""
+    @State private var cachedImage: UIImage?
 
     var body: some View {
         ZStack {
             AppTheme.canvasBase(for: scheme)
                 .ignoresSafeArea()
 
-            if let uiImage = loadCustomBackground() {
+            if let uiImage = cachedImage {
                 Image(uiImage: uiImage)
                     .resizable()
                     .scaledToFill()
                     .ignoresSafeArea()
             } else {
-                // 柔和茶饮氛围光晕（内容层之外的底层画布）
-                Circle()
-                    .fill(AppTheme.brand(for: scheme).opacity(scheme == .dark ? 0.22 : 0.20))
-                    .frame(width: 340, height: 340)
-                    .blur(radius: 90)
-                    .offset(x: animate ? -70 : -110, y: animate ? -220 : -260)
+                // 使用 GPU 友好的 RadialGradient 渲染氛围光晕，零实时高斯模糊开销
+                ZStack {
+                    RadialGradient(
+                        colors: [
+                            AppTheme.brand(for: scheme).opacity(scheme == .dark ? 0.24 : 0.22),
+                            .clear
+                        ],
+                        center: phase ? UnitPoint(x: 0.22, y: 0.18) : UnitPoint(x: 0.12, y: 0.12),
+                        startRadius: 10,
+                        endRadius: 340
+                    )
 
-                Circle()
-                    .fill(Color.mint.opacity(scheme == .dark ? 0.14 : 0.18))
-                    .frame(width: 300, height: 300)
-                    .blur(radius: 90)
-                    .offset(x: animate ? 120 : 90, y: animate ? -100 : -40)
+                    RadialGradient(
+                        colors: [
+                            Color.mint.opacity(scheme == .dark ? 0.14 : 0.18),
+                            .clear
+                        ],
+                        center: phase ? UnitPoint(x: 0.86, y: 0.36) : UnitPoint(x: 0.78, y: 0.46),
+                        startRadius: 10,
+                        endRadius: 320
+                    )
 
-                Circle()
-                    .fill(Color.orange.opacity(scheme == .dark ? 0.12 : 0.16))
-                    .frame(width: 280, height: 280)
-                    .blur(radius: 90)
-                    .offset(x: animate ? -40 : 40, y: animate ? 260 : 220)
+                    RadialGradient(
+                        colors: [
+                            Color.orange.opacity(scheme == .dark ? 0.12 : 0.16),
+                            .clear
+                        ],
+                        center: phase ? UnitPoint(x: 0.42, y: 0.88) : UnitPoint(x: 0.58, y: 0.82),
+                        startRadius: 10,
+                        endRadius: 320
+                    )
+                }
+                .ignoresSafeArea()
+                .drawingGroup()
             }
         }
         .onAppear {
-            if store.state.settings.ambientAnim {
-                withAnimation(.easeInOut(duration: 9).repeatForever(autoreverses: true)) {
-                    animate = true
+            updateCachedImage()
+            if store.state.settings.ambientAnim && cachedImage == nil {
+                withAnimation(.easeInOut(duration: 12).repeatForever(autoreverses: true)) {
+                    phase = true
                 }
             }
         }
+        .onChange(of: store.state.settings.customBg) { _, _ in
+            updateCachedImage()
+        }
     }
 
-    private func loadCustomBackground() -> UIImage? {
+    private func updateCachedImage() {
         let raw = store.state.settings.customBg.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !raw.isEmpty else { return nil }
+        guard raw != cachedImageRaw else { return }
+        cachedImageRaw = raw
+        guard !raw.isEmpty else {
+            cachedImage = nil
+            return
+        }
         let base64String: String
         if let comma = raw.firstIndex(of: ","), raw.hasPrefix("data:image") {
             base64String = String(raw[raw.index(after: comma)...])
         } else {
             base64String = raw
         }
-        guard let data = Data(base64Encoded: base64String) else { return nil }
-        return UIImage(data: data)
+        guard let data = Data(base64Encoded: base64String) else {
+            cachedImage = nil
+            return
+        }
+        cachedImage = UIImage(data: data)
     }
 }
 
 // MARK: - HIG + Liquid Glass 分层修饰器
-// 控制层（浮动按钮、搜索栏、筛选胶囊、底部工具栏）优先使用 iOS 26 Liquid Glass，旧版回退 Material。
-// 内容层（列表卡片、配方/库存/效期/备料正文）使用语义半透明材质卡片，避免重度玻璃套娃。
+// 控制层（悬浮导航栏、AI 按钮、搜索框）使用 Liquid Glass（iOS 26+ 原生，低版本回退 Material）。
+// 内容层（列表卡片、筛选胶囊）使用轻量半透明材质，避免滚动时每帧离屏重绘模糊导致卡顿。
 
 struct GlassControlModifier<S: Shape>: ViewModifier {
     let shape: S
@@ -115,7 +145,7 @@ struct GlassControlModifier<S: Shape>: ViewModifier {
     private func fallbackGlass(_ content: Content) -> some View {
         content
             .background(.ultraThinMaterial, in: shape)
-            .shadow(color: .black.opacity(0.08), radius: 10, x: 0, y: 4)
+            .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 3)
     }
 }
 
@@ -129,12 +159,11 @@ struct ContentCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(
                         scheme == .dark
-                            ? Color(white: 0.14).opacity(0.72)
-                            : Color.white.opacity(0.70)
+                            ? Color(red: 0.14, green: 0.12, blue: 0.11).opacity(0.84)
+                            : Color.white.opacity(0.82)
                     )
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             )
-            .shadow(color: .black.opacity(scheme == .dark ? 0.28 : 0.05), radius: 12, x: 0, y: 4)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.22 : 0.04), radius: 6, x: 0, y: 2)
     }
 }
 
@@ -150,13 +179,18 @@ struct FilterChipModifier: ViewModifier {
         } else {
             content
                 .foregroundStyle(.primary)
-                .modifier(GlassControlModifier(shape: Capsule(), interactive: true))
+                .background(
+                    scheme == .dark
+                        ? Color.white.opacity(0.12)
+                        : Color.white.opacity(0.72),
+                    in: Capsule()
+                )
         }
     }
 }
 
 extension View {
-    func glassControl<S: Shape>(in shape: S = Capsule(), interactive: Bool = true) -> some View {
+    func glassControl<S: Shape>(in shape: S = Capsule(), interactive: Bool = false) -> some View {
         modifier(GlassControlModifier(shape: shape, interactive: interactive))
     }
 
