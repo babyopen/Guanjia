@@ -519,6 +519,22 @@ function escapeHtml(str) {
                 <div class="ios-switch-thumb"></div>
               </button>
             </div>
+
+            <div class="settings-row relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(252, 231, 243, 0.85); color: #BE185D;">
+                  <i data-lucide="image" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">自定义背景图</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">${sanitizeAvatarUrl(state.settings && state.settings.customBg) ? '已启用本地背景图，自动柔光提可读性' : '上传图片作为全局液态玻璃背景'}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${sanitizeAvatarUrl(state.settings && state.settings.customBg) ? `<button type="button" data-action="clear-bg-image" class="btn-tap glass-chip px-2.5 py-1.5 rounded-full text-[12px] font-semibold" style="color: var(--muted);">恢复默认</button>` : ''}
+                <button type="button" data-action="pick-bg-image" class="btn-tap glass-chip px-2.5 py-1.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">选择图片</button>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -602,13 +618,46 @@ function escapeHtml(str) {
         </div>
       `;
 
+      const aboutGroup = `
+        <div class="profile-group-about space-y-1.5">
+          <p class="profile-section-title">关于</p>
+          <div class="card glass overflow-hidden">
+            <div class="settings-row relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(243, 229, 216, 0.88); color: var(--accent-deep);">
+                  <i data-lucide="info" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">茶铺管家</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">本地优先 · Liquid Glass 界面</p>
+                </div>
+              </div>
+              <span class="glass-chip shrink-0 px-2.5 py-1 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">v${escapeHtml(APP_VERSION)}</span>
+            </div>
+
+            <button type="button" data-action="check-update" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(220, 245, 232, 0.85); color: #1E7A50;">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">检查更新</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">当前版本 v${escapeHtml(APP_VERSION)}（更新于 ${escapeHtml(APP_BUILD_DATE)}）</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
       const profileHintNote = `
         <p class="profile-hint-note text-[11.5px] px-2 leading-relaxed" style="color: var(--muted);">
           提示：当前版本所有登录信息与业务数据均保存在本机浏览器中（演示模式，无云端密码校验）。后续接入云端后即可支持多台手机实时同步。
         </p>
       `;
 
-      container.innerHTML = accountCard + statsCard + generalSettingsGroup + categorySettingsGroup + dataSettingsGroup + profileHintNote;
+      container.innerHTML = accountCard + statsCard + generalSettingsGroup + categorySettingsGroup + dataSettingsGroup + aboutGroup + profileHintNote;
 
       const themeSelect = document.getElementById('setting-theme-mode');
       if (themeSelect) {
@@ -758,7 +807,7 @@ function escapeHtml(str) {
       box.innerHTML = draftVariants.map((v, idx) => `
         <div class="variant-editor-card space-y-2" data-variant-index="${idx}">
           <div class="flex items-center justify-between gap-2">
-            <input type="text" data-vfield="size" data-index="${idx}" value="${escapeHtml(v.size)}" required placeholder="杯型名称（如 中杯 500ml）" class="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] font-semibold" />
+            <input type="text" data-vfield="size" data-index="${idx}" value="${escapeHtml(v.size)}" required placeholder="杯型名称（如 中杯）" class="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] font-semibold" />
             ${draftVariants.length > 1 ? `<button type="button" data-action="remove-variant" data-index="${idx}" class="btn-tap px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold shrink-0" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72);">移除</button>` : ''}
           </div>
           <div>
@@ -785,7 +834,7 @@ function escapeHtml(str) {
 
       draftVariants = isEdit
         ? getRecipeVariants(recipe).map(v => ({ size: v.size, ingredients: v.ingredients, steps: v.steps }))
-        : [{ size: '中杯 500ml', ingredients: '', steps: '' }];
+        : [{ size: '中杯', ingredients: '', steps: '' }];
 
       form.dataset.mode = isEdit ? 'edit-recipe' : 'create';
       if (isEdit) {
@@ -1011,6 +1060,43 @@ function escapeHtml(str) {
       });
     }
 
+    function openCheckUpdateModal() {
+      const title = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      if (!title || !form) return;
+
+      form.dataset.mode = 'check-update';
+      delete form.dataset.editId;
+      title.textContent = '关于与检查更新';
+      form.innerHTML = `
+        <div class="text-center space-y-2.5 pt-1">
+          <div class="glass-icon-badge w-14 h-14 mx-auto rounded-[18px] flex items-center justify-center text-white">
+            <i data-lucide="cup-soda" class="w-7 h-7"></i>
+          </div>
+          <div>
+            <h3 class="text-[17px] font-bold tracking-tight">茶铺管家</h3>
+            <span class="glass-chip inline-block mt-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">当前版本 v${escapeHtml(APP_VERSION)} · ${escapeHtml(APP_BUILD_DATE)}</span>
+          </div>
+        </div>
+        <div class="variant-editor-card space-y-1.5 text-[13px] leading-relaxed">
+          <p class="font-semibold" style="color: var(--ink);">检查更新说明</p>
+          <p style="color: var(--muted);">当前为本地离线版本，尚未接入远程自动更新服务；如需升级，请刷新托管页面或覆盖安装新版。</p>
+        </div>
+        <div class="variant-editor-card space-y-1 text-[12.5px] leading-relaxed" style="color: var(--muted);">
+          <p class="font-semibold mb-1" style="color: var(--ink);">近期更新</p>
+          <p>• 新增「关于」、版本号展示与检查更新弹窗</p>
+          <p>• 新增自定义背景图，支持本地压缩与一键恢复默认</p>
+          <p>• 精简杯型显示为「中杯 / 大杯 / 霸王杯」</p>
+          <p>• 为删除、退出、重置与导入覆盖补充二次确认弹窗</p>
+        </div>
+        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">知道了</button>
+      `;
+      showModal();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
     
 
     const __systemDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -1023,6 +1109,12 @@ function escapeHtml(str) {
       if (metaTheme) {
         metaTheme.setAttribute('content', useDark ? '#120E0C' : '#F4EDE6');
       }
+      const bgLayer = document.getElementById('custom-bg-layer');
+      const safeBg = sanitizeAvatarUrl(state.settings && state.settings.customBg);
+      if (bgLayer) {
+        bgLayer.style.backgroundImage = safeBg ? `url("${safeBg}")` : '';
+      }
+      document.body.classList.toggle('has-custom-bg', Boolean(safeBg));
     }
 
     if (__systemDarkQuery) {
@@ -1622,6 +1714,11 @@ function escapeHtml(str) {
         return;
       }
 
+      if (mode === 'check-update') {
+        closeModal();
+        return;
+      }
+
       if (mode === 'edit-recipe') {
         const editId = e.target.dataset.editId;
         const target = state.recipes.find(r => r.id === editId);
@@ -1717,7 +1814,7 @@ function escapeHtml(str) {
 
       if (activeTab === 'recipes') {
         const variants = collectDraftVariants();
-        const first = variants[0] || { size: '中杯 500ml', ingredients: '', steps: '' };
+        const first = variants[0] || { size: '中杯', ingredients: '', steps: '' };
         state.recipes.unshift({
           id,
           name,
@@ -1834,6 +1931,23 @@ function escapeHtml(str) {
         saveState();
         render();
         showToast(state.settings.ambientAnim ? '已开启柔光流动背景' : '已切换为静止背景');
+      } else if (action === 'pick-bg-image') {
+        const input = document.getElementById('bg-image-file-input');
+        if (input) input.click();
+      } else if (action === 'clear-bg-image') {
+        openConfirmDialog({
+          title: '恢复默认背景',
+          message: '确定移除当前自定义背景图并恢复默认柔光背景吗？',
+          confirmText: '确认恢复',
+          icon: 'image-off',
+          onConfirm: () => {
+            state.settings.customBg = '';
+            saveState();
+            saveCustomBg('');
+            render();
+            showToast('已恢复默认柔光背景');
+          }
+        });
       } else if (action === 'open-inventory-settings') {
         openInventorySettingsModal();
       } else if (action === 'open-recipe-settings') {
@@ -1844,6 +1958,8 @@ function escapeHtml(str) {
         document.getElementById('import-file-input').click();
       } else if (action === 'confirm-reset') {
         openResetConfirmModal();
+      } else if (action === 'check-update') {
+        openCheckUpdateModal();
       } else if (action === 'remove-batch') {
         const target = state.batches.find(b => b.id === id);
         openConfirmDialog({
@@ -1922,4 +2038,78 @@ function escapeHtml(str) {
       reader.readAsText(file);
     });
 
+    const __bgFileInput = document.getElementById('bg-image-file-input');
+    if (__bgFileInput) {
+      __bgFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          showToast('请选择图片文件');
+          e.target.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxEdge = 960;
+            let width = img.naturalWidth || img.width;
+            let height = img.naturalHeight || img.height;
+            if (!width || !height) {
+              showToast('图片尺寸异常，请换一张');
+              return;
+            }
+            if (Math.max(width, height) > maxEdge) {
+              const scale = maxEdge / Math.max(width, height);
+              width = Math.round(width * scale);
+              height = Math.round(height * scale);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              showToast('浏览器不支持图片处理');
+              return;
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = sanitizeAvatarUrl(canvas.toDataURL('image/jpeg', 0.72));
+            if (!dataUrl) {
+              showToast('图片处理失败，请换一张');
+              return;
+            }
+            state.settings.customBg = dataUrl;
+            render();
+            saveCustomBg(dataUrl).then((res) => {
+              if (res && res.ok) {
+                showToast('自定义背景图已保存并应用');
+              } else {
+                showToast('背景图仅当前页生效，浏览器存储受限刷新后可能丢失');
+              }
+            });
+          };
+          img.onerror = () => {
+            showToast('图片读取失败，请换一张');
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+    }
+
     render();
+    readCustomBgFromIDB().then((idbBg) => {
+      if (idbBg && idbBg !== sanitizeAvatarUrl(state.settings && state.settings.customBg)) {
+        state.settings.customBg = idbBg;
+        applyTheme();
+        if (activeTab === 'profile') {
+          renderProfile();
+          if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+          }
+        }
+      }
+    }).catch((err) => {
+      console.warn('[chapu] 从 IndexedDB 恢复背景图失败:', err);
+    });

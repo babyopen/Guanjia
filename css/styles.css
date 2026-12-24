@@ -26,6 +26,42 @@ html, body {
         linear-gradient(160deg, #FBF6F1 0%, #F1E8DF 50%, #EBE4EC 100%);
     }
 
+    .custom-bg-layer {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+    }
+    .custom-bg-scrim {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(251, 246, 241, 0.42);
+      transition: opacity 0.28s ease, background 0.24s ease;
+    }
+    body.has-custom-bg .custom-bg-layer,
+    body.has-custom-bg .custom-bg-scrim {
+      opacity: 1;
+    }
+    body.has-custom-bg .orb {
+      opacity: 0.16;
+    }
+    html[data-theme="dark"] .custom-bg-scrim {
+      background: rgba(18, 14, 12, 0.56);
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      body.has-custom-bg .custom-bg-scrim {
+        background: rgba(251, 246, 241, 0.78);
+      }
+      html[data-theme="dark"] body.has-custom-bg .custom-bg-scrim {
+        background: rgba(18, 14, 12, 0.82);
+      }
+    }
+
     .orb {
       position: absolute;
       border-radius: 9999px;
@@ -681,7 +717,8 @@ html, body {
     #view-profile > .profile-group-general { order: 3; }
     #view-profile > .profile-group-category { order: 4; }
     #view-profile > .profile-group-data { order: 5; }
-    #view-profile > .profile-hint-note { order: 6; }
+    #view-profile > .profile-group-about { order: 6; }
+    #view-profile > .profile-hint-note { order: 7; }
 
     /* ========== 全端响应式布局（手机 / 平板 / 电脑） ========== */
     .app-shell {
@@ -844,9 +881,14 @@ html, body {
         grid-row: 3;
       }
 
-      #view-profile > .profile-hint-note {
+      #view-profile > .profile-group-about {
         grid-column: 1 / -1;
         grid-row: 4;
+      }
+
+      #view-profile > .profile-hint-note {
+        grid-column: 1 / -1;
+        grid-row: 5;
         text-align: center;
         padding-top: 4px;
       }

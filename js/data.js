@@ -11,11 +11,17 @@
 
 const STORAGE_KEY = 'milktea_manager_v1';
 
+const BG_STORAGE_KEY = 'milktea_manager_bg_v1';
+
+const APP_VERSION = '3.10';
+
+const APP_BUILD_DATE = '2026-12-24';
+
 const DEFAULT_RECIPE_CATEGORIES = ['奶茶系列', '鲜奶系列', '果茶系列', '纯茶奶盖', '季节限定'];
 
 const DEFAULT_INVENTORY_CATEGORIES = ['乳制品', '茶叶', '小料', '果酱', '包材', '糖浆'];
 
-const CUP_SIZE_PRESETS = ['中杯 500ml', '大杯 700ml', '霸王杯 1000ml'];
+const CUP_SIZE_PRESETS = ['中杯', '大杯', '霸王杯'];
 
 function offsetDate(days) {
   const d = new Date();
@@ -49,22 +55,22 @@ const DEFAULT_STATE = {
       id: 'r1',
       name: '黑糖珍珠鲜奶',
       category: '鲜奶系列',
-      size: '中杯 500ml',
+      size: '中杯',
       ingredients: '黑糖珍珠 60g\n黑糖浆 25g\n冰块 180g\n冷藏鲜牛奶 220ml',
       steps: '1. 杯壁挂黑糖浆装饰。\n2. 倒入温热黑糖珍珠。\n3. 加冰块至八分满，缓缓倒入鲜奶。',
       variants: [
         {
-          size: '中杯 500ml',
+          size: '中杯',
           ingredients: '黑糖珍珠 60g\n黑糖浆 25g\n冰块 180g\n冷藏鲜牛奶 220ml',
           steps: '1. 杯壁挂黑糖浆装饰。\n2. 倒入温热黑糖珍珠。\n3. 加冰块至八分满，缓缓倒入鲜奶。'
         },
         {
-          size: '大杯 700ml',
+          size: '大杯',
           ingredients: '黑糖珍珠 80g\n黑糖浆 35g\n冰块 240g\n冷藏鲜牛奶 300ml',
           steps: '1. 大杯杯壁挂黑糖浆装饰。\n2. 倒入温热黑糖珍珠。\n3. 加冰块至八分满，缓缓倒入鲜奶。'
         },
         {
-          size: '霸王杯 1000ml',
+          size: '霸王杯',
           ingredients: '黑糖珍珠 110g\n黑糖浆 45g\n冰块 320g\n冷藏鲜牛奶 420ml',
           steps: '1. 霸王杯杯壁挂厚黑糖浆。\n2. 倒入温热黑糖珍珠。\n3. 加冰块至八分满，缓缓倒入鲜奶至满杯。'
         }
@@ -74,22 +80,22 @@ const DEFAULT_STATE = {
       id: 'r2',
       name: '杨枝甘露',
       category: '果茶系列',
-      size: '大杯 700ml',
+      size: '大杯',
       ingredients: '芒果泥 80g\n西柚粒 35g\n西米 50g\n椰浆 60ml\n茉莉绿茶汤 120ml\n冰块 200g',
       steps: '1. 杯底放入西米与西柚粒。\n2. 芒果泥、椰浆、茶汤与冰块雪克均匀。\n3. 倒入杯中，顶部点缀少量西柚粒。',
       variants: [
         {
-          size: '中杯 500ml',
+          size: '中杯',
           ingredients: '芒果泥 60g\n西柚粒 25g\n西米 40g\n椰浆 45ml\n茉莉绿茶汤 90ml\n冰块 150g',
           steps: '1. 杯底放入西米与西柚粒。\n2. 芒果泥、椰浆、茶汤与冰块雪克均匀。\n3. 倒入中杯，顶部点缀少量西柚粒。'
         },
         {
-          size: '大杯 700ml',
+          size: '大杯',
           ingredients: '芒果泥 80g\n西柚粒 35g\n西米 50g\n椰浆 60ml\n茉莉绿茶汤 120ml\n冰块 200g',
           steps: '1. 杯底放入西米与西柚粒。\n2. 芒果泥、椰浆、茶汤与冰块雪克均匀。\n3. 倒入杯中，顶部点缀少量西柚粒。'
         },
         {
-          size: '霸王杯 1000ml',
+          size: '霸王杯',
           ingredients: '芒果泥 115g\n西柚粒 50g\n西米 75g\n椰浆 85ml\n茉莉绿茶汤 170ml\n冰块 280g',
           steps: '1. 霸王杯底铺西米与西柚粒。\n2. 芒果泥、椰浆、茶汤与冰块分两次雪克均匀。\n3. 倒入霸王杯，顶部铺满西柚粒。'
         }
@@ -99,17 +105,17 @@ const DEFAULT_STATE = {
       id: 'r3',
       name: '芋泥波波奶茶',
       category: '奶茶系列',
-      size: '中杯 500ml',
+      size: '中杯',
       ingredients: '绵密芋泥 70g\n原味波波 40g\n阿萨姆红茶汤 150ml\n植脂末/厚乳 50ml\n糖浆 15g',
       steps: '1. 杯底铺芋泥并略微压平挂壁。\n2. 加入波波。\n3. 红茶汤、厚乳与糖浆摇匀倒入。',
       variants: [
         {
-          size: '中杯 500ml',
+          size: '中杯',
           ingredients: '绵密芋泥 70g\n原味波波 40g\n阿萨姆红茶汤 150ml\n植脂末/厚乳 50ml\n糖浆 15g',
           steps: '1. 杯底铺芋泥并略微压平挂壁。\n2. 加入波波。\n3. 红茶汤、厚乳与糖浆摇匀倒入。'
         },
         {
-          size: '大杯 700ml',
+          size: '大杯',
           ingredients: '绵密芋泥 95g\n原味波波 55g\n阿萨姆红茶汤 210ml\n植脂末/厚乳 70ml\n糖浆 22g',
           steps: '1. 大杯杯底铺芋泥并略微压平挂壁。\n2. 加入波波。\n3. 红茶汤、厚乳与糖浆摇匀倒入。'
         }
@@ -119,17 +125,17 @@ const DEFAULT_STATE = {
       id: 'r4',
       name: '四季春奶盖',
       category: '纯茶奶盖',
-      size: '中杯 500ml',
+      size: '中杯',
       ingredients: '四季春茶汤 280ml\n糖浆 20g\n冰块 150g\n海盐奶盖 70ml',
       steps: '1. 四季春茶汤加糖浆与冰块雪克。\n2. 倒入出品杯至八分满。\n3. 顶层缓慢盖上厚海盐奶盖。',
       variants: [
         {
-          size: '中杯 500ml',
+          size: '中杯',
           ingredients: '四季春茶汤 280ml\n糖浆 20g\n冰块 150g\n海盐奶盖 70ml',
           steps: '1. 四季春茶汤加糖浆与冰块雪克。\n2. 倒入出品杯至八分满。\n3. 顶层缓慢盖上厚海盐奶盖。'
         },
         {
-          size: '大杯 700ml',
+          size: '大杯',
           ingredients: '四季春茶汤 360ml\n糖浆 28g\n冰块 210g\n海盐奶盖 95ml',
           steps: '1. 四季春茶汤加糖浆与冰块雪克。\n2. 倒入大杯至八分满。\n3. 顶层缓慢盖上厚海盐奶盖。'
         }
@@ -163,6 +169,7 @@ const DEFAULT_STATE = {
     expiryWarningDays: 2,
     ambientAnim: true,
     themeMode: 'auto',
+    customBg: '',
     recipeCategories: ['奶茶系列', '鲜奶系列', '果茶系列', '纯茶奶盖', '季节限定'],
     inventoryCategories: ['乳制品', '茶叶', '小料', '果酱', '包材', '糖浆']
   }

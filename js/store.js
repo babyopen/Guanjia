@@ -7,6 +7,16 @@
  *   - Android 原生: Room / DataStore / 云端 API
  */
 
+const BG_DB_NAME = 'chapu_assets_db';
+const BG_DB_STORE = 'assets';
+const BG_DB_KEY = 'customBg';
+
+const LEGACY_SIZE_MAP = {
+  '中杯 500ml': '中杯',
+  '大杯 700ml': '大杯',
+  '霸王杯 1000ml': '霸王杯'
+};
+
 let state = loadState();
 let activeTab = 'recipes';
 let expandedRecipeId = 'r1';
@@ -18,15 +28,20 @@ let filters = {
   expiry: '全部'
 };
 
+function cleanCupSizeLabel(raw) {
+  const s = String(raw || '').trim();
+  return LEGACY_SIZE_MAP[s] || s;
+}
+
 function normalizeRecipe(r) {
-  const baseSize = String((r && r.size) || '中杯 500ml').trim() || '中杯 500ml';
+  const baseSize = cleanCupSizeLabel((r && r.size) || '中杯') || '中杯';
   const baseIng = String((r && r.ingredients) || '');
   const baseSteps = String((r && r.steps) || '');
   const rawVariants = Array.isArray(r && r.variants) ? r.variants : [];
   const variants = rawVariants
     .filter(v => v && String(v.size || '').trim())
     .map(v => ({
-      size: String(v.size).trim(),
+      size: cleanCupSizeLabel(v.size),
       ingredients: String(v.ingredients ?? baseIng),
       steps: String(v.steps ?? baseSteps)
     }));
@@ -53,7 +68,7 @@ function getRecipeVariants(recipe) {
     return recipe.variants;
   }
   return [{
-    size: (recipe && recipe.size) || '中杯 500ml',
+    size: cleanCupSizeLabel((recipe && recipe.size) || '中杯') || '中杯',
     ingredients: (recipe && recipe.ingredients) || '',
     steps: (recipe && recipe.steps) || ''
   }];
@@ -130,31 +145,167 @@ function sanitizeState(parsed) {
       expiryWarningDays: Number.isFinite(warnRaw) && warnRaw >= 1 ? Math.round(warnRaw) : DEFAULT_STATE.settings.expiryWarningDays,
       ambientAnim: rawSettings.ambientAnim !== false,
       themeMode: themeRaw === 'light' || themeRaw === 'dark' || themeRaw === 'auto' ? themeRaw : 'auto',
+      customBg: sanitizeAvatarDataUrl(rawSettings.customBg),
       recipeCategories: sanitizeRecipeCategories(rawSettings.recipeCategories),
       inventoryCategories: sanitizeInventoryCategories(rawSettings.inventoryCategories)
     }
   };
 }
 
+function openBgDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    try {
+      const req = indexedDB.open(BG_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(BG_DB_STORE)) {
+          db.createObjectStore(BG_DB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+function writeCustomBgToIDB(dataUrl) {
+  return openBgDb().then(db => new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction(BG_DB_STORE, 'readwrite');
+      const store = tx.objectStore(BG_DB_STORE);
+      if (dataUrl) {
+        store.put(dataUrl, BG_DB_KEY);
+      } else {
+        store.delete(BG_DB_KEY);
+      }
+      tx.oncomplete = () => {
+        db.close();
+        resolve(true);
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error || new Error('IndexedDB write failed'));
+      };
+    } catch (err) {
+      db.close();
+      reject(err);
+    }
+  }));
+}
+
+function readCustomBgFromIDB() {
+  return openBgDb().then(db => new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction(BG_DB_STORE, 'readonly');
+      const req = tx.objectStore(BG_DB_STORE).get(BG_DB_KEY);
+      req.onsuccess = () => {
+        db.close();
+        resolve(sanitizeAvatarDataUrl(req.result));
+      };
+      req.onerror = () => {
+        db.close();
+        reject(req.error || new Error('IndexedDB read failed'));
+      };
+    } catch (err) {
+      db.close();
+      reject(err);
+    }
+  }));
+}
+
+function readCustomBgFromLocalStorage() {
+  try {
+    return sanitizeAvatarDataUrl(localStorage.getItem(BG_STORAGE_KEY));
+  } catch (e) {
+    console.warn('[chapu] 读取背景图缓存失败:', e);
+    return '';
+  }
+}
+
+function saveCustomBg(dataUrl) {
+  const safe = sanitizeAvatarDataUrl(dataUrl);
+  let lsOk = false;
+  try {
+    if (safe) {
+      localStorage.setItem(BG_STORAGE_KEY, safe);
+      lsOk = localStorage.getItem(BG_STORAGE_KEY) === safe;
+    } else {
+      localStorage.removeItem(BG_STORAGE_KEY);
+      lsOk = true;
+    }
+  } catch (e) {
+    console.warn('[chapu] 背景图写入 localStorage 失败:', e);
+  }
+
+  return writeCustomBgToIDB(safe)
+    .then(() => ({ ok: true, localStorageOk: lsOk, idbOk: true }))
+    .catch((err) => {
+      console.warn('[chapu] 背景图写入 IndexedDB 失败:', err);
+      return { ok: lsOk, localStorageOk: lsOk, idbOk: false };
+    });
+}
+
 function loadState() {
+  let loaded = null;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       const clean = sanitizeState(parsed);
-      if (clean) return clean;
+      if (clean) loaded = clean;
     }
-  } catch (e) {}
-  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  } catch (e) {
+    console.warn('[chapu] 读取本地状态失败，已回退默认数据:', e);
+  }
+  const result = loaded || JSON.parse(JSON.stringify(DEFAULT_STATE));
+  const legacyBg = sanitizeAvatarDataUrl(result.settings && result.settings.customBg);
+  const dedicatedBg = readCustomBgFromLocalStorage();
+  if (dedicatedBg) {
+    result.settings.customBg = dedicatedBg;
+  } else if (legacyBg) {
+    result.settings.customBg = legacyBg;
+    try {
+      localStorage.setItem(BG_STORAGE_KEY, legacyBg);
+    } catch (e) {
+      console.warn('[chapu] 迁移旧背景图到独立存储键失败:', e);
+    }
+    writeCustomBgToIDB(legacyBg).catch(() => {});
+  }
+  return result;
 }
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const payload = {
+      ...state,
+      settings: {
+        ...state.settings,
+        customBg: ''
+      }
+    };
+    const serialized = JSON.stringify(payload);
+    localStorage.setItem(STORAGE_KEY, serialized);
+    if (localStorage.getItem(STORAGE_KEY) !== serialized) {
+      throw new Error('localStorage read-back mismatch');
+    }
     return true;
   } catch (e) {
+    console.warn('[chapu] saveState 失败:', e);
     if (typeof showToast === 'function') {
-      showToast('本地存储空间不足，保存失败，请清理头像或备份后重试');
+      const errName = e && e.name ? e.name : '';
+      if (errName === 'QuotaExceededError' || errName === 'NS_ERROR_DOM_QUOTA_REACHED') {
+        showToast('本地存储空间不足，保存失败，请清理头像或备份后重试');
+      } else if (errName === 'SecurityError') {
+        showToast('当前环境禁止写入本地存储（如无痕模式或 file://），刷新后数据会丢失');
+      } else {
+        showToast('本地存储写入异常，刷新后改动可能无法保留');
+      }
     }
     return false;
   }
