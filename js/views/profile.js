@@ -140,11 +140,11 @@
                   const active = cur === p.hex;
                   return `<button type="button" data-accent-preset="${p.hex}" title="${p.label}" aria-label="${p.label}" class="accent-swatch btn-tap ${active ? 'is-active' : ''}" style="background:${p.color};"></button>`;
                 }).join('')}
-                <label class="accent-picker-btn btn-tap glass-chip px-2 py-1 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer" style="color: var(--accent-deep);" title="自选颜色">
-                  <span>自选</span>
-                  <input id="setting-accent-color" type="color" value="${sanitizeAccentColor(state.settings && state.settings.accentColor) || '#C86D2D'}" class="sr-only" />
-                </label>
-                ${sanitizeAccentColor(state.settings && state.settings.accentColor) ? `<button type="button" id="reset-accent-btn" class="btn-tap glass-chip px-2 py-1 rounded-full text-[11.5px] font-semibold" style="color: var(--muted);">恢复默认</button>` : ''}
+                <div class="accent-picker-btn btn-tap glass-chip px-2 py-1 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer relative overflow-hidden" style="color: var(--accent-deep);" title="自选颜色">
+                  <span class="pointer-events-none">自选</span>
+                  <input id="setting-accent-color" type="color" aria-label="自选主题色" value="${sanitizeAccentColor(state.settings && state.settings.accentColor) || '#C86D2D'}" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;margin:0;" />
+                </div>
+                <button type="button" id="reset-accent-btn" class="btn-tap glass-chip px-2 py-1 rounded-full text-[11.5px] font-semibold ${sanitizeAccentColor(state.settings && state.settings.accentColor) ? '' : 'hidden'}" style="color: var(--muted);">恢复默认</button>
               </div>
             </div>
           </div>
@@ -307,13 +307,26 @@
 
       container.innerHTML = accountCard + statsCard + generalSettingsGroup + categorySettingsGroup + printerGroup + dataSettingsGroup + aboutGroup;
 
+      const syncAccentUI = (hex) => {
+        const clean = sanitizeAccentColor(hex);
+        container.querySelectorAll('[data-accent-preset]').forEach(el => {
+          el.classList.toggle('is-active', sanitizeAccentColor(el.getAttribute('data-accent-preset')) === clean);
+        });
+        const picker = document.getElementById('setting-accent-color');
+        if (picker && picker.value.toUpperCase() !== (clean || '#C86D2D')) {
+          picker.value = clean || '#C86D2D';
+        }
+        const resetBtn = document.getElementById('reset-accent-btn');
+        if (resetBtn) resetBtn.classList.toggle('hidden', !clean);
+      };
+
       container.querySelectorAll('[data-accent-preset]').forEach(btn => {
         btn.addEventListener('click', () => {
           const hex = sanitizeAccentColor(btn.getAttribute('data-accent-preset'));
           state.settings.accentColor = hex;
           saveState();
           applyTheme();
-          renderProfile();
+          syncAccentUI(hex);
           showToast(hex ? '已更换主题色' : '已恢复默认主题色');
         });
       });
@@ -325,6 +338,7 @@
           if (!hex) return;
           state.settings.accentColor = hex;
           applyTheme();
+          syncAccentUI(hex);
         });
         accentInput.addEventListener('change', (e) => {
           const hex = sanitizeAccentColor(e.target.value);
@@ -332,7 +346,7 @@
           state.settings.accentColor = hex;
           saveState();
           applyTheme();
-          renderProfile();
+          syncAccentUI(hex);
           showToast('已更换主题色');
         });
       }
@@ -343,7 +357,7 @@
           state.settings.accentColor = '';
           saveState();
           applyTheme();
-          renderProfile();
+          syncAccentUI('');
           showToast('已恢复默认主题色');
         });
       }
