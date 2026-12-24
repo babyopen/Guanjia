@@ -6,9 +6,7 @@ options:
   xcodeVersion: "16.0"
   defaultConfig: Release
   groupSortPosition: top
-  knownRegions:
-    - zh-Hans
-    - Base
+  developmentLanguage: zh-Hans
 
 settings:
   base:
@@ -35,14 +33,19 @@ targets:
   ChapuGuanjia:
     type: application
     platform: iOS
+    deploymentTarget: "17.0"
     sources:
       - path: .
         excludes:
+          - "Views/**"
+          - Resources/**
           - project.yml
           - README.md
           - "*.xcodeproj/**"
-          - "Resources/**"
           - "build/**"
           - "DerivedData/**"
-    resources:
+        name: App
+      - path: Views
+        name: Views
       - path: Resources/Assets.xcassets
+        buildPhase: resources
