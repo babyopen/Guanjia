@@ -2298,3 +2298,20 @@ function escapeHtml(str) {
     }).catch((err) => {
       console.warn('[chapu] 从 IndexedDB 恢复背景图失败:', err);
     });
+
+    // 禁用双指捏合缩放（覆盖 iOS Safari / Android 触屏 / Mac 触控板 pinch 缩放）
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(evtName => {
+      document.addEventListener(evtName, (e) => {
+        e.preventDefault();
+      }, { passive: false });
+    });
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+    document.addEventListener('wheel', (e) => {
+      if (e.ctrlKey) {
+        e.preventDefault();
+      }
+    }, { passive: false });

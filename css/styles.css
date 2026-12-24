@@ -7,8 +7,38 @@ html, body {
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", "Inter", sans-serif;
       -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      touch-action: manipulation;
+      overscroll-behavior-x: none;
       background: #F4EDE6;
       overflow-x: hidden;
+    }
+
+    /* 手机端 / 触屏设备稳定化：避免聚焦输入框时系统自动放大，消除双击缩放 */
+    button, a, .btn-tap, .tab-btn, .filter-pill, .cup-size-pill, .ios-switch {
+      touch-action: manipulation;
+    }
+
+    #modal-form {
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    @media (max-width: 767px), (pointer: coarse) {
+      input[type="text"],
+      input[type="search"],
+      input[type="number"],
+      input[type="url"],
+      input[type="password"],
+      input[type="date"],
+      input[type="tel"],
+      input[type="email"],
+      textarea,
+      select,
+      #modal-form input.glass-input {
+        font-size: 16px !important;
+      }
     }
 
     /* 柔光环境渐变背景，让液态玻璃产生真实折射层次 */
@@ -756,10 +786,18 @@ html, body {
       }
 
       #view-recipes:not(.hidden) {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px;
-        align-items: start;
+        display: block;
+        column-count: 2;
+        column-gap: 14px;
+      }
+
+      #view-recipes > article.card {
+        display: inline-block;
+        width: 100%;
+        break-inside: avoid;
+        -webkit-column-break-inside: avoid;
+        margin-bottom: 14px;
+        vertical-align: top;
       }
 
       #view-inventory:not(.hidden),
@@ -796,7 +834,10 @@ html, body {
       #view-inventory > .grid,
       #view-inventory > [data-action="copy-restock"],
       #view-expiry > .grid,
-      #view-recipes > .text-center,
+      #view-recipes > .text-center {
+        column-span: all;
+      }
+
       #view-inventory > .text-center,
       #view-expiry > .text-center {
         grid-column: 1 / -1;
@@ -838,8 +879,12 @@ html, body {
       }
 
       #view-recipes:not(.hidden) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
+        column-count: 2;
+        column-gap: 16px;
+      }
+
+      #view-recipes > article.card {
+        margin-bottom: 16px;
       }
 
       #view-inventory:not(.hidden),
