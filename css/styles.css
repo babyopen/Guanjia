@@ -861,11 +861,32 @@ html, body {
     .app-shell {
       width: 100%;
       max-width: 520px;
+      min-height: 100dvh;
+      padding-top: env(safe-area-inset-top, 0px);
       padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
     }
 
+    /* iOS PWA black-translucent 模式下，浅色背景顶部状态栏文字为白色，叠加轻渐暗遮罩提升可读性 */
+    body::after {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: env(safe-area-inset-top, 0px);
+      z-index: 30;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(24, 18, 14, 0.28) 0%, rgba(24, 18, 14, 0.08) 72%, rgba(24, 18, 14, 0) 100%);
+      transition: background 0.24s ease;
+    }
+
+    html[data-theme="dark"] body::after {
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0) 100%);
+    }
+
     .glass-header {
-      margin: calc(10px + env(safe-area-inset-top, 0px)) 14px 0;
+      top: calc(10px + env(safe-area-inset-top, 0px));
+      margin: 10px 14px 0;
     }
 
     .bottom-nav-wrap {
@@ -882,6 +903,7 @@ html, body {
       }
 
       .glass-header {
+        top: calc(14px + env(safe-area-inset-top, 0px));
         margin: 14px 14px 0;
         padding: 14px 20px;
       }

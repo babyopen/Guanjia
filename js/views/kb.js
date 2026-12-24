@@ -1,5 +1,5 @@
 /**
- * views/kb.js — SOP 知识库视图与文档编辑弹窗
+ * views/kb.js — 后厨配方视图与编辑弹窗
  */
 
     function renderKb() {
@@ -7,7 +7,7 @@
       if (!container) return;
       const docs = getSopDocs();
       if (docs.length === 0) {
-        container.innerHTML = `<div class="card glass p-7 text-center text-sm" style="color: var(--muted);">还没有 SOP 文档，点击右上角「新文档」开始沉淀吧。</div>`;
+        container.innerHTML = `<div class="card glass p-7 text-center text-sm" style="color: var(--muted);">还没有后厨配方，点击右上角「新配方」开始添加吧。</div>`;
         return;
       }
       const q = searchQuery.trim().toLowerCase();
@@ -18,7 +18,7 @@
         return matchCat && matchQ;
       });
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="card glass p-7 text-center text-sm" style="color: var(--muted);">没有找到匹配的 SOP 文档，换个关键词试试。</div>`;
+        container.innerHTML = `<div class="card glass p-7 text-center text-sm" style="color: var(--muted);">没有找到匹配的后厨配方，换个关键词试试。</div>`;
         return;
       }
       container.innerHTML = filtered.map(doc => {
@@ -33,7 +33,7 @@
                 </div>
                 ${doc.summary ? `<p class="text-[12.5px] mt-1 leading-relaxed" style="color: var(--muted);">${escapeHtml(doc.summary)}</p>` : ''}
               </button>
-              <button type="button" data-action="toggle-kb" data-id="${escapeHtml(doc.id)}" aria-label="${expanded ? '收起文档' : '展开文档'}" class="btn-tap glass-chip w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="color: var(--muted);">
+              <button type="button" data-action="toggle-kb" data-id="${escapeHtml(doc.id)}" aria-label="${expanded ? '收起配方' : '展开配方'}" class="btn-tap glass-chip w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="color: var(--muted);">
                 <i data-lucide="${expanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
               </button>
             </div>
@@ -70,10 +70,10 @@
       } else {
         delete form.dataset.editId;
       }
-      title.textContent = isEdit ? '编辑 SOP 文档' : '新建 SOP 文档';
+      title.textContent = isEdit ? '编辑后厨配方' : '新建后厨配方';
       form.innerHTML = `
         <div>
-          <label class="field-label">文档标题 *</label>
+          <label class="field-label">配方标题 *</label>
           <input name="title" required value="${isEdit ? escapeHtml(doc.title) : ''}" placeholder="例如：芒果切配与冷藏规范" class="glass-input w-full" />
         </div>
         <div>
@@ -86,15 +86,15 @@
         </div>
         <div>
           <label class="field-label">摘要说明</label>
-          <input name="summary" value="${isEdit ? escapeHtml(doc.summary || '') : ''}" placeholder="一句话概括本篇 SOP 重点" class="glass-input w-full" />
+          <input name="summary" value="${isEdit ? escapeHtml(doc.summary || '') : ''}" placeholder="一句话概括本篇后厨配方重点" class="glass-input w-full" />
         </div>
         <div>
-          <label class="field-label">操作步骤 / 正文 *</label>
+          <label class="field-label">制作步骤 / 正文 *</label>
           <textarea name="content" rows="6" required placeholder="1. ...
 2. ...
 3. ..." class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[13.5px]">${isEdit ? escapeHtml(doc.content || '') : ''}</textarea>
         </div>
-        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存修改' : '保存文档'}</button>
+        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存修改' : '保存配方'}</button>
       `;
       showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {

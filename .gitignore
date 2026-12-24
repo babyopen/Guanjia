@@ -48,9 +48,6 @@ xcuserdata/
 *.dSYM.zip
 *.dSYM
 
-# 微信小程序（miniprogram/）个人本地配置
-miniprogram/project.private.config.json
-
 # Android / Gradle（android/）
 .gradle/
 local.properties

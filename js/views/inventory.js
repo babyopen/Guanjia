@@ -81,6 +81,23 @@
     }
 
 
+    function renderInventoryCategoriesList() {
+      const listEl = document.getElementById('inv-cat-list');
+      if (!listEl) return;
+      const cats = getInventoryCategories();
+      listEl.innerHTML = cats.map((cat, idx) => `
+        <div class="variant-editor-card flex items-center gap-1.5" data-inv-cat-index="${idx}">
+          <div class="flex flex-col gap-1 shrink-0">
+            <button type="button" data-action="move-inv-cat" data-index="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="上移" class="btn-tap glass-chip w-7 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold" style="opacity: ${idx === 0 ? '0.35' : '1'};">↑</button>
+            <button type="button" data-action="move-inv-cat" data-index="${idx}" data-dir="1" ${idx === cats.length - 1 ? 'disabled' : ''} aria-label="下移" class="btn-tap glass-chip w-7 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold" style="opacity: ${idx === cats.length - 1 ? '0.35' : '1'};">↓</button>
+          </div>
+          <input type="text" data-inv-cat-input="${idx}" value="${escapeHtml(cat)}" class="glass-input flex-1 min-w-0 px-3 py-2 rounded-xl text-[13.5px] font-medium" />
+          <button type="button" data-action="rename-inv-cat" data-index="${idx}" class="btn-tap glass-chip px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0" style="color: var(--accent-deep);">保存</button>
+          ${cats.length > 1 ? `<button type="button" data-action="delete-inv-cat" data-index="${idx}" class="btn-tap px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72);">删除</button>` : ''}
+        </div>
+      `).join('');
+    }
+
     function openInventorySettingsModal() {
       const modal = document.getElementById('modal');
       const title = document.getElementById('modal-title');

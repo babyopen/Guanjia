@@ -216,14 +216,27 @@
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
             </button>
 
+            <button type="button" data-action="import-merge-data" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(209, 250, 229, 0.85); color: #047857;">
+                  <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">增量导入数据</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">保留现有内容，仅合并新增配方/原料/批次</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+
             <button type="button" data-action="import-data" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(237, 233, 254, 0.85); color: #6D28D9;">
                   <i data-lucide="upload" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
-                  <p class="text-[14px] font-semibold">恢复数据备份</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">选择之前导出的 JSON 文件</p>
+                  <p class="text-[14px] font-semibold">恢复数据备份（覆盖）</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">选择之前导出的 JSON 文件并覆盖当前数据</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -285,11 +298,11 @@
             <button type="button" data-action="open-kb" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: #B45309;">
-                  <i data-lucide="library" class="w-4 h-4"></i>
+                  <i data-lucide="chef-hat" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
-                  <p class="text-[14px] font-semibold">SOP 知识库</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">泡茶、备料、清洁消毒与新人培训规范（共 ${getSopDocs().length} 篇）</p>
+                  <p class="text-[14px] font-semibold">后厨配方</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">泡茶、备料、小料熬煮与后厨制作规范（共 ${getSopDocs().length} 篇）</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -302,7 +315,7 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">AI 门店助手</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">随时查询配方、缺货清单、临期批次与 SOP 流程</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">随时查询配方、缺货清单、临期批次与后厨配方</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>

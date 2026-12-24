@@ -531,7 +531,7 @@
         const target = getSopDocs().find(d => d.id === editId);
         const docTitle = String(fd.get('title') || '').trim();
         if (!docTitle) {
-          showToast('文档标题不能为空');
+          showToast('配方标题不能为空');
           return;
         }
         if (target) {
@@ -544,7 +544,7 @@
           saveState();
           closeModal();
           render();
-          showToast('SOP 文档已更新');
+          showToast('后厨配方已更新');
         }
         delete e.target.dataset.editId;
         return;
@@ -553,7 +553,7 @@
       if (mode === 'create-kb') {
         const docTitle = String(fd.get('title') || '').trim();
         if (!docTitle) {
-          showToast('文档标题不能为空');
+          showToast('配方标题不能为空');
           return;
         }
         const docId = createId('sop');
@@ -569,7 +569,7 @@
         saveState();
         closeModal();
         render();
-        showToast('已添加 SOP 文档');
+        showToast('已添加后厨配方');
         return;
       }
 
@@ -736,8 +736,8 @@
       } else if (action === 'delete-kb') {
         const target = getSopDocs().find(d => d.id === id);
         openConfirmDialog({
-          title: '删除 SOP 文档',
-          message: target ? `确定删除「${target.title}」吗？删除后无法恢复。` : '确定删除这篇文档吗？',
+          title: '删除后厨配方',
+          message: target ? `确定删除「${target.title}」吗？删除后无法恢复。` : '确定删除这条后厨配方吗？',
           confirmText: '确认删除',
           icon: 'trash-2',
           onConfirm: () => {
@@ -745,7 +745,7 @@
             if (expandedKbId === id) expandedKbId = null;
             saveState();
             render();
-            showToast('已删除 SOP 文档');
+            showToast('已删除后厨配方');
           }
         });
       } else if (action === 'open-kb') {
@@ -848,8 +848,14 @@
         openRecipeSettingsModal();
       } else if (action === 'export-data') {
         exportBackupJson();
+      } else if (action === 'import-merge-data') {
+        const input = document.getElementById('import-file-input');
+        input.dataset.mode = 'merge';
+        input.click();
       } else if (action === 'import-data') {
-        document.getElementById('import-file-input').click();
+        const input = document.getElementById('import-file-input');
+        input.dataset.mode = 'replace';
+        input.click();
       } else if (action === 'confirm-reset') {
         openResetConfirmModal();
       } else if (action === 'check-update') {
@@ -911,6 +917,7 @@
     document.getElementById('import-file-input').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
+      const mode = e.target.dataset.mode === 'merge' ? 'merge' : 'replace';
       if (file.size > 2 * 1024 * 1024) {
         showToast('备份文件过大（超过 2MB）');
         e.target.value = '';
@@ -920,24 +927,45 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(String(reader.result || ''));
-          const clean = sanitizeState(parsed);
-          if (!clean) {
-            showToast('文件格式不对，请选择有效的备份文件');
-            return;
-          }
-          openConfirmDialog({
-            title: '覆盖当前数据',
-            message: `将用备份文件恢复 ${clean.recipes.length} 款配方、${clean.inventory.length} 项原料和 ${clean.batches.length} 条效期记录，当前未导出的改动会被覆盖。`,
-            confirmText: '确认恢复',
-            icon: 'upload',
-            onConfirm: () => {
-              state = clean;
-              selectedSizes = {};
-              saveState();
-              render();
-              showToast('备份数据已恢复');
+          if (mode === 'merge') {
+            const merged = mergeImportState(state, parsed);
+            if (!merged) {
+              showToast('文件格式不对，请选择有效的备份文件');
+              return;
             }
-          });
+            const { state: nextState, added } = merged;
+            openConfirmDialog({
+              title: '增量合并数据',
+              message: `将保留现有数据并新增：配方 ${added.recipes} 款、原料 ${added.inventory} 项、效期 ${added.batches} 条、后厨配方 ${added.sopDocs} 篇。`,
+              confirmText: '确认合并',
+              icon: 'file-plus-2',
+              onConfirm: () => {
+                state = nextState;
+                saveState();
+                render();
+                showToast(`已合并新增 ${added.recipes} 配方 / ${added.inventory} 原料`);
+              }
+            });
+          } else {
+            const clean = sanitizeState(parsed);
+            if (!clean) {
+              showToast('文件格式不对，请选择有效的备份文件');
+              return;
+            }
+            openConfirmDialog({
+              title: '覆盖当前数据',
+              message: `将用备份文件恢复 ${clean.recipes.length} 款配方、${clean.inventory.length} 项原料和 ${clean.batches.length} 条效期记录，当前未导出的改动会被覆盖。`,
+              confirmText: '确认恢复',
+              icon: 'upload',
+              onConfirm: () => {
+                state = clean;
+                selectedSizes = {};
+                saveState();
+                render();
+                showToast('备份数据已恢复');
+              }
+            });
+          }
         } catch (err) {
           showToast('读取失败，请检查 JSON 文件');
         } finally {

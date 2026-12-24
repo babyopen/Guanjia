@@ -147,8 +147,6 @@ function sanitizeState(parsed) {
           }))
       : JSON.parse(JSON.stringify(DEFAULT_STATE.sopDocs || [])),
     account: {
-      ...DEFAULT_STATE.account,
-      ...rawAccount,
       loggedIn: Boolean(rawAccount.loggedIn),
       storeName: String(rawAccount.storeName || DEFAULT_STATE.account.storeName).trim(),
       userName: String(rawAccount.userName || DEFAULT_STATE.account.userName).trim(),
@@ -157,8 +155,6 @@ function sanitizeState(parsed) {
       avatar: sanitizeAvatarDataUrl(rawAccount.avatar)
     },
     settings: {
-      ...DEFAULT_STATE.settings,
-      ...rawSettings,
       expiryWarningDays: Number.isFinite(warnRaw) && warnRaw >= 1 ? Math.round(warnRaw) : DEFAULT_STATE.settings.expiryWarningDays,
       ambientAnim: rawSettings.ambientAnim !== false,
       themeMode: themeRaw === 'light' || themeRaw === 'dark' || themeRaw === 'auto' ? themeRaw : 'auto',
@@ -424,7 +420,11 @@ function copyRestockList() {
 
 function exportBackupJson() {
   try {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const safeExport = JSON.parse(JSON.stringify(state));
+    if (safeExport.settings && safeExport.settings.printer) {
+      safeExport.settings.printer.ukey = '';
+    }
+    const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -433,13 +433,80 @@ function exportBackupJson() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast('已导出 JSON 备份文件');
+    showToast('已导出备份（已脱敏飞鹅 UKEY）');
   } catch (e) {
     showToast('导出失败，请重试');
   }
 }
 
+function mergeImportState(current, incomingRaw) {
+  const cleanIn = sanitizeState(incomingRaw);
+  if (!cleanIn) return null;
+  const next = JSON.parse(JSON.stringify(current));
+  const added = { recipes: 0, inventory: 0, batches: 0, sopDocs: 0 };
+
+  const recipeNames = new Set(next.recipes.map(r => r.name));
+  cleanIn.recipes.forEach(r => {
+    if (!recipeNames.has(r.name)) {
+      next.recipes.push(r);
+      recipeNames.add(r.name);
+      added.recipes += 1;
+    }
+  });
+
+  const invNames = new Set(next.inventory.map(i => i.name));
+  cleanIn.inventory.forEach(i => {
+    if (!invNames.has(i.name)) {
+      next.inventory.push(i);
+      invNames.add(i.name);
+      added.inventory += 1;
+    }
+  });
+
+  const batchKeys = new Set(next.batches.map(b => `${b.name}|${b.expiryDate}`));
+  cleanIn.batches.forEach(b => {
+    const key = `${b.name}|${b.expiryDate}`;
+    if (!batchKeys.has(key)) {
+      next.batches.push(b);
+      batchKeys.add(key);
+      added.batches += 1;
+    }
+  });
+
+  if (!Array.isArray(next.sopDocs)) next.sopDocs = [];
+  const sopTitles = new Set(next.sopDocs.map(d => d.title));
+  cleanIn.sopDocs.forEach(d => {
+    if (!sopTitles.has(d.title)) {
+      next.sopDocs.push(d);
+      sopTitles.add(d.title);
+      added.sopDocs += 1;
+    }
+  });
+
+  const nextRecipeCats = sanitizeRecipeCategories(next.settings && next.settings.recipeCategories);
+  cleanIn.settings.recipeCategories.forEach(c => {
+    if (!nextRecipeCats.includes(c)) nextRecipeCats.push(c);
+  });
+  next.settings.recipeCategories = nextRecipeCats;
+
+  const nextInvCats = sanitizeInventoryCategories(next.settings && next.settings.inventoryCategories);
+  cleanIn.settings.inventoryCategories.forEach(c => {
+    if (!nextInvCats.includes(c)) nextInvCats.push(c);
+  });
+  next.settings.inventoryCategories = nextInvCats;
+
+  return { state: next, added };
+}
+
 /* ========== 飞鹅云标签打印机接口（Open_printLabelMsg） ========== */
+function sanitizePrinterApiUrl(rawUrl, fallback) {
+  const candidate = String(rawUrl || '').trim();
+  if (!candidate) return fallback;
+  if (/^https:\/\//i.test(candidate)) return candidate;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(candidate)) return candidate;
+  return fallback;
+}
+
 function sanitizePrinterSettings(raw) {
   const base = DEFAULT_STATE.settings.printer || {
     enabled: false,
@@ -458,7 +525,7 @@ function sanitizePrinterSettings(raw) {
   const copies = Number(src.copies);
   return {
     enabled: Boolean(src.enabled),
-    apiUrl: String(src.apiUrl || base.apiUrl).trim() || base.apiUrl,
+    apiUrl: sanitizePrinterApiUrl(src.apiUrl, base.apiUrl),
     user: String(src.user || '').trim(),
     ukey: String(src.ukey || '').trim(),
     sn: String(src.sn || '').trim(),
@@ -634,7 +701,7 @@ function buildLocalAiReply(rawQuestion) {
   const q = String(rawQuestion || '').trim();
   const low = q.toLowerCase();
   if (!q) {
-    return '你想查哪款配方、补货原料、临期批次还是 SOP 流程？直接告诉我关键词就行。';
+    return '你想查哪款配方、补货原料、临期批次还是后厨配方？直接告诉我关键词就行。';
   }
 
   // 1. 效期 / 临期 / 过期
@@ -702,7 +769,7 @@ function buildLocalAiReply(rawQuestion) {
       const d = getDaysLeft(b.expiryDate);
       return d !== null && d <= getWarnDays();
     }).length;
-    return `当前门店数据总览：\n• 配方：${state.recipes.length} 款（收藏 ${favCount} 款）\n• 仓库原料：${state.inventory.length} 种（需补货 ${lowCount} 项）\n• 效期批次：${state.batches.length} 条（临期/过期 ${alertCount} 项）\n• SOP 文档：${getSopDocs().length} 篇`;
+    return `当前门店数据总览：\n• 配方：${state.recipes.length} 款（收藏 ${favCount} 款）\n• 仓库原料：${state.inventory.length} 种（需补货 ${lowCount} 项）\n• 效期批次：${state.batches.length} 条（临期/过期 ${alertCount} 项）\n• 后厨配方：${getSopDocs().length} 篇`;
   }
 
   // 6. 精准匹配某款配方
@@ -712,18 +779,18 @@ function buildLocalAiReply(rawQuestion) {
     return `【${hitRecipe.name}】· ${hitRecipe.category}（${v.size}）\n\n原料配比：\n${v.ingredients}\n\n制作步骤：\n${v.steps}`;
   }
 
-  // 7. 匹配 SOP 文档
+  // 7. 匹配后厨配方
   const docs = getSopDocs();
   const hitDoc = docs.find(doc =>
     [doc.title, doc.category, doc.summary, doc.content].some(field =>
       String(field || '').toLowerCase().includes(low)
     )
   ) || docs.find(doc => {
-    const keywords = ['泡茶', '茶汤', '珍珠', '熬煮', '清洁', '消毒', '打烊', '新人', '培训', '上新', '新品', '效期', '贴标', 'sop', '备料', '开店'];
+    const keywords = ['泡茶', '茶汤', '珍珠', '熬煮', '清洁', '消毒', '打烊', '新人', '培训', '上新', '新品', '效期', '贴标', 'sop', '备料', '开店', '后厨'];
     return keywords.some(kw => low.includes(kw) && `${doc.title} ${doc.category} ${doc.summary} ${doc.content}`.toLowerCase().includes(kw));
   });
   if (hitDoc) {
-    return `【SOP · ${hitDoc.category}】${hitDoc.title}\n${hitDoc.summary ? hitDoc.summary + '\n' : ''}\n${hitDoc.content}`;
+    return `【后厨配方 · ${hitDoc.category}】${hitDoc.title}\n${hitDoc.summary ? hitDoc.summary + '\n' : ''}\n${hitDoc.content}`;
   }
 
   // 8. 原料或配方模糊匹配
@@ -735,5 +802,5 @@ function buildLocalAiReply(rawQuestion) {
     return `找到 ${fuzzyRecipes.length} 款相关配方：\n${fuzzyRecipes.map(r => `• ${r.name}（${r.category}）`).join('\n')}\n\n想看具体配比，可以直接输入饮品全称。`;
   }
 
-  return `当前为离线本地助手，暂时没找到与「${q}」直接匹配的数据。\n\n你可以试试问我：\n• 今天哪些快过期？\n• 哪些原料需要补货？\n• 我收藏了哪些配方？\n• 黑糖珍珠鲜奶怎么做？\n• 清洁消毒 SOP`;
+  return `当前为离线本地助手，暂时没找到与「${q}」直接匹配的数据。\n\n你可以试试问我：\n• 今天哪些快过期？\n• 哪些原料需要补货？\n• 我收藏了哪些配方？\n• 黑糖珍珠鲜奶怎么做？\n• 开店泡茶`;
 }

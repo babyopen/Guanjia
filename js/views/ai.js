@@ -43,7 +43,7 @@
         '哪些原料需要补货？',
         '我收藏了哪些配方？',
         '门店数据总览',
-        '清洁消毒 SOP',
+        '开店泡茶',
         '黑糖珍珠熬煮规范'
       ];
       const quickHtml = quickList.map(q =>
@@ -59,7 +59,7 @@
               </div>
               <div class="min-w-0">
                 <h2 class="text-[16px] font-bold">茶铺 AI 门店助手</h2>
-                <p class="text-[12px] mt-0.5" style="color: var(--muted);">直接读取本机配方、仓库、效期与 SOP（离线可用）</p>
+                <p class="text-[12px] mt-0.5" style="color: var(--muted);">直接读取本机配方、仓库、效期与后厨配方（离线可用）</p>
               </div>
             </div>
             <p class="text-[13px] leading-relaxed relative z-10" style="color: var(--muted);">点下方快捷问题直接查，或在底部输入栏问我任何关于饮品配比、临期预警、补货清单或操作规范的问题。</p>

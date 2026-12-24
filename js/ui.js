@@ -78,7 +78,7 @@ function escapeHtml(str) {
       } else if (activeTab === 'inventory') {
         searchInput.placeholder = '搜索原料名或分类...';
       } else if (activeTab === 'kb') {
-        searchInput.placeholder = '搜索 SOP 标题、分类或正文...';
+        searchInput.placeholder = '搜索后厨配方标题、分类或正文...';
       } else {
         searchInput.placeholder = '搜索批次名、保存方式或备注...';
       }
@@ -134,7 +134,7 @@ function escapeHtml(str) {
 
       if (kbEntryBtn) kbEntryBtn.classList.toggle('hidden', activeTab !== 'recipes');
       if (clearAiBtn) clearAiBtn.classList.toggle('hidden', activeTab !== 'ai' || aiMessages.length === 0);
-      if (logoIcon) logoIcon.setAttribute('data-lucide', activeTab === 'ai' ? 'sparkles' : (activeTab === 'kb' ? 'library' : 'cup-soda'));
+      if (logoIcon) logoIcon.setAttribute('data-lucide', activeTab === 'ai' ? 'sparkles' : (activeTab === 'kb' ? 'chef-hat' : 'cup-soda'));
 
       if (activeTab === 'recipes') {
         const favCount = state.recipes.filter(r => Boolean(r.favorite)).length;
@@ -153,8 +153,8 @@ function escapeHtml(str) {
         addBtn.classList.remove('hidden');
         if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
       } else if (activeTab === 'kb') {
-        subtitle.textContent = `SOP 知识库 · 共 ${getSopDocs().length} 篇`;
-        addBtnText.textContent = '新文档';
+        subtitle.textContent = `后厨配方 · 共 ${getSopDocs().length} 篇`;
+        addBtnText.textContent = '新配方';
         addBtn.classList.remove('hidden');
         if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
       } else if (activeTab === 'ai') {
@@ -180,7 +180,7 @@ function escapeHtml(str) {
           inventory: 'package',
           expiry: 'calendar-clock',
           profile: 'user-round',
-          kb: 'library'
+          kb: 'chef-hat'
         };
         backIcon.setAttribute('data-lucide', iconMap[lastMainTab] || 'book-open');
       }
@@ -235,6 +235,7 @@ function escapeHtml(str) {
       const mode = getThemeMode();
       const useDark = mode === 'dark' || (mode === 'auto' && Boolean(__systemDarkQuery && __systemDarkQuery.matches));
       document.documentElement.setAttribute('data-theme', useDark ? 'dark' : 'light');
+      document.documentElement.style.colorScheme = useDark ? 'dark' : 'light';
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) {
         metaTheme.setAttribute('content', useDark ? '#120E0C' : '#F4EDE6');

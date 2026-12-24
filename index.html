@@ -4,14 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="茶铺管家" />
   <meta name="theme-color" content="#F4EDE6" />
+  <meta name="color-scheme" content="light dark" />
   <title>茶铺管家 · Liquid Glass</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./css/tokens.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=3.17" />
+  <link rel="stylesheet" href="./css/styles.css?v=3.21" />
 
   <!-- UI 工具库（打包离线 App 时可改为本地引入） -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -42,8 +43,8 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <button id="kb-entry-btn" type="button" class="btn-tap glass-chip inline-flex items-center gap-1 px-3 py-2 rounded-full text-[13px] font-semibold shrink-0" style="color: var(--accent-deep);">
-            <i data-lucide="library" class="w-4 h-4"></i>
-            <span>SOP</span>
+            <i data-lucide="chef-hat" class="w-4 h-4"></i>
+            <span>后厨配方</span>
           </button>
           <button id="clear-ai-btn" type="button" class="hidden btn-tap glass-chip inline-flex items-center gap-1 px-3 py-2 rounded-full text-[13px] font-semibold shrink-0" style="color: var(--muted);">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -80,7 +81,7 @@
       <!-- 效期视图 -->
       <section id="view-expiry" class="space-y-3 hidden"></section>
 
-      <!-- SOP 知识库视图 -->
+      <!-- 后厨配方视图 -->
       <section id="view-kb" class="space-y-3 hidden"></section>
 
       <!-- AI 助手视图 -->
@@ -132,7 +133,7 @@
         </button>
         <form id="ai-bottom-form" class="ai-input-pill glass-strong">
           <i data-lucide="sparkles" class="ai-input-icon w-[19px] h-[19px] shrink-0"></i>
-          <input id="ai-bottom-input" type="text" autocomplete="off" enterkeyhint="send" placeholder="向 AI 助手提问配方、效期或 SOP..." class="ai-input-field" />
+          <input id="ai-bottom-input" type="text" autocomplete="off" enterkeyhint="send" placeholder="向 AI 助手提问配方、效期或后厨配方..." class="ai-input-field" />
           <button id="ai-bottom-send" type="submit" class="ai-send-btn btn-tap" aria-label="发送问题">
             <i data-lucide="arrow-up" class="w-4 h-4"></i>
           </button>
@@ -178,15 +179,15 @@
   <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] hidden toast-anim px-4 py-2 rounded-full text-[13px] font-semibold text-white" style="background: rgba(30, 23, 19, 0.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.22); box-shadow: 0 10px 24px rgba(0,0,0,0.18);"></div>
 
   <!-- 按职责拆分的 JS 模块：数据模型 -> 状态存储 -> 通用 UI -> 各页面视图 -> 主调度 -->
-  <script src="./js/data.js?v=3.17"></script>
-  <script src="./js/store.js?v=3.17"></script>
-  <script src="./js/ui.js?v=3.17"></script>
-  <script src="./js/views/recipes.js?v=3.17"></script>
-  <script src="./js/views/inventory.js?v=3.17"></script>
-  <script src="./js/views/expiry.js?v=3.17"></script>
-  <script src="./js/views/profile.js?v=3.17"></script>
-  <script src="./js/views/kb.js?v=3.17"></script>
-  <script src="./js/views/ai.js?v=3.17"></script>
-  <script src="./js/app.js?v=3.17"></script>
+  <script src="./js/data.js?v=3.19"></script>
+  <script src="./js/store.js?v=3.19"></script>
+  <script src="./js/ui.js?v=3.21"></script>
+  <script src="./js/views/recipes.js?v=3.19"></script>
+  <script src="./js/views/inventory.js?v=3.19"></script>
+  <script src="./js/views/expiry.js?v=3.19"></script>
+  <script src="./js/views/profile.js?v=3.19"></script>
+  <script src="./js/views/kb.js?v=3.19"></script>
+  <script src="./js/views/ai.js?v=3.19"></script>
+  <script src="./js/app.js?v=3.19"></script>
 </body>
 </html>
