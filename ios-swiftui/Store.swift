@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Security
 import SwiftUI
 
 struct ChatMessage: Identifiable, Equatable {
@@ -13,6 +14,44 @@ struct ToastMessage: Identifiable, Equatable {
     let id = UUID()
     let text: String
     let isError: Bool
+}
+
+// MARK: - Keychain 安全存储（仅用于飞鹅云 UKEY 等敏感凭证）
+
+private enum KeychainHelper {
+    private static let service = "com.chapu.guanjia.secrets"
+
+    static func save(_ value: String, account: String) {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard !value.isEmpty else { return }
+        var addQuery = query
+        addQuery[kSecValueData as String] = data
+        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        SecItemAdd(addQuery as CFDictionary, nil)
+    }
+
+    static func read(account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let string = String(data: data, encoding: .utf8) else {
+            return nil
+        }
+        return string
+    }
 }
 
 @MainActor
@@ -29,23 +68,56 @@ final class ShopStore: ObservableObject {
     ]
 
     private let defaults = UserDefaults.standard
+    private let printerUKeyAccount = "feieyun_ukey"
     private var toastTask: Task<Void, Never>?
 
     init() {
         if let data = defaults.data(forKey: ShopState.storageKey),
-           let decoded = try? JSONDecoder().decode(ShopState.self, from: data) {
+           var decoded = try? JSONDecoder().decode(ShopState.self, from: data) {
+            if let secureKey = KeychainHelper.read(account: printerUKeyAccount), !secureKey.isEmpty {
+                decoded.settings.printer.ukey = secureKey
+            } else if !decoded.settings.printer.ukey.isEmpty {
+                // 自动迁移旧版 UserDefaults 中的明文 UKEY 至 Keychain
+                KeychainHelper.save(decoded.settings.printer.ukey, account: printerUKeyAccount)
+            }
             self.state = decoded
         } else {
             self.state = ShopState.defaultState
         }
     }
 
-    // MARK: - 持久化
+    // MARK: - 持久化（ukey 单独存入 Keychain）
 
     func save() {
-        if let data = try? JSONEncoder().encode(state) {
+        KeychainHelper.save(state.settings.printer.ukey, account: printerUKeyAccount)
+        var sanitized = state
+        sanitized.settings.printer.ukey = ""
+        if let data = try? JSONEncoder().encode(sanitized) {
             defaults.set(data, forKey: ShopState.storageKey)
         }
+    }
+
+    func setCustomBackground(_ imageData: Data) {
+        if let uiImage = UIImage(data: imageData) {
+            let maxSide: CGFloat = 1440
+            let scale = min(1.0, maxSide / max(uiImage.size.width, uiImage.size.height))
+            let newSize = CGSize(width: uiImage.size.width * scale, height: uiImage.size.height * scale)
+            let renderer = UIGraphicsImageRenderer(size: newSize)
+            let resized = renderer.image { _ in
+                uiImage.draw(in: CGRect(origin: .zero, size: newSize))
+            }
+            if let jpeg = resized.jpegData(compressionQuality: 0.78) {
+                state.settings.customBg = "data:image/jpeg;base64," + jpeg.base64EncodedString()
+                showToast("已更换自定义背景")
+                return
+            }
+        }
+        showToast("背景图片读取失败", isError: true)
+    }
+
+    func clearCustomBackground() {
+        state.settings.customBg = ""
+        showToast("已恢复默认氛围背景")
     }
 
     func showToast(_ text: String, isError: Bool = false) {
@@ -265,24 +337,30 @@ final class ShopStore: ObservableObject {
 
     // MARK: - 备份导出 / 导入 / 合并 / 重置
 
-    func exportJSONString() -> String? {
+    func exportJSONString(includePrinterSecret: Bool = false) -> String? {
+        var exportState = state
+        if !includePrinterSecret {
+            exportState.settings.printer.ukey = ""
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(state) else { return nil }
+        guard let data = try? encoder.encode(exportState) else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
     func importJSON(_ data: Data, merge: Bool) -> Bool {
-        guard let incoming = try? JSONDecoder().decode(ShopState.self, from: data) else {
+        guard var incoming = try? JSONDecoder().decode(ShopState.self, from: data) else {
             showToast("备份文件格式无效", isError: true)
             return false
+        }
+        if incoming.settings.printer.ukey.isEmpty {
+            incoming.settings.printer.ukey = state.settings.printer.ukey
         }
         if !merge {
             state = incoming
             showToast("已覆盖恢复备份数据")
             return true
         }
-        // 合并：按 id 去重追加，保留本地已有修改
         let existingRecipeIds = Set(state.recipes.map(\.id))
         state.recipes.append(contentsOf: incoming.recipes.filter { !existingRecipeIds.contains($0.id) })
 
@@ -309,11 +387,13 @@ final class ShopStore: ObservableObject {
     }
 
     func resetDemoData() {
-        state = ShopState.defaultState
-        showToast("已重置为默认示范数据")
+        var next = ShopState.defaultState
+        next.settings.printer = state.settings.printer
+        state = next
+        showToast("已重置为默认示范数据（保留打印机配置）")
     }
 
-    // MARK: - 飞鹅云标签打印（SHA-1 签名）
+    // MARK: - 飞鹅云标签打印（SHA-1 签名 + 严格表单编码）
 
     func printBatchLabel(_ batch: ExpiryBatch) async {
         let printer = state.settings.printer
@@ -370,20 +450,23 @@ final class ShopStore: ObservableObject {
         let rawSig = printer.user + printer.ukey + stime
         let sig = Insecure.SHA1.hash(data: Data(rawSig.utf8)).map { String(format: "%02x", $0) }.joined()
 
-        var comps = URLComponents()
-        comps.queryItems = [
-            URLQueryItem(name: "user", value: printer.user),
-            URLQueryItem(name: "stime", value: stime),
-            URLQueryItem(name: "sig", value: sig),
-            URLQueryItem(name: "apiname", value: apiname),
-            URLQueryItem(name: "sn", value: printer.sn),
-            URLQueryItem(name: "content", value: content),
-            URLQueryItem(name: "times", value: String(times))
+        let pairs: [(String, String)] = [
+            ("user", printer.user),
+            ("stime", stime),
+            ("sig", sig),
+            ("apiname", apiname),
+            ("sn", printer.sn),
+            ("content", content),
+            ("times", String(times))
         ]
+        let formBody = pairs
+            .map { "\(formEncode($0.0))=\(formEncode($0.1))" }
+            .joined(separator: "&")
+
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        req.httpBody = comps.percentEncodedQuery?.data(using: .utf8)
+        req.httpBody = formBody.data(using: .utf8)
 
         do {
             let (data, _) = try await URLSession.shared.data(for: req)
@@ -403,10 +486,19 @@ final class ShopStore: ObservableObject {
         }
     }
 
+    private func formEncode(_ s: String) -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._*")
+        return (s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s)
+            .replacingOccurrences(of: "%20", with: "+")
+    }
+
     private func xmlEscape(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&apos;")
     }
 
     // MARK: - 本地离线 AI 助手

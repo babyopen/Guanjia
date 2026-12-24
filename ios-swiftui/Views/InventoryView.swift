@@ -152,6 +152,22 @@ struct InventoryView: View {
             }
             .presentationCornerRadius(32)
         }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if let id = inlineEditId,
+                   let item = store.state.inventory.first(where: { $0.id == id }) {
+                    Button("取消") {
+                        inlineEditId = nil
+                        qtyFieldFocused = false
+                    }
+                    Spacer()
+                    Button("完成") {
+                        commitInlineEdit(item)
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+        }
     }
 
     private func inventoryCard(_ item: InventoryItem) -> some View {

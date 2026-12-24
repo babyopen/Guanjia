@@ -267,6 +267,7 @@ struct PrepView: View {
 
 struct PrepEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
 
     let existing: SopDoc?
     let categories: [String]
@@ -282,6 +283,9 @@ struct PrepEditorSheet: View {
     @State private var yieldInfo = ""
     @State private var content = ""
     @State private var tips = ""
+    @State private var variants: [PrepVariant] = []
+    @State private var activeVariantIndex = 0
+    @State private var newPortionName = ""
     @State private var showDeleteConfirm = false
 
     var body: some View {
@@ -298,10 +302,75 @@ struct PrepEditorSheet: View {
                     TextField("保质期（如：4小时）", text: $shelfLife)
                 }
 
-                Section("器皿与参考出杯") {
+                Section("多份量配比（可选）") {
+                    if !variants.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(variants.indices, id: \.self) { idx in
+                                    Button {
+                                        activeVariantIndex = idx
+                                    } label: {
+                                        Text(variants[idx].size)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(activeVariantIndex == idx ? .white : .primary)
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 6)
+                                            .background(
+                                                activeVariantIndex == idx
+                                                    ? AppTheme.brand(for: scheme)
+                                                    : Color.primary.opacity(0.08),
+                                                in: Capsule()
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
+                    HStack {
+                        TextField("新增份量（如：1份 / 2份）", text: $newPortionName)
+                        Button("添加") {
+                            let s = newPortionName.trimmingCharacters(in: .whitespaces)
+                            guard !s.isEmpty, !variants.contains(where: { $0.size == s }) else { return }
+                            variants.append(PrepVariant(size: s, ingredients: "", yieldInfo: ""))
+                            activeVariantIndex = variants.count - 1
+                            newPortionName = ""
+                        }
+                        .disabled(newPortionName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+
+                    if variants.indices.contains(activeVariantIndex) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("【\(variants[activeVariantIndex].size)】配比明细")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button("移除该份量", role: .destructive) {
+                                    variants.remove(at: activeVariantIndex)
+                                    activeVariantIndex = max(0, activeVariantIndex - 1)
+                                }
+                                .font(.caption)
+                            }
+                            TextEditor(text: $variants[activeVariantIndex].ingredients)
+                                .frame(minHeight: 72)
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("【\(variants[activeVariantIndex].size)】参考出杯")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            TextEditor(text: $variants[activeVariantIndex].yieldInfo)
+                                .frame(minHeight: 54)
+                        }
+                    }
+                }
+
+                Section("器皿与通用出杯") {
                     TextField("器皿（如：保温桶）", text: $vessel)
                     TextField("器具（如：电子秤、滤网）", text: $utensils)
-                    TextField("参考出杯", text: $yieldInfo)
+                    TextField("通用参考出杯", text: $yieldInfo)
                 }
 
                 Section("制作步骤") {
@@ -342,7 +411,7 @@ struct PrepEditorSheet: View {
                             content: content,
                             tips: tips,
                             yieldInfo: yieldInfo,
-                            variants: existing?.variants ?? []
+                            variants: variants
                         )
                         onSave(doc)
                         dismiss()
@@ -369,6 +438,7 @@ struct PrepEditorSheet: View {
                     yieldInfo = d.yieldInfo
                     content = d.content
                     tips = d.tips
+                    variants = d.variants
                 } else {
                     category = categories.first ?? ShopState.defaultPrepCategories[0]
                 }

@@ -6,6 +6,9 @@ options:
   xcodeVersion: "16.0"
   defaultConfig: Release
   groupSortPosition: top
+  knownRegions:
+    - zh-Hans
+    - Base
 
 settings:
   base:
@@ -38,8 +41,8 @@ targets:
           - project.yml
           - README.md
           - "*.xcodeproj/**"
+          - "Resources/**"
+          - "build/**"
+          - "DerivedData/**"
     resources:
       - path: Resources/Assets.xcassets
-    settings:
-      base:
-        INFOPLIST_KEY_CFBundleLocalizations: "zh_CN"

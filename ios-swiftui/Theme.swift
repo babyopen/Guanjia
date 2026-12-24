@@ -98,16 +98,24 @@ struct GlassControlModifier<S: Shape>: ViewModifier {
     let interactive: Bool
 
     func body(content: Content) -> some View {
+        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content.glassEffect(
                 interactive ? .regular.interactive() : .regular,
                 in: shape
             )
         } else {
-            content
-                .background(.ultraThinMaterial, in: shape)
-                .shadow(color: .black.opacity(0.08), radius: 10, x: 0, y: 4)
+            fallbackGlass(content)
         }
+        #else
+        fallbackGlass(content)
+        #endif
+    }
+
+    private func fallbackGlass(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: shape)
+            .shadow(color: .black.opacity(0.08), radius: 10, x: 0, y: 4)
     }
 }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import UniformTypeIdentifiers
 
 struct ProfileView: View {
@@ -11,12 +12,13 @@ struct ProfileView: View {
     @State private var showPrinterSheet = false
     @State private var activeCategoryDomain: CategoryDomainSheet?
     @State private var showExportSheet = false
-    @State private var exportText = ""
+    @State private var includePrinterSecret = false
     @State private var showImporter = false
     @State private var showImportModeDialog = false
     @State private var pendingImportData: Data?
     @State private var showResetConfirm = false
     @State private var showAbout = false
+    @State private var pickedPhoto: PhotosPickerItem?
 
     private let warnOptions: [(label: String, minutes: Int)] = [
         ("15 分钟", 15),
@@ -114,20 +116,39 @@ struct ProfileView: View {
                     }
                     .tint(AppTheme.brand(for: scheme))
                     .padding(14)
+
+                    Divider().padding(.leading, 44).opacity(0.35)
+
+                    HStack(spacing: 10) {
+                        PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                            Label("更换背景照片", systemImage: "photo")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                        }
+                        Spacer()
+                        if !store.state.settings.customBg.isEmpty {
+                            Button("恢复默认") {
+                                store.clearCustomBackground()
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.brand(for: scheme))
+                        }
+                    }
+                    .padding(14)
                 }
                 .contentCard(cornerRadius: 22)
 
                 // 分类设置（支持原生拖拽排序）
                 VStack(spacing: 0) {
-                    menuRow(icon: "book.closed", color: .brown, title: "配方设置 · 分类管理", subtitle: "\(store.state.settings.recipeCategories.count) 个分类（支持长按拖拽排序）") {
+                    menuRow(icon: "book.closed", color: .brown, title: "配方设置 · 分类管理", subtitle: "\(store.state.settings.recipeCategories.count) 个分类（支持排序与编辑）") {
                         activeCategoryDomain = CategoryDomainSheet(domain: .recipe, title: "配方分类管理")
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "shippingbox", color: .teal, title: "仓库设置 · 分类管理", subtitle: "\(store.state.settings.inventoryCategories.count) 个分类（支持长按拖拽排序）") {
+                    menuRow(icon: "shippingbox", color: .teal, title: "仓库设置 · 分类管理", subtitle: "\(store.state.settings.inventoryCategories.count) 个分类（支持排序与编辑）") {
                         activeCategoryDomain = CategoryDomainSheet(domain: .inventory, title: "仓库分类管理")
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "tray.full", color: .indigo, title: "备料设置 · 分类管理", subtitle: "\(store.state.settings.prepCategories.count) 个分类（支持长按拖拽排序）") {
+                    menuRow(icon: "tray.full", color: .indigo, title: "备料设置 · 分类管理", subtitle: "\(store.state.settings.prepCategories.count) 个分类（支持排序与编辑）") {
                         activeCategoryDomain = CategoryDomainSheet(domain: .prep, title: "备料分类管理")
                     }
                 }
@@ -144,8 +165,8 @@ struct ProfileView: View {
                         showPrinterSheet = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "square.and.arrow.up", color: .green, title: "导出 JSON 备份", subtitle: "与 Web 版备份完全兼容") {
-                        exportText = store.exportJSONString() ?? ""
+                    menuRow(icon: "square.and.arrow.up", color: .green, title: "导出 JSON 备份", subtitle: "支持脱敏分享 .json 文件") {
+                        includePrinterSecret = false
                         showExportSheet = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
@@ -153,7 +174,7 @@ struct ProfileView: View {
                         showImporter = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "arrow.counterclockwise", color: .red, title: "重置为默认示范数据", subtitle: "恢复内置示例配方与备料") {
+                    menuRow(icon: "arrow.counterclockwise", color: .red, title: "重置为默认示范数据", subtitle: "保留飞鹅云打印机配置") {
                         showResetConfirm = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
@@ -166,6 +187,15 @@ struct ProfileView: View {
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 96)
+        }
+        .onChange(of: pickedPhoto) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    store.setCustomBackground(data)
+                }
+                pickedPhoto = nil
+            }
         }
         .sheet(isPresented: $showAccountSheet) {
             AccountEditorSheet(account: $store.state.account)
@@ -182,27 +212,8 @@ struct ProfileView: View {
                 .presentationCornerRadius(32)
         }
         .sheet(isPresented: $showExportSheet) {
-            NavigationStack {
-                ScrollView {
-                    Text(exportText)
-                        .font(.system(.caption, design: .monospaced))
-                        .padding()
-                        .textSelection(.enabled)
-                }
-                .navigationTitle("JSON 备份预览")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("关闭") { showExportSheet = false }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("复制") {
-                            UIPasteboard.general.string = exportText
-                            store.showToast("已复制 JSON 备份")
-                        }
-                    }
-                }
-            }
+            ExportBackupSheet(includePrinterSecret: $includePrinterSecret)
+                .presentationCornerRadius(32)
         }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
             if case .success(let url) = result,
@@ -232,7 +243,7 @@ struct ProfileView: View {
         .alert("茶铺管家", isPresented: $showAbout) {
             Button("知道了", role: .cancel) {}
         } message: {
-            Text("版本 v\(ShopState.appVersion)（\(ShopState.appBuildDate)）\n纯原生 SwiftUI · HIG & Liquid Glass 分层设计\n数据键：\(ShopState.storageKey)")
+            Text("版本 v\(ShopState.appVersion)（\(ShopState.appBuildDate)）\n纯原生 SwiftUI · HIG & Liquid Glass 分层设计\n飞鹅云 UKEY 已启用 Keychain 安全存储\n数据键：\(ShopState.storageKey)")
         }
     }
 
@@ -264,6 +275,56 @@ struct ProfileView: View {
     }
 }
 
+struct ExportBackupSheet: View {
+    @EnvironmentObject private var store: ShopStore
+    @Environment(\.dismiss) private var dismiss
+    @Binding var includePrinterSecret: Bool
+
+    private var jsonText: String {
+        store.exportJSONString(includePrinterSecret: includePrinterSecret) ?? ""
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Toggle("包含飞鹅云打印机密钥（UKEY）", isOn: $includePrinterSecret)
+                    .font(.subheadline)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+
+                Divider()
+
+                ScrollView {
+                    Text(jsonText)
+                        .font(.system(.caption, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                        .textSelection(.enabled)
+                }
+            }
+            .navigationTitle("导出 JSON 备份")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("复制") {
+                        UIPasteboard.general.string = jsonText
+                        store.showToast("已复制 JSON 备份")
+                    }
+                    ShareLink(
+                        item: jsonText,
+                        preview: SharePreview("chapu-backup.json")
+                    ) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct CategoryDomainSheet: Identifiable {
     let id = UUID()
     let domain: ShopStore.CategoryDomain
@@ -280,6 +341,7 @@ struct CategoryManagerSheet: View {
     @State private var newName = ""
     @State private var renamingOld: String?
     @State private var renamingText = ""
+    @State private var editMode: EditMode = .inactive
 
     private var list: [String] {
         store.categories(for: domain)
@@ -299,18 +361,27 @@ struct CategoryManagerSheet: View {
                     }
                 }
 
-                Section("当前分类（按住右侧手柄上下拖动排序）") {
+                Section(editMode == .active ? "按住右侧手柄上下拖动排序" : "左滑重命名/删除，或点击右上角「排序」") {
                     ForEach(list, id: \.self) { cat in
                         HStack {
                             Text(cat)
                                 .font(.body)
                             Spacer()
-                            Button("重命名") {
+                        }
+                        .contentShape(Rectangle())
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                store.deleteCategory(cat, domain: domain)
+                            } label: {
+                                Label("删除", systemImage: "trash")
+                            }
+                            Button {
                                 renamingOld = cat
                                 renamingText = cat
+                            } label: {
+                                Label("重命名", systemImage: "pencil")
                             }
-                            .font(.caption)
-                            .buttonStyle(.borderless)
+                            .tint(.orange)
                         }
                     }
                     .onMove { source, destination in
@@ -323,10 +394,17 @@ struct CategoryManagerSheet: View {
                     }
                 }
             }
-            .environment(\.editMode, .constant(.active))
+            .environment(\.editMode, $editMode)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(editMode == .active ? "完成排序" : "排序") {
+                        withAnimation {
+                            editMode = (editMode == .active) ? .inactive : .active
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
                 }
@@ -379,7 +457,7 @@ struct PrinterSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("飞鹅云 API 凭证") {
+                Section("飞鹅云 API 凭证（UKEY 存储于 Keychain）") {
                     Toggle("启用标签打印", isOn: $printer.enabled)
                     TextField("API 地址", text: $printer.apiUrl)
                         .textInputAutocapitalization(.never)

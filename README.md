@@ -1,44 +1,61 @@
-# 茶铺管家（拆分版 · 支持后续转 iOS SwiftUI 与 Android）
+# 茶铺管家（Web + iOS 纯原生 SwiftUI + Android Capacitor）
 
-已将原来的单文件 HTML 拆分为清晰的 **HTML / CSS / JS 模块化结构**，并附带了 **iOS (Swift / SwiftUI)** 与 **Android (Kotlin)** 的标准骨架文件。
+茶铺管家已完成模块化 Web 端、**iOS 纯原生 SwiftUI 完整版（XcodeGen + Liquid Glass 分层规范）**、**Android Capacitor 打包工程**，以及 **GitHub Actions 双端自动出包流水线**。
 
 ## 目录结构
 
 ```text
-chapu-app/
-├── index.html          # 页面骨架与手机端 meta（PWA 支持）
-├── manifest.json       # Web App 清单（手机浏览器可“添加到主屏幕”）
-├── css/
-│   ├── tokens.css      # 设计变量（颜色、阴影、玻璃边框，方便映射到 iOS/Android 主题）
-│   └── styles.css      # iOS 27 液态玻璃材质、悬浮胶囊导航栏与动画
-├── js/
-│   ├── data.js         # 数据结构、初始示例数据、筛选配置与日期工具
-│   ├── store.js        # 状态管理与 localStorage 存储适配层（备份导出/剪贴板）
-│   └── app.js          # 4 个页面渲染、搜索筛选、弹窗表单与交互事件
-├── ios-swiftui/
-│   ├── Models.swift    # Swift Codable + Identifiable 模型（与 js/data.js 一一对应）
-│   └── ContentView.swift # SwiftUI 原生 TabView + Material 液态玻璃骨架
-└── android/
-    ├── ShopModels.kt   # Kotlin data class 模型（与 js/data.js 一一对应）
-    └── MainActivity.kt # Android 标准 WebView 壳入口（直接打包网页端）
+.
+├── index.html                  # Web 入口页面（PWA 支持）
+├── manifest.json               # Web App 清单
+├── css/                        # 设计令牌与液态玻璃样式
+├── js/                         # 模块化源码（data / beiliao-data / store / ui / app / views）
+├── ios-swiftui/                # iOS 纯原生 SwiftUI 完整版（XcodeGen 管理）
+│   ├── project.yml             # XcodeGen 工程描述文件
+│   ├── ChapuGuanjiaApp.swift   # 应用入口
+│   ├── Models.swift            # 与 Web JSON 备份 1:1 兼容的数据模型
+│   ├── Store.swift             # 状态持久化、Keychain 密钥存储、飞鹅云打印与离线 AI
+│   ├── Theme.swift             # HIG + Liquid Glass 分层修饰器与色板
+│   ├── ContentView.swift       # 4 Tab 悬浮导航栏 + AI 入口
+│   ├── Views/                  # Recipes / Inventory / Expiry / Prep / Profile / AIAssistant
+│   └── Resources/Assets.xcassets/  # AppIcon (1024x1024) 与 AccentColor
+├── android/                    # 旧版原生 Kotlin 参考代码（独立保留，不被 Capacitor 覆盖）
+├── capacitor.config.json       # Capacitor 7 配置（android.path = capacitor-android，已启用 CapacitorHttp）
+├── package.json                # Capacitor 依赖与同步脚本
+├── scripts/                    # sync-web.mjs / ensure-capacitor-android.mjs
+└── .github/workflows/
+    ├── ios-swiftui.yml         # macOS runner：XcodeGen + 无签名真机 IPA
+    └── android-capacitor.yml   # Ubuntu runner：Capacitor + Gradle Debug APK
 ```
 
-## 立即在电脑 / 手机预览
+## 本地运行与构建
 
-1. **直接用浏览器打开**：双击 `index.html` 即可运行（与原版功能完全一致）。
-2. **手机体验**：用本地局域网服务（如 VS Code Live Server 或 `python3 -m http.server`）打开后，iPhone Safari 点「分享 → 添加到主屏幕」、安卓 Chrome 点「添加到主屏幕」，即可作为全屏应用使用。
+### Web 预览
+直接用浏览器打开 `index.html`，或启动本地 HTTP 服务（如 `python3 -m http.server`）。
 
-## 后期转换成原生 App 的两条路线
+### iOS（XcodeGen + SwiftUI）
+```bash
+cd ios-swiftui
+xcodegen generate
+open ChapuGuanjia.xcodeproj
+```
+- 控制层（悬浮导航栏、AI 按钮、搜索框、筛选胶囊）在 iOS 26+ 自动启用原生 `.glassEffect`，低版本及旧版 Xcode SDK 平滑回退至 `.ultraThinMaterial`。
+- 内容层卡片采用半透明语义材质与柔和阴影，避免多层玻璃嵌套。
+- 飞鹅云打印 `UKEY` 使用 iOS **Keychain** 安全存储，导出 JSON 备份时默认脱敏不包含密钥。
 
-### 1. iOS（Swift / SwiftUI）
-- 新建 Xcode 项目（Interface 选 **SwiftUI**，Language 选 **Swift**）。
-- 将 `ios-swiftui/Models.swift` 和 `ContentView.swift` 拖入项目，数据模型字段与网页端导出的 **JSON 备份文件**完全兼容。
-- 网页端 `css/styles.css` 的玻璃效果在 SwiftUI 中对应 `.ultraThinMaterial` / `.regularMaterial` 与圆角 `strokeBorder`。
+### Android（Capacitor）
+```bash
+npm install
+npm run build:android:debug
+cd capacitor-android && ./gradlew assembleDebug
+```
+- Capacitor 使用独立的 `capacitor-android/` 目录（已加入 `.gitignore`），不会覆盖 `android/` 下的参考代码。
 
-### 2. Android（标准版本）
-- **最快打包（WebView 壳）**：在 Android Studio 新建 Empty Views Activity 项目，把 `index.html`、`manifest.json`、`css/`、`js/` 放到 `app/src/main/assets/web/`，替换 `MainActivity.kt` 即可编译 APK（已开启 `domStorageEnabled = true` 保留 `localStorage` 数据）。
-- **原生重构**：可直接使用 `android/ShopModels.kt` 的数据类，配合 Jetpack Compose + Room 数据库实现纯原生版本。
+## GitHub Actions 自动出包
 
-## 离线打包小提示
+推送到 `main` 分支后，GitHub Actions 会按变更路径自动触发对应流水线（也可在 Actions 页面手动触发 `workflow_dispatch`）：
+- **iOS SwiftUI Build (XcodeGen)** → 产物 `ChapuGuanjia-iOS-unsigned-ipa`（`ChapuGuanjia-unsigned.ipa`，可用于 AltStore / Sideloadly / TrollStore）
+- **Android Capacitor Build** → 产物 `ChapuGuanjia-Android-debug-apk`（`ChapuGuanjia-debug.apk`）
 
-当前 `index.html` 通过 CDN 加载了 Tailwind CSS 与 Lucide 图标库；如果需要完全断网运行（如打包离线 APK / IPA），后续可以把这两个库下载到 `vendor/` 目录并改为本地相对路径引用。
+## 数据兼容说明
+- Web 端与 SwiftUI 端共用同一数据键 `milktea_manager_v1` 与 JSON 备份字段（支持小数库存、效期 `分钟/小时/天` 与 `当天打烊`、`expiryWarningMinutes`、`prepCategories`），旧版备份文件可直接导入并兼容兜底。

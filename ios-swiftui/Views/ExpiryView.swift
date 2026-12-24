@@ -125,12 +125,18 @@ struct ExpiryView: View {
             .padding(.bottom, 96)
         }
         .sheet(isPresented: $showEditor) {
-            ExpiryEditorSheet(existing: editingBatch) { saved, shouldPrint in
-                store.upsertBatch(saved)
-                if shouldPrint {
-                    Task { await store.printBatchLabel(saved) }
+            ExpiryEditorSheet(
+                existing: editingBatch,
+                onSave: { saved, shouldPrint in
+                    store.upsertBatch(saved)
+                    if shouldPrint {
+                        Task { await store.printBatchLabel(saved) }
+                    }
+                },
+                onDelete: { id in
+                    store.deleteBatch(id)
                 }
-            }
+            )
             .presentationCornerRadius(32)
         }
     }
@@ -234,6 +240,7 @@ struct ExpiryEditorSheet: View {
 
     let existing: ExpiryBatch?
     let onSave: (ExpiryBatch, Bool) -> Void
+    let onDelete: (String) -> Void
 
     @State private var name = ""
     @State private var storage = "冷藏"
@@ -241,9 +248,21 @@ struct ExpiryEditorSheet: View {
     @State private var durationValue = 4
     @State private var durationUnit: ShelfLifeUnit = .hour
     @State private var note = ""
+    @State private var keepOriginalDate = false
+    @State private var originalExpiryDate = ""
+    @State private var showDeleteConfirm = false
 
     private var preview: (expiryDate: String, display: String, mode: String, value: Int?, unit: String?) {
-        DateHelper.computeExpiry(mode: mode, value: durationValue, unit: durationUnit)
+        if keepOriginalDate, let b = existing {
+            return (
+                originalExpiryDate,
+                originalExpiryDate,
+                b.expiryMode ?? ExpiryMode.duration.rawValue,
+                b.shelfLifeValue,
+                b.shelfLifeUnit
+            )
+        }
+        return DateHelper.computeExpiry(mode: mode, value: durationValue, unit: durationUnit)
     }
 
     var body: some View {
@@ -254,28 +273,35 @@ struct ExpiryEditorSheet: View {
                 }
 
                 Section("到期时间") {
-                    Picker("计算方式", selection: $mode) {
-                        Text("保质时长").tag(ExpiryMode.duration)
-                        Text("当天打烊").tag(ExpiryMode.closing)
+                    if existing != nil && !originalExpiryDate.isEmpty {
+                        Toggle("保留原到期时间（\(originalExpiryDate)）", isOn: $keepOriginalDate)
+                            .tint(AppTheme.brand(for: scheme))
                     }
-                    .pickerStyle(.segmented)
 
-                    if mode == .duration {
-                        Stepper(value: $durationValue, in: 1...999) {
-                            HStack {
-                                Text("时长数值")
-                                Spacer()
-                                Text("\(durationValue)")
-                                    .fontWeight(.semibold)
-                            }
-                        }
-
-                        Picker("单位", selection: $durationUnit) {
-                            ForEach(ShelfLifeUnit.allCases) { u in
-                                Text(u.label).tag(u)
-                            }
+                    if !keepOriginalDate {
+                        Picker("计算方式", selection: $mode) {
+                            Text("保质时长").tag(ExpiryMode.duration)
+                            Text("当天打烊").tag(ExpiryMode.closing)
                         }
                         .pickerStyle(.segmented)
+
+                        if mode == .duration {
+                            Stepper(value: $durationValue, in: 1...999) {
+                                HStack {
+                                    Text("时长数值")
+                                    Spacer()
+                                    Text("\(durationValue)")
+                                        .fontWeight(.semibold)
+                                }
+                            }
+
+                            Picker("单位", selection: $durationUnit) {
+                                ForEach(ShelfLifeUnit.allCases) { u in
+                                    Text(u.label).tag(u)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                        }
                     }
 
                     HStack {
@@ -328,6 +354,14 @@ struct ExpiryEditorSheet: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }
+
+                if existing != nil {
+                    Section {
+                        Button("删除该批次", role: .destructive) {
+                            showDeleteConfirm = true
+                        }
+                    }
+                }
             }
             .navigationTitle(existing == nil ? "记录效期批次" : "编辑效期批次")
             .navigationBarTitleDisplayMode(.inline)
@@ -336,17 +370,31 @@ struct ExpiryEditorSheet: View {
                     Button("取消") { dismiss() }
                 }
             }
+            .alert("确认删除该效期批次？", isPresented: $showDeleteConfirm) {
+                Button("取消", role: .cancel) {}
+                Button("删除", role: .destructive) {
+                    if let existing { onDelete(existing.id) }
+                    dismiss()
+                }
+            }
             .onAppear {
                 if let b = existing {
                     name = b.name
                     storage = b.storage
                     note = b.note
+                    originalExpiryDate = b.expiryDate
                     if b.expiryMode == ExpiryMode.closing.rawValue {
                         mode = .closing
-                    } else {
+                        keepOriginalDate = false
+                    } else if b.shelfLifeValue != nil && b.shelfLifeUnit != nil {
                         mode = .duration
                         durationValue = b.shelfLifeValue ?? 4
                         durationUnit = ShelfLifeUnit(rawValue: b.shelfLifeUnit ?? "hour") ?? .hour
+                        keepOriginalDate = false
+                    } else {
+                        // 旧批次或示范批次无时长字段：默认保留原到期日，避免误改
+                        mode = .duration
+                        keepOriginalDate = true
                     }
                 }
             }
