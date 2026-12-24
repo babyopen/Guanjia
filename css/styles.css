@@ -834,13 +834,13 @@ html, body {
       #view-inventory > .grid,
       #view-inventory > [data-action="copy-restock"],
       #view-expiry > .grid,
-      #view-recipes > .text-center {
-        column-span: all;
-      }
-
       #view-inventory > .text-center,
       #view-expiry > .text-center {
         grid-column: 1 / -1;
+      }
+
+      #view-recipes > .text-center {
+        column-span: all;
       }
 
       /* 「我的」页面与顶栏同宽自适应 */
