@@ -1,0 +1,615 @@
+/**
+ * views/profile.js — 「我的」设置页、账号弹窗、打印机与数据维护弹窗
+ */
+
+    function renderProfile() {
+      const container = document.getElementById('view-profile');
+      const acc = state.account || DEFAULT_STATE.account;
+      const warnDays = getWarnDays();
+      const animOn = state.settings.ambientAnim !== false;
+
+      const accountCard = acc.loggedIn
+        ? `
+          <button type="button" data-action="edit-account" class="card glass-strong p-4 w-full text-left btn-tap flex items-center gap-3.5 relative">
+            <div class="glass-icon-badge w-14 h-14 rounded-full flex items-center justify-center text-white text-xl font-bold shrink-0 overflow-hidden relative z-10">${renderAvatarContent(acc)}</div>
+            <div class="min-w-0 flex-1 relative z-10">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-[17px] font-bold truncate">${escapeHtml(acc.userName)}</h2>
+                <span class="glass-chip text-[11px] px-2 py-0.5 rounded-full font-semibold" style="color: var(--accent-deep);">${escapeHtml(acc.role)}</span>
+              </div>
+              <p class="text-[12.5px] truncate mt-0.5" style="color: var(--muted);">${escapeHtml(acc.storeName)}</p>
+              <p class="text-[11.5px] truncate mt-0.5" style="color: var(--muted);">账号：${escapeHtml(acc.phone || '未绑定')}</p>
+            </div>
+            <i data-lucide="chevron-right" class="w-5 h-5 shrink-0 relative z-10" style="color: var(--muted);"></i>
+          </button>
+        `
+        : `
+          <div class="card glass-strong p-5 text-center space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-full flex items-center justify-center glass-chip relative z-10" style="color: var(--muted);">
+              <i data-lucide="user-round" class="w-7 h-7"></i>
+            </div>
+            <div class="relative z-10">
+              <h2 class="text-[16px] font-bold">当前未登录</h2>
+              <p class="text-[12px] mt-1" style="color: var(--muted);">登录后可显示门店与员工身份，便于交接班管理。</p>
+            </div>
+            <button type="button" data-action="open-login" class="btn-tap glass-pill-btn relative z-10 w-full py-2.5 rounded-full text-[14px] font-bold text-white">立即登录 / 绑定门店</button>
+          </div>
+        `;
+
+      const statsCard = `
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="card glass p-3.5 text-center">
+            <p class="text-[11px] font-medium" style="color: var(--muted);">配方数</p>
+            <p class="text-[20px] font-bold mt-0.5">${state.recipes.length}</p>
+          </div>
+          <div class="card glass p-3.5 text-center">
+            <p class="text-[11px] font-medium" style="color: var(--muted);">原料种数</p>
+            <p class="text-[20px] font-bold mt-0.5">${state.inventory.length}</p>
+          </div>
+          <div class="card glass p-3.5 text-center">
+            <p class="text-[11px] font-medium" style="color: var(--muted);">效期批次</p>
+            <p class="text-[20px] font-bold mt-0.5">${state.batches.length}</p>
+          </div>
+        </div>
+      `;
+
+      const generalSettingsGroup = `
+        <div class="profile-group-general space-y-1.5">
+          <p class="profile-section-title">常规与外观</p>
+          <div class="card glass overflow-hidden">
+            <div class="settings-row relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(224, 231, 255, 0.85); color: #4338CA;">
+                  <i data-lucide="contrast" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">外观主题</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">${getThemeMode() === 'auto' ? '自适应系统浅色 / 深色' : (getThemeMode() === 'dark' ? '已固定为深色液态玻璃' : '已固定为浅色液态玻璃')}</p>
+                </div>
+              </div>
+              ${renderSelectShell({
+                id: 'setting-theme-mode',
+                compact: true,
+                selected: getThemeMode(),
+                options: [
+                  { value: 'auto', label: '跟随系统' },
+                  { value: 'light', label: '浅色' },
+                  { value: 'dark', label: '深色' }
+                ]
+              })}
+            </div>
+
+            <div class="settings-row relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(255, 237, 213, 0.85); color: #B45309;">
+                  <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">临期提醒阈值</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">到期前 ${warnDays} 天标为临期并亮角标</p>
+                </div>
+              </div>
+              ${renderSelectShell({
+                id: 'setting-warn-days',
+                compact: true,
+                selected: String(warnDays),
+                options: [
+                  { value: '1', label: '提前 1 天' },
+                  { value: '2', label: '提前 2 天' },
+                  { value: '3', label: '提前 3 天' },
+                  { value: '5', label: '提前 5 天' },
+                  { value: '7', label: '提前 7 天' }
+                ]
+              })}
+            </div>
+
+            <div class="settings-row relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(220, 245, 232, 0.85); color: #1E7A50;">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">柔光背景流动</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">关闭后背景静止，更加省电</p>
+                </div>
+              </div>
+              <button type="button" data-action="toggle-ambient" class="ios-switch ${animOn ? 'is-on' : ''}" aria-label="切换柔光背景流动">
+                <div class="ios-switch-thumb"></div>
+              </button>
+            </div>
+
+            <div class="settings-row relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(252, 231, 243, 0.85); color: #BE185D;">
+                  <i data-lucide="image" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">自定义背景图</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">${sanitizeAvatarUrl(state.settings && state.settings.customBg) ? '已启用本地背景图，自动柔光提可读性' : '上传图片作为全局液态玻璃背景'}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${sanitizeAvatarUrl(state.settings && state.settings.customBg) ? `<button type="button" data-action="clear-bg-image" class="btn-tap glass-chip px-2.5 py-1.5 rounded-full text-[12px] font-semibold" style="color: var(--muted);">恢复默认</button>` : ''}
+                <button type="button" data-action="pick-bg-image" class="btn-tap glass-chip px-2.5 py-1.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">选择图片</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const categorySettingsGroup = `
+        <div class="profile-group-category space-y-1.5">
+          <p class="profile-section-title">分类设置</p>
+          <div class="card glass overflow-hidden">
+            <button type="button" data-action="open-recipe-settings" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(243, 229, 216, 0.88); color: var(--accent-deep);">
+                  <i data-lucide="tags" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">配方设置</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">自定义配方分类与默认分类名称（共 ${getRecipeCategories().length} 个）</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+
+            <button type="button" data-action="open-inventory-settings" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(209, 250, 229, 0.85); color: #047857;">
+                  <i data-lucide="boxes" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">仓库设置</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">自定义原料分类与默认分类名称（共 ${getInventoryCategories().length} 个）</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
+      const printerCfg = getPrinterSettings();
+      const printerReady = Boolean(printerCfg.user && printerCfg.ukey && printerCfg.sn);
+      const printerSubtitle = printerReady
+        ? `SN ${escapeHtml(printerCfg.sn)} · ${escapeHtml(printerCfg.paperWidth)}×${escapeHtml(printerCfg.paperHeight)}mm · 默认 ${escapeHtml(printerCfg.copies)} 份`
+        : '未配置飞鹅云标签打印机，点击绑定 USER / UKEY / SN';
+
+      const printerGroup = `
+        <div class="profile-group-printer space-y-1.5">
+          <p class="profile-section-title">打印与设备</p>
+          <div class="card glass overflow-hidden">
+            <button type="button" data-action="open-printer-settings" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: #B45309;">
+                  <i data-lucide="printer" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">飞鹅标签打印机</p>
+                  <p class="text-[11.5px] truncate" style="color: var(--muted);">${printerSubtitle}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="glass-chip px-2 py-0.5 rounded-full text-[11px] font-semibold" style="color: ${printerReady ? '#1E7A50' : 'var(--muted)'};">${printerReady ? '已配置' : '未配置'}</span>
+                <i data-lucide="chevron-right" class="w-4 h-4" style="color: var(--muted);"></i>
+              </div>
+            </button>
+          </div>
+        </div>
+      `;
+
+      const dataSettingsGroup = `
+        <div class="profile-group-data space-y-1.5">
+          <p class="profile-section-title">数据管理</p>
+          <div class="card glass overflow-hidden">
+            <button type="button" data-action="export-data" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(219, 234, 254, 0.85); color: #1D4ED8;">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">导出数据备份</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">下载 JSON 文件保存到设备</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+
+            <button type="button" data-action="import-data" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(237, 233, 254, 0.85); color: #6D28D9;">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">恢复数据备份</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">选择之前导出的 JSON 文件</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+
+            <button type="button" data-action="confirm-reset" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 226, 226, 0.85); color: #C81E1E;">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold" style="color: #C81E1E;">重置为示例数据</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">清空当前改动并恢复初始演示内容</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
+      const aboutGroup = `
+        <div class="profile-group-about space-y-1.5">
+          <p class="profile-section-title">关于</p>
+          <div class="card glass overflow-hidden">
+            <div class="settings-row relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(243, 229, 216, 0.88); color: var(--accent-deep);">
+                  <i data-lucide="info" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">茶铺管家</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">本地优先 · Liquid Glass 界面</p>
+                </div>
+              </div>
+              <span class="glass-chip shrink-0 px-2.5 py-1 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">v${escapeHtml(APP_VERSION)}</span>
+            </div>
+
+            <button type="button" data-action="check-update" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(220, 245, 232, 0.85); color: #1E7A50;">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">检查更新</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">当前版本 v${escapeHtml(APP_VERSION)}（更新于 ${escapeHtml(APP_BUILD_DATE)}）</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
+      const toolsGroup = `
+        <div class="profile-group-tools space-y-1.5">
+          <p class="profile-section-title">门店工具</p>
+          <div class="card glass overflow-hidden">
+            <button type="button" data-action="open-kb" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: #B45309;">
+                  <i data-lucide="library" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">SOP 知识库</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">泡茶、备料、清洁消毒与新人培训规范（共 ${getSopDocs().length} 篇）</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+
+            <button type="button" data-action="open-ai" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(237, 233, 254, 0.88); color: #6D28D9;">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">AI 门店助手</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">随时查询配方、缺货清单、临期批次与 SOP 流程</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
+      const profileHintNote = `
+        <p class="profile-hint-note text-[11.5px] px-2 leading-relaxed" style="color: var(--muted);">
+          提示：当前版本所有登录信息与业务数据均保存在本机浏览器中（演示模式，无云端密码校验）。后续接入云端后即可支持多台手机实时同步。
+        </p>
+      `;
+
+      container.innerHTML = accountCard + statsCard + toolsGroup + generalSettingsGroup + categorySettingsGroup + printerGroup + dataSettingsGroup + aboutGroup + profileHintNote;
+
+      const themeSelect = document.getElementById('setting-theme-mode');
+      if (themeSelect) {
+        themeSelect.addEventListener('change', (e) => {
+          const mode = e.target.value;
+          state.settings.themeMode = (mode === 'light' || mode === 'dark') ? mode : 'auto';
+          saveState();
+          applyTheme();
+          render();
+          const label = state.settings.themeMode === 'auto' ? '跟随系统' : (state.settings.themeMode === 'dark' ? '深色模式' : '浅色模式');
+          showToast(`外观已切换为：${label}`);
+        });
+      }
+
+      const warnSelect = document.getElementById('setting-warn-days');
+      if (warnSelect) {
+        warnSelect.addEventListener('change', (e) => {
+          state.settings.expiryWarningDays = Number(e.target.value) || 2;
+          saveState();
+          render();
+          showToast(`已设为到期前 ${state.settings.expiryWarningDays} 天提醒`);
+        });
+      }
+    }
+
+    function updateAvatarPreview(userNameFallback) {
+      const box = document.getElementById('account-avatar-preview');
+      const clearBtn = document.getElementById('clear-avatar-btn');
+      const safeAvatar = sanitizeAvatarUrl(draftAvatar);
+      if (box) {
+        if (safeAvatar) {
+          box.innerHTML = `<img src="${safeAvatar}" alt="头像预览" class="w-full h-full object-cover" />`;
+        } else {
+          box.textContent = String(userNameFallback || '茶').slice(0, 1);
+        }
+      }
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !safeAvatar);
+      }
+    }
+
+    function openAccountModal(mode) {
+      const isEdit = mode !== 'login';
+      const modal = document.getElementById('modal');
+      const title = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      const acc = state.account || DEFAULT_STATE.account;
+
+      draftAvatar = sanitizeAvatarUrl(acc.avatar);
+      form.dataset.mode = 'account';
+      title.textContent = isEdit ? '编辑资料' : '登录 / 绑定门店';
+      form.innerHTML = `
+        <div class="flex items-center gap-3.5 p-3 rounded-2xl" style="background: rgba(255, 255, 255, 0.24); border: 1px solid rgba(255, 255, 255, 0.36);">
+          <div id="account-avatar-preview" class="glass-icon-badge w-16 h-16 rounded-full flex items-center justify-center text-white text-2xl font-bold shrink-0 overflow-hidden">${renderAvatarContent({ userName: acc.userName, avatar: draftAvatar })}</div>
+          <div class="flex-1 min-w-0 space-y-1.5">
+            <p class="text-[13px] font-semibold">自定义头像</p>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" data-action="pick-avatar" class="btn-tap glass-chip px-3 py-1.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">选择图片</button>
+              <button id="clear-avatar-btn" type="button" data-action="clear-avatar" class="btn-tap glass-chip px-3 py-1.5 rounded-full text-[12px] font-semibold ${draftAvatar ? '' : 'hidden'}" style="color: var(--muted);">恢复默认</button>
+            </div>
+            <input id="avatar-file-input" type="file" accept="image/*" class="hidden" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">门店名称 *</label>
+          <input name="storeName" required value="${escapeHtml(acc.storeName || '')}" placeholder="例如：南岸奶茶铺" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="field-label">员工昵称 *</label>
+            <input id="account-username-input" name="userName" required value="${escapeHtml(acc.userName || '')}" placeholder="例如：小茶" class="glass-input w-full" />
+          </div>
+          <div>
+            <label class="field-label">角色</label>
+            ${renderSelectShell({
+              name: 'role',
+              selected: acc.role,
+              options: ['店长', '调茶师', '仓管员', '兼职']
+            })}
+          </div>
+        </div>
+        <div>
+          <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">手机号 / 员工账号</label>
+          <input name="phone" value="${escapeHtml(acc.phone || '')}" placeholder="例如：138****6620" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
+        </div>
+        <div class="${isEdit ? 'grid grid-cols-3 gap-2.5 pt-1' : ''}">
+          ${isEdit ? `<button type="button" data-action="logout-modal" class="btn-tap py-3 rounded-full text-[13.5px] font-semibold flex items-center justify-center gap-1" style="color: #C81E1E; background: rgba(254, 226, 226, 0.78); border: 1px solid rgba(255, 255, 255, 0.75);">退出登录</button>` : ''}
+          <button type="submit" class="btn-tap glass-pill-btn ${isEdit ? 'col-span-2' : 'w-full'} py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存资料' : '确认登录'}</button>
+        </div>
+      `;
+
+      const fileInput = document.getElementById('avatar-file-input');
+      if (fileInput) {
+        fileInput.addEventListener('change', (ev) => {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file || !file.type.startsWith('image/')) {
+            showToast('请选择图片文件');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const size = 160;
+              const canvas = document.createElement('canvas');
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext('2d');
+              const minSide = Math.min(img.width, img.height);
+              const sx = (img.width - minSide) / 2;
+              const sy = (img.height - minSide) / 2;
+              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+              draftAvatar = sanitizeAvatarUrl(canvas.toDataURL('image/jpeg', 0.82));
+              const nameInput = document.getElementById('account-username-input');
+              updateAvatarPreview(nameInput ? nameInput.value : acc.userName);
+              showToast('头像已选取，记得点击保存资料');
+            };
+            img.onerror = () => {
+              showToast('图片读取失败，请换一张');
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      const nameInput = document.getElementById('account-username-input');
+      if (nameInput) {
+        nameInput.addEventListener('input', () => {
+          if (!sanitizeAvatarUrl(draftAvatar)) {
+            updateAvatarPreview(nameInput.value);
+          }
+        });
+      }
+
+      showModal();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    let draftVariants = [];
+
+
+    function openResetConfirmModal() {
+      openConfirmDialog({
+        title: '确认重置数据',
+        message: '重置后，你新增或修改的配方、仓库数量和效期记录都会恢复为初始示例数据，建议先导出备份。',
+        confirmText: '确认重置',
+        cancelText: '取消',
+        icon: 'rotate-ccw',
+        onConfirm: () => {
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          selectedSizes = {};
+          expandedRecipeId = 'r1';
+          searchQuery = '';
+          filters = { recipes: '全部', inventory: '全部', expiry: '全部' };
+          document.getElementById('search-input').value = '';
+          saveState();
+          render();
+          showToast('已恢复初始示例数据');
+        }
+      });
+    }
+
+    function openCheckUpdateModal() {
+      const title = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      if (!title || !form) return;
+
+      form.dataset.mode = 'check-update';
+      delete form.dataset.editId;
+      title.textContent = '关于与检查更新';
+      form.innerHTML = `
+        <div class="text-center space-y-2.5 pt-1">
+          <div class="glass-icon-badge w-14 h-14 mx-auto rounded-[18px] flex items-center justify-center text-white">
+            <i data-lucide="cup-soda" class="w-7 h-7"></i>
+          </div>
+          <div>
+            <h3 class="text-[17px] font-bold tracking-tight">茶铺管家</h3>
+            <span class="glass-chip inline-block mt-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">当前版本 v${escapeHtml(APP_VERSION)} · ${escapeHtml(APP_BUILD_DATE)}</span>
+          </div>
+        </div>
+        <div class="variant-editor-card space-y-1.5 text-[13px] leading-relaxed">
+          <p class="font-semibold" style="color: var(--ink);">检查更新说明</p>
+          <p style="color: var(--muted);">当前为本地离线版本，尚未接入远程自动更新服务；如需升级，请刷新托管页面或覆盖安装新版。</p>
+        </div>
+        <div class="variant-editor-card space-y-1 text-[12.5px] leading-relaxed" style="color: var(--muted);">
+          <p class="font-semibold mb-1" style="color: var(--ink);">近期更新</p>
+          <p>• 新增「关于」、版本号展示与检查更新弹窗</p>
+          <p>• 新增自定义背景图，支持本地压缩与一键恢复默认</p>
+          <p>• 精简杯型显示为「中杯 / 大杯 / 霸王杯」</p>
+          <p>• 为删除、退出、重置与导入覆盖补充二次确认弹窗</p>
+        </div>
+        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">知道了</button>
+      `;
+      showModal();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function readDraftPrinterFromForm() {
+      const form = document.getElementById('modal-form');
+      if (!form) return getPrinterSettings();
+      const fd = new FormData(form);
+      return sanitizePrinterSettings({
+        enabled: true,
+        apiUrl: fd.get('apiUrl'),
+        user: fd.get('user'),
+        ukey: fd.get('ukey'),
+        sn: fd.get('sn'),
+        paperWidth: fd.get('paperWidth'),
+        paperHeight: fd.get('paperHeight'),
+        direction: fd.get('direction'),
+        copies: fd.get('copies')
+      });
+    }
+
+    function openPrinterSettingsModal() {
+      const title = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      if (!title || !form) return;
+      const cfg = getPrinterSettings();
+
+      form.dataset.mode = 'printer-settings';
+      delete form.dataset.editId;
+      title.textContent = '飞鹅标签打印机';
+      form.innerHTML = `
+        <div class="variant-editor-card space-y-1 text-[12px] leading-relaxed" style="color: var(--muted);">
+          <p class="font-semibold" style="color: var(--ink);">效期贴打印说明（Open_printLabelMsg）</p>
+          <p>参数仅保存在当前浏览器本地，不会上传到第三方。纯网页直接请求飞鹅接口可能触发 CORS 跨域限制，如遇报错可在下方填写代理网关地址，或打包为 App 后使用。</p>
+        </div>
+        <div>
+          <label class="field-label">接口地址（支持代理网关）</label>
+          <input name="apiUrl" type="url" required value="${escapeHtml(cfg.apiUrl)}" placeholder="https://api.de.feieyun.com:443/Api/Open/" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">飞鹅开发者 USER *</label>
+          <input name="user" required value="${escapeHtml(cfg.user)}" placeholder="飞鹅云后台注册邮箱/用户名" autocomplete="off" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">飞鹅开发者 UKEY *</label>
+          <input name="ukey" type="password" required value="${escapeHtml(cfg.ukey)}" placeholder="飞鹅云后台获取的 UKEY" autocomplete="off" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">打印机编号 SN *</label>
+          <input name="sn" required value="${escapeHtml(cfg.sn)}" placeholder="例如：921500001" autocomplete="off" class="glass-input w-full" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="field-label">标签宽度 (mm)</label>
+            <input name="paperWidth" type="number" min="20" max="120" step="1" required value="${escapeHtml(cfg.paperWidth)}" class="glass-input w-full" />
+          </div>
+          <div>
+            <label class="field-label">标签高度 (mm)</label>
+            <input name="paperHeight" type="number" min="15" max="120" step="1" required value="${escapeHtml(cfg.paperHeight)}" class="glass-input w-full" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="field-label">出纸方向</label>
+            ${renderSelectShell({
+              name: 'direction',
+              selected: String(cfg.direction),
+              options: [
+                { value: '1', label: '正向出纸' },
+                { value: '0', label: '反向出纸' }
+              ]
+            })}
+          </div>
+          <div>
+            <label class="field-label">默认打印份数</label>
+            <input name="copies" type="number" min="1" max="20" step="1" required value="${escapeHtml(cfg.copies)}" class="glass-input w-full" />
+          </div>
+        </div>
+        <div id="printer-test-result" class="hidden variant-editor-card text-[12.5px] leading-relaxed"></div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" data-action="test-printer-status" class="btn-tap glass-chip py-2.5 rounded-full text-[13px] font-semibold inline-flex items-center justify-center gap-1" style="color: var(--accent-deep);">
+            <i data-lucide="wifi" class="w-3.5 h-3.5"></i> 测试连接
+          </button>
+          <button type="button" data-action="test-printer-label" class="btn-tap glass-chip py-2.5 rounded-full text-[13px] font-semibold inline-flex items-center justify-center gap-1" style="color: var(--ink);">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> 打印测试贴
+          </button>
+        </div>
+        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">保存配置</button>
+      `;
+      showModal();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    
+

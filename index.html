@@ -177,9 +177,16 @@
   <!-- 液态玻璃轻提示 Toast -->
   <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] hidden toast-anim px-4 py-2 rounded-full text-[13px] font-semibold text-white" style="background: rgba(30, 23, 19, 0.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.22); box-shadow: 0 10px 24px rgba(0,0,0,0.18);"></div>
 
-  <!-- 按职责拆分的 JS 模块：数据模型 -> 状态存储 -> 界面逻辑 -->
-  <script src="./js/data.js?v=3.16"></script>
-  <script src="./js/store.js?v=3.16"></script>
-  <script src="./js/app.js?v=3.16"></script>
+  <!-- 按职责拆分的 JS 模块：数据模型 -> 状态存储 -> 通用 UI -> 各页面视图 -> 主调度 -->
+  <script src="./js/data.js?v=3.17"></script>
+  <script src="./js/store.js?v=3.17"></script>
+  <script src="./js/ui.js?v=3.17"></script>
+  <script src="./js/views/recipes.js?v=3.17"></script>
+  <script src="./js/views/inventory.js?v=3.17"></script>
+  <script src="./js/views/expiry.js?v=3.17"></script>
+  <script src="./js/views/profile.js?v=3.17"></script>
+  <script src="./js/views/kb.js?v=3.17"></script>
+  <script src="./js/views/ai.js?v=3.17"></script>
+  <script src="./js/app.js?v=3.17"></script>
 </body>
 </html>

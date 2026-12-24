@@ -20,7 +20,10 @@
 - `css/styles.css`：iOS 27 液态玻璃材质、悬浮胶囊底栏与响应式样式
 - `js/data.js`：纯数据结构、默认值、筛选列表与日期工具（不碰 DOM）
 - `js/store.js`：状态读写、阈值/主题工具、剪贴板与 JSON 备份导出（不拼 HTML）
-- `js/app.js`：视图渲染、弹窗表单与事件委托
+- `js/ui.js`：通用 UI 工具（转义、Toast、弹窗、主题切换与 select 壳）
+- `js/views/recipes.js`、`inventory.js`、`expiry.js`、`profile.js`、`kb.js`、`ai.js`：各页面视图渲染与表单逻辑
+- `js/app.js`：主调度（导航、事件委托与跨页编排），不承载具体视图渲染
+- `miniprogram/`：微信小程序端，页面结构与 Web 端一一对应
 - `ios-swiftui/Models.swift` & `android/ShopModels.kt`：与 `js/data.js` 字段严格 1:1 对应
 
 底栏锁定 4 个标签：**配方 / 仓库 / 效期 / 我的**。在「我的」页面隐藏搜索栏与右上角新增按钮。
