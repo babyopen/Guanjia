@@ -4,6 +4,7 @@
   "private": true,
   "description": "茶铺管家 — Android Capacitor 打包工程",
   "scripts": {
+    "test:core": "node scripts/test-core.js",
     "sync:web": "node scripts/sync-web.mjs",
     "cap:init": "npm run sync:web && npx cap sync android",
     "build:android:debug": "npm run sync:web && node scripts/ensure-capacitor-android.mjs && npx cap sync android"

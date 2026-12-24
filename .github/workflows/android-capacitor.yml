@@ -65,6 +65,9 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Run core unit tests
+        run: npm run test:core
+
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
 
