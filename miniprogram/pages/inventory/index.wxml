@@ -1,0 +1,56 @@
+<view class="page-wrap">
+  <view class="glass-card header-card">
+    <view class="header-left">
+      <view class="brand-icon">📦</view>
+      <view>
+        <view class="brand-title">仓库库存</view>
+        <view class="brand-sub">共 {{totalKinds}} 种 · 缺货 {{lowCount}} 项</view>
+      </view>
+    </view>
+    <button class="pill-btn" bindtap="copyRestock">复制补货</button>
+  </view>
+
+  <view class="summary-row">
+    <view class="glass-card summary-card">
+      <view class="summary-label">原料总种类</view>
+      <view class="summary-num">{{totalKinds}}</view>
+    </view>
+    <view class="glass-card summary-card">
+      <view class="summary-label">库存偏低</view>
+      <view class="summary-num danger">{{lowCount}}</view>
+    </view>
+  </view>
+
+  <view class="glass-card search-box">
+    <text class="search-icon">🔍</text>
+    <input class="search-input" placeholder="搜索原料名或分类..." value="{{query}}" bindinput="onSearchInput" />
+  </view>
+
+  <scroll-view scroll-x class="filter-scroll" show-scrollbar="{{false}}">
+    <view
+      wx:for="{{categories}}"
+      wx:key="*this"
+      class="filter-pill {{category === item ? 'active' : ''}}"
+      data-cat="{{item}}"
+      bindtap="onSelectCategory"
+    >{{item}}</view>
+  </scroll-view>
+
+  <view wx:if="{{items.length === 0}}" class="empty-state">暂无匹配原料。</view>
+
+  <view wx:for="{{items}}" wx:key="id" class="glass-card inv-card">
+    <view class="inv-left">
+      <view class="inv-title-row">
+        <text class="inv-name">{{item.name}}</text>
+        <text class="tag">{{item.category}}</text>
+        <text wx:if="{{item.isLow}}" class="tag tag-danger">需补货</text>
+      </view>
+      <view class="inv-sub">警戒值：≤ {{item.minQty}} {{item.unit}}</view>
+    </view>
+    <view class="inv-right">
+      <view class="qty-btn" data-id="{{item.id}}" data-delta="-1" bindtap="adjustQty">-</view>
+      <text class="qty-num {{item.isLow ? 'danger' : ''}}">{{item.qty}} {{item.unit}}</text>
+      <view class="qty-btn plus" data-id="{{item.id}}" data-delta="1" bindtap="adjustQty">+</view>
+    </view>
+  </view>
+</view>

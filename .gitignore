@@ -14,6 +14,9 @@ Desktop.ini
 *.swo
 *~
 
+# 工具生成的临时包
+.trae-html-share-packages/
+
 # 日志与临时文件
 *.log
 *.tmp
@@ -44,6 +47,9 @@ xcuserdata/
 *.ipa
 *.dSYM.zip
 *.dSYM
+
+# 微信小程序（miniprogram/）个人本地配置
+miniprogram/project.private.config.json
 
 # Android / Gradle（android/）
 .gradle/

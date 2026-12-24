@@ -322,7 +322,7 @@ html, body {
     /* 悬浮胶囊底部导航栏（iOS 27 Liquid Glass 标志性设计） */
     .bottom-nav-wrap {
       position: fixed;
-      bottom: 14px;
+      bottom: 6px;
       left: 0;
       right: 0;
       z-index: 25;
@@ -869,7 +869,7 @@ html, body {
     }
 
     .bottom-nav-wrap {
-      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+      bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) - 14px));
     }
 
     /* 平板竖屏/横屏（>= 640px） */

@@ -1,0 +1,31 @@
+<view class="page-wrap kb-page">
+  <view class="glass-card search-box">
+    <text class="search-icon">🔍</text>
+    <input class="search-input" placeholder="搜索 SOP 标题或操作规范..." value="{{query}}" bindinput="onSearchInput" />
+  </view>
+
+  <scroll-view scroll-x class="filter-scroll" show-scrollbar="{{false}}">
+    <view
+      wx:for="{{categories}}"
+      wx:key="*this"
+      class="filter-pill {{category === item ? 'active' : ''}}"
+      data-cat="{{item}}"
+      bindtap="onSelectCategory"
+    >{{item}}</view>
+  </scroll-view>
+
+  <view wx:if="{{docs.length === 0}}" class="empty-state">暂无匹配 SOP 文档。</view>
+
+  <view wx:for="{{docs}}" wx:key="id" class="glass-card doc-card" data-id="{{item.id}}" bindtap="onToggleDoc">
+    <view class="doc-head">
+      <text class="doc-title">{{item.title}}</text>
+      <text class="tag tag-accent">{{item.category}}</text>
+    </view>
+    <view wx:if="{{item.summary}}" class="doc-summary">{{item.summary}}</view>
+    <text wx:if="{{item.expanded}}" class="doc-content">{{item.content}}</text>
+    <view class="doc-foot">
+      <text>更新：{{item.updatedAt}}</text>
+      <text>{{item.expanded ? '收起 ▲' : '展开详情 ▼'}}</text>
+    </view>
+  </view>
+</view>

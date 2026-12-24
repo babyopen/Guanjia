@@ -1,0 +1,47 @@
+.batch-card {
+  padding: 22rpx 26rpx;
+  margin-bottom: 16rpx;
+}
+
+.batch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.batch-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  flex: 1;
+}
+
+.batch-name {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.batch-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 23rpx;
+  color: var(--muted);
+  margin-top: 12rpx;
+}
+
+.batch-del {
+  color: #ffbe8f;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+}
+
+.batch-note {
+  font-size: 23rpx;
+  color: var(--muted);
+  margin-top: 8rpx;
+}

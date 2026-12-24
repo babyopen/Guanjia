@@ -1,0 +1,89 @@
+.profile-hero {
+  padding: 28rpx;
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.avatar {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #e88b47, #c45f20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+}
+
+.hero-name {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.hero-store {
+  font-size: 24rpx;
+  color: var(--muted);
+  margin-top: 6rpx;
+}
+
+.mini-stat {
+  flex: 1;
+  padding: 20rpx 12rpx;
+  text-align: center;
+}
+
+.mini-num {
+  font-size: 36rpx;
+  font-weight: 700;
+}
+
+.mini-label {
+  font-size: 22rpx;
+  color: var(--muted);
+  margin-top: 4rpx;
+}
+
+.group-title {
+  font-size: 23rpx;
+  color: var(--muted);
+  margin: 24rpx 10rpx 10rpx;
+}
+
+.cell-group {
+  overflow: hidden;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26rpx 28rpx;
+  border-bottom: 1rpx solid var(--border);
+}
+
+.cell:last-child {
+  border-bottom: none;
+}
+
+.cell-label {
+  font-size: 28rpx;
+  color: var(--text);
+}
+
+.danger-cell .cell-label {
+  color: #ff9c9c;
+}
+
+.cell-arrow {
+  font-size: 32rpx;
+  color: var(--muted);
+}
+
+.version-foot {
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--muted);
+  margin-top: 28rpx;
+}
