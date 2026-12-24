@@ -211,18 +211,31 @@ final class ShopStore: ObservableObject {
         state.inventory.filter(\.isLowStock).count
     }
 
+    var expiryAlertCounts: (expired: Int, soon: Int) {
+        let warn = warnMinutes
+        var expired = 0
+        var soon = 0
+        for batch in state.batches {
+            switch DateHelper.expiryInfo(for: batch, warnMinutes: warn).status {
+            case .expired: expired += 1
+            case .soon: soon += 1
+            case .ok: break
+            }
+        }
+        return (expired, soon)
+    }
+
     var expiredCount: Int {
-        let warn = state.settings.expiryWarningMinutes
-        return state.batches.filter { DateHelper.expiryInfo(for: $0, warnMinutes: warn).status == .expired }.count
+        expiryAlertCounts.expired
     }
 
     var soonCount: Int {
-        let warn = state.settings.expiryWarningMinutes
-        return state.batches.filter { DateHelper.expiryInfo(for: $0, warnMinutes: warn).status == .soon }.count
+        expiryAlertCounts.soon
     }
 
     var expiryAlertCount: Int {
-        expiredCount + soonCount
+        let counts = expiryAlertCounts
+        return counts.expired + counts.soon
     }
 
     // MARK: - 配方 CRUD

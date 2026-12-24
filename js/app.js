@@ -2,6 +2,21 @@
  * app.js — 视图调度、全局事件委托与启动初始化
  */
 
+    let __searchDebounceTimer = null;
+    function cancelPendingSearchRender() {
+      if (__searchDebounceTimer !== null) {
+        clearTimeout(__searchDebounceTimer);
+        __searchDebounceTimer = null;
+      }
+    }
+
+    function refreshIcons() {
+      if (!window.lucide || typeof window.lucide.createIcons !== 'function') return;
+      if (document.querySelector('i[data-lucide]')) {
+        window.lucide.createIcons();
+      }
+    }
+
     function render() {
       applyTheme();
       document.body.classList.toggle('no-ambient-anim', state.settings && state.settings.ambientAnim === false);
@@ -16,22 +31,37 @@
       if (activeTab !== 'profile' && activeTab !== 'ai') {
         renderFilterBar();
       }
-      renderRecipes();
-      renderInventory();
-      renderExpiry();
-      renderKb();
-      renderAi();
-      renderProfile();
-      updateBadgesAndHeader();
-
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons();
+      switch (activeTab) {
+        case 'recipes':
+          renderRecipes();
+          break;
+        case 'inventory':
+          renderInventory();
+          break;
+        case 'expiry':
+          renderExpiry();
+          break;
+        case 'kb':
+          renderKb();
+          break;
+        case 'ai':
+          renderAi();
+          break;
+        case 'profile':
+          renderProfile();
+          break;
+        default:
+          renderRecipes();
+          break;
       }
+      updateBadgesAndHeader();
+      refreshIcons();
     }
 
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        cancelPendingSearchRender();
         activeTab = btn.dataset.tab;
         lastMainTab = activeTab;
         render();
@@ -42,6 +72,7 @@
     const __kbEntryBtn = document.getElementById('kb-entry-btn');
     if (__kbEntryBtn) {
       __kbEntryBtn.addEventListener('click', () => {
+        cancelPendingSearchRender();
         lastMainTab = activeTab !== 'ai' && activeTab !== 'kb' ? activeTab : lastMainTab;
         activeTab = 'kb';
         render();
@@ -946,6 +977,7 @@
           }
         });
       } else if (action === 'open-kb') {
+        cancelPendingSearchRender();
         lastMainTab = activeTab !== 'ai' && activeTab !== 'kb' ? activeTab : lastMainTab;
         activeTab = 'kb';
         render();
@@ -1140,10 +1172,15 @@
 
     document.getElementById('search-input').addEventListener('input', (e) => {
       searchQuery = e.target.value;
-      render();
+      cancelPendingSearchRender();
+      __searchDebounceTimer = setTimeout(() => {
+        __searchDebounceTimer = null;
+        render();
+      }, 150);
     });
 
     document.getElementById('search-clear').addEventListener('click', () => {
+      cancelPendingSearchRender();
       searchQuery = '';
       const input = document.getElementById('search-input');
       input.value = '';
