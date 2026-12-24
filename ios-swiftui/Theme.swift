@@ -23,6 +23,11 @@ enum AppTheme {
             : Color(red: 0.784, green: 0.427, blue: 0.176) // #C86D2D
     }
 
+    static func onBrand(for scheme: ColorScheme) -> Color {
+        let color = brand(for: scheme)
+        return color.relativeLuminance > 0.48 ? Color(red: 0.118, green: 0.090, blue: 0.075) : .white
+    }
+
     static func canvasBase(for scheme: ColorScheme) -> Color {
         scheme == .dark
             ? Color(red: 0.071, green: 0.055, blue: 0.047) // #120E0C
@@ -43,6 +48,20 @@ enum AppTheme {
 }
 
 extension Color {
+    var relativeLuminance: Double {
+        let uiColor = UIColor(self)
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+        guard uiColor.getRed(&r, green: &g, blue: &b, alpha: &a) else { return 0.5 }
+        func toLinear(_ c: CGFloat) -> Double {
+            let s = Double(c)
+            return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
+    }
+
     init?(hex: String, scheme: ColorScheme = .light) {
         let clean = AppTheme.sanitizeHex(hex)
         guard !clean.isEmpty, let value = UInt64(clean.dropFirst(), radix: 16) else { return nil }
@@ -50,10 +69,13 @@ extension Color {
         var g = Double((value >> 8) & 0xFF) / 255.0
         var b = Double(value & 0xFF) / 255.0
         if scheme == .dark {
-            // 深色模式下略微提亮以保障对比度
-            r = r + (1.0 - r) * 0.16
-            g = g + (1.0 - g) * 0.16
-            b = b + (1.0 - b) * 0.16
+            let toLinear: (Double) -> Double = { $0 <= 0.03928 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            let lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
+            // 深色模式下根据亮度自适应提亮，极深色提亮更多以保障对比度
+            let mix = lum < 0.08 ? 0.34 : 0.16
+            r = r + (1.0 - r) * mix
+            g = g + (1.0 - g) * mix
+            b = b + (1.0 - b) * mix
         }
         self.init(red: r, green: g, blue: b)
     }

@@ -228,7 +228,10 @@ struct ProfileView: View {
                                         .frame(width: 24, height: 24)
                                         .overlay(
                                             Circle()
-                                                .strokeBorder(Color.white, lineWidth: isSelected ? 2 : 0)
+                                                .strokeBorder(
+                                                    scheme == .dark ? Color.white : Color.primary.opacity(0.65),
+                                                    lineWidth: isSelected ? 2 : 0
+                                                )
                                         )
                                         .overlay(
                                             Circle()

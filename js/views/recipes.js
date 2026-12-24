@@ -57,7 +57,7 @@
               <div class="px-4 pb-4 pt-3 border-t space-y-3 relative z-10" style="border-color: var(--divider);">
                 <div>
                   <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">原料配比（${escapeHtml(activeVar.size)}）</p>
-                  <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5" style="background: rgba(255, 255, 255, 0.34); border: none;">${escapeHtml(activeVar.ingredients)}</div>
+                  <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5">${escapeHtml(activeVar.ingredients)}</div>
                 </div>
                 <div>
                   <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">制作步骤</p>
@@ -67,7 +67,7 @@
                   <button type="button" data-action="edit-recipe" data-id="${escapeHtml(r.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: var(--accent-deep);">
                     <i data-lucide="pencil" class="w-3.5 h-3.5"></i> 编辑配方
                   </button>
-                  <button type="button" data-action="delete-recipe" data-id="${escapeHtml(r.id)}" class="btn-tap inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72); border: none;">
+                  <button type="button" data-action="delete-recipe" data-id="${escapeHtml(r.id)}" class="btn-tap btn-danger-soft inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full">
                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 删除配方
                   </button>
                 </div>
@@ -86,7 +86,7 @@
         <div class="variant-editor-card space-y-2" data-variant-index="${idx}">
           <div class="flex items-center justify-between gap-2">
             <input type="text" data-vfield="size" data-index="${idx}" value="${escapeHtml(v.size)}" required placeholder="杯型名称（如 中杯）" class="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] font-semibold" />
-            ${draftVariants.length > 1 ? `<button type="button" data-action="remove-variant" data-index="${idx}" class="btn-tap px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold shrink-0" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72);">移除</button>` : ''}
+            ${draftVariants.length > 1 ? `<button type="button" data-action="remove-variant" data-index="${idx}" class="btn-tap btn-danger-soft px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold shrink-0">移除</button>` : ''}
           </div>
           <div>
             <label class="block text-[11px] font-semibold mb-1" style="color: var(--muted);">原料配比（每行一项） *</label>

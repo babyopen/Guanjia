@@ -53,7 +53,7 @@
             </div>`
           : '';
         const metaChips = [];
-        if (doc.shelfLife) metaChips.push(`<span class="glass-chip text-[10.5px] px-2 py-0.5 rounded-full font-semibold" style="color: #B45309;">${escapeHtml(doc.shelfLife)}</span>`);
+        if (doc.shelfLife) metaChips.push(`<span class="glass-chip num-warning text-[10.5px] px-2 py-0.5 rounded-full font-semibold">${escapeHtml(doc.shelfLife)}</span>`);
         if (doc.storage && doc.storage !== '现炸出品') metaChips.push(`<span class="glass-chip text-[10.5px] px-2 py-0.5 rounded-full font-medium" style="color: var(--muted);">${escapeHtml(doc.storage)}</span>`);
         const utensilsLine = [
           doc.vessel ? `器皿：${doc.vessel}` : '',
@@ -84,7 +84,7 @@
                 ${activeVar ? `
                   <div>
                     <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">原料配比（${escapeHtml(activeVar.size)}）</p>
-                    <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5" style="background: rgba(255, 255, 255, 0.34); border: none;">${escapeHtml(activeVar.ingredients)}</div>
+                    <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5">${escapeHtml(activeVar.ingredients)}</div>
                   </div>
                 ` : ''}
                 ${utensilsLine ? `<p class="text-[12px] px-1 leading-relaxed" style="color: var(--muted);">${escapeHtml(utensilsLine)}</p>` : ''}
@@ -96,14 +96,14 @@
                 ` : ''}
                 ${yieldText ? `
                   <div>
-                    <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: #047857;">参考出杯 / 份量</p>
-                    <div class="text-[12.5px] leading-relaxed whitespace-pre-line rounded-[16px] p-3" style="background: rgba(209, 250, 229, 0.45); border: none;">${escapeHtml(yieldText)}</div>
+                    <p class="text-[11px] font-bold tracking-wide mb-1.5 num-ok">参考出杯 / 份量</p>
+                    <div class="kb-yield-box text-[12.5px] leading-relaxed whitespace-pre-line rounded-[16px] p-3">${escapeHtml(yieldText)}</div>
                   </div>
                 ` : ''}
                 ${doc.tips ? `
                   <div>
-                    <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: #B45309;">注意事项 / 补救与保存</p>
-                    <div class="text-[12.5px] leading-relaxed whitespace-pre-line rounded-[16px] p-3" style="background: rgba(254, 243, 199, 0.48); border: none;">${escapeHtml(doc.tips)}</div>
+                    <p class="text-[11px] font-bold tracking-wide mb-1.5 num-warning">注意事项 / 补救与保存</p>
+                    <div class="kb-tips-box text-[12.5px] leading-relaxed whitespace-pre-line rounded-[16px] p-3">${escapeHtml(doc.tips)}</div>
                   </div>
                 ` : ''}
                 <div class="flex items-center justify-between gap-2 pt-1">
@@ -112,7 +112,7 @@
                     <button type="button" data-action="edit-kb" data-id="${escapeHtml(doc.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: var(--accent-deep);">
                       <i data-lucide="pencil" class="w-3.5 h-3.5"></i> 编辑
                     </button>
-                    <button type="button" data-action="delete-kb" data-id="${escapeHtml(doc.id)}" class="btn-tap inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72); border: none;">
+                    <button type="button" data-action="delete-kb" data-id="${escapeHtml(doc.id)}" class="btn-tap btn-danger-soft inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full">
                       <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 删除
                     </button>
                   </div>

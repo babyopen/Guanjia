@@ -9,10 +9,26 @@
   <meta name="theme-color" content="#F4EDE6" />
   <meta name="color-scheme" content="light dark" />
   <title>茶铺管家 · Liquid Glass</title>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('milktea_manager_v1');
+        var parsed = raw ? JSON.parse(raw) : null;
+        var mode = (parsed && parsed.settings && parsed.settings.themeMode) || 'auto';
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var useDark = mode === 'dark' || (mode === 'auto' && prefersDark);
+        var root = document.documentElement;
+        root.setAttribute('data-theme', useDark ? 'dark' : 'light');
+        root.style.colorScheme = useDark ? 'dark' : 'light';
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', useDark ? '#120E0C' : '#F4EDE6');
+      } catch (e) {}
+    })();
+  </script>
 
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/tokens.css?v=3.23" />
-  <link rel="stylesheet" href="./css/styles.css?v=3.33" />
+  <link rel="stylesheet" href="./css/tokens.css?v=3.24" />
+  <link rel="stylesheet" href="./css/styles.css?v=3.35" />
 
   <!-- UI 工具库（已本地化至 vendor/，支持完全离线运行与打包） -->
   <script src="./vendor/tailwindcss-3.4.17.js"></script>
@@ -127,9 +143,9 @@
   <div id="modal" class="fixed inset-0 z-40 hidden modal-backdrop flex items-end sm:items-center justify-center p-2.5 sm:p-4">
     <div class="glass-strong sheet-anim w-full max-w-[460px] rounded-[32px] max-h-[86vh] flex flex-col overflow-hidden">
       <div class="flex justify-center pt-2.5 pb-1 sm:hidden">
-        <div class="w-9 h-1 rounded-full" style="background: rgba(45, 30, 23, 0.18);"></div>
+        <div class="modal-drag-handle w-9 h-1 rounded-full"></div>
       </div>
-      <div class="flex items-center justify-between px-5 py-3 border-b" style="border-color: rgba(255, 255, 255, 0.65);">
+      <div class="modal-header-bar flex items-center justify-between px-5 py-3">
         <h2 id="modal-title" class="text-[17px] font-bold tracking-tight">新增</h2>
         <button id="modal-close" type="button" class="btn-tap glass-chip w-8 h-8 rounded-full flex items-center justify-center" style="color: var(--muted);">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -163,12 +179,12 @@
   <script src="./js/beiliao-data.js?v=3.22"></script>
   <script src="./js/data.js?v=3.29"></script>
   <script src="./js/store.js?v=3.30"></script>
-  <script src="./js/ui.js?v=3.32"></script>
-  <script src="./js/views/recipes.js?v=3.33"></script>
+  <script src="./js/ui.js?v=3.35"></script>
+  <script src="./js/views/recipes.js?v=3.35"></script>
   <script src="./js/views/inventory.js?v=3.33"></script>
   <script src="./js/views/expiry.js?v=3.29"></script>
-  <script src="./js/views/profile.js?v=3.29"></script>
-  <script src="./js/views/kb.js?v=3.33"></script>
+  <script src="./js/views/profile.js?v=3.35"></script>
+  <script src="./js/views/kb.js?v=3.35"></script>
   <script src="./js/views/ai.js?v=3.32"></script>
   <script src="./js/app.js?v=3.34"></script>
   <script src="./js/drag-sort.js?v=3.34"></script>

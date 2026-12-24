@@ -58,7 +58,7 @@
           <div class="card glass overflow-hidden">
             <div class="settings-row relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(224, 231, 255, 0.85); color: #4338CA;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="indigo">
                   <i data-lucide="contrast" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -79,7 +79,7 @@
 
             <div class="settings-row relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(255, 237, 213, 0.85); color: #B45309;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="amber">
                   <i data-lucide="bell-ring" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -105,7 +105,7 @@
 
             <div class="settings-row relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(252, 231, 243, 0.85); color: #BE185D;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="pink">
                   <i data-lucide="image" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -120,7 +120,7 @@
 
             <div class="settings-row relative z-10 flex-wrap">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: var(--accent-deep);">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="accent">
                   <i data-lucide="palette" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -157,7 +157,7 @@
           <div class="card glass overflow-hidden">
             <button type="button" data-action="open-recipe-settings" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(243, 229, 216, 0.88); color: var(--accent-deep);">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="accent">
                   <i data-lucide="tags" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -169,7 +169,7 @@
 
             <button type="button" data-action="open-inventory-settings" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(209, 250, 229, 0.85); color: #047857;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="emerald">
                   <i data-lucide="boxes" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -181,7 +181,7 @@
 
             <button type="button" data-action="open-prep-settings" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: #B45309;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="amber">
                   <i data-lucide="chef-hat" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -203,7 +203,7 @@
           <div class="card glass overflow-hidden">
             <button type="button" data-action="open-printer-settings" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: #B45309;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="amber">
                   <i data-lucide="printer" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -211,7 +211,7 @@
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <span class="glass-chip px-2 py-0.5 rounded-full text-[11px] font-semibold" style="color: ${printerReady ? '#1E7A50' : 'var(--muted)'};">${printerReady ? '已配置' : '未配置'}</span>
+                <span class="glass-chip px-2 py-0.5 rounded-full text-[11px] font-semibold ${printerReady ? 'num-ok' : ''}" ${printerReady ? '' : 'style="color: var(--muted);"'}>${printerReady ? '已配置' : '未配置'}</span>
                 <i data-lucide="chevron-right" class="w-4 h-4" style="color: var(--muted);"></i>
               </div>
             </button>
@@ -225,7 +225,7 @@
           <div class="card glass overflow-hidden">
             <button type="button" data-action="export-data" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(219, 234, 254, 0.85); color: #1D4ED8;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="blue">
                   <i data-lucide="download" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -237,7 +237,7 @@
 
             <button type="button" data-action="import-merge-data" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(209, 250, 229, 0.85); color: #047857;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="emerald">
                   <i data-lucide="file-plus-2" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -249,7 +249,7 @@
 
             <button type="button" data-action="import-data" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(237, 233, 254, 0.85); color: #6D28D9;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="purple">
                   <i data-lucide="upload" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -261,11 +261,11 @@
 
             <button type="button" data-action="confirm-reset" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 226, 226, 0.85); color: #C81E1E;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="red">
                   <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
-                  <p class="text-[14px] font-semibold" style="color: #C81E1E;">重置为示例数据</p>
+                  <p class="text-[14px] font-semibold num-danger">重置为示例数据</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -280,7 +280,7 @@
           <div class="card glass overflow-hidden">
             <div class="settings-row relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(243, 229, 216, 0.88); color: var(--accent-deep);">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="accent">
                   <i data-lucide="info" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -292,7 +292,7 @@
 
             <button type="button" data-action="check-update" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(220, 245, 232, 0.85); color: #1E7A50;">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="green">
                   <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                 </div>
                 <div class="min-w-0">
@@ -413,7 +413,7 @@
       form.dataset.mode = 'account';
       title.textContent = isEdit ? '编辑资料' : '登录 / 绑定门店';
       form.innerHTML = `
-        <div class="flex items-center gap-3.5 p-3 rounded-2xl" style="background: rgba(255, 255, 255, 0.24); border: 1px solid rgba(255, 255, 255, 0.36);">
+        <div class="account-avatar-card flex items-center gap-3.5 p-3 rounded-2xl">
           <div id="account-avatar-preview" class="glass-icon-badge w-16 h-16 rounded-full flex items-center justify-center text-white text-2xl font-bold shrink-0 overflow-hidden">${renderAvatarContent({ userName: acc.userName, avatar: draftAvatar })}</div>
           <div class="flex-1 min-w-0 space-y-1.5">
             <p class="text-[13px] font-semibold">自定义头像</p>
@@ -447,7 +447,7 @@
           <input name="phone" value="${escapeHtml(acc.phone || '')}" placeholder="例如：138****6620" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
         </div>
         <div class="${isEdit ? 'grid grid-cols-3 gap-2.5 pt-1' : ''}">
-          ${isEdit ? `<button type="button" data-action="logout-modal" class="btn-tap py-3 rounded-full text-[13.5px] font-semibold flex items-center justify-center gap-1" style="color: #C81E1E; background: rgba(254, 226, 226, 0.78); border: 1px solid rgba(255, 255, 255, 0.75);">退出登录</button>` : ''}
+          ${isEdit ? `<button type="button" data-action="logout-modal" class="btn-tap btn-danger-soft py-3 rounded-full text-[13.5px] font-semibold flex items-center justify-center gap-1">退出登录</button>` : ''}
           <button type="submit" class="btn-tap glass-pill-btn ${isEdit ? 'col-span-2' : 'w-full'} py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存资料' : '确认登录'}</button>
         </div>
       `;

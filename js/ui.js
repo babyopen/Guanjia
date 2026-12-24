@@ -219,26 +219,50 @@ function escapeHtml(str) {
 
     const __systemDarkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-    function adjustHexBrightness(hex, factor) {
+    function hexToRgb(hex) {
       const m = /^#([0-9a-fA-F]{6})$/.exec(String(hex || '').trim());
-      if (!m) return '';
+      if (!m) return null;
       const num = parseInt(m[1], 16);
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbToHex(r, g, b) {
       const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
-      const r = clamp(((num >> 16) & 255) * factor);
-      const g = clamp(((num >> 8) & 255) * factor);
-      const b = clamp((num & 255) * factor);
-      return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+      return '#' + [r, g, b].map(v => clamp(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    function getHexLuminance(hex) {
+      const rgb = hexToRgb(hex);
+      if (!rgb) return 0;
+      const toLinear = (c) => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+    }
+
+    function getReadableAccentInk(hex) {
+      return getHexLuminance(hex) > 0.42 ? '#1E1713' : '#FFFFFF';
+    }
+
+    function adjustHexBrightness(hex, factor) {
+      const rgb = hexToRgb(hex);
+      if (!rgb) return '';
+      return rgbToHex(rgb.r * factor, rgb.g * factor, rgb.b * factor);
     }
 
     function mixHexWithWhite(hex, ratio) {
-      const m = /^#([0-9a-fA-F]{6})$/.exec(String(hex || '').trim());
-      if (!m) return '';
-      const num = parseInt(m[1], 16);
-      const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
-      const r = clamp(((num >> 16) & 255) + (255 - ((num >> 16) & 255)) * ratio);
-      const g = clamp(((num >> 8) & 255) + (255 - ((num >> 8) & 255)) * ratio);
-      const b = clamp((num & 255) + (255 - (num & 255)) * ratio);
-      return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const rgb = hexToRgb(hex);
+      if (!rgb) return '';
+      return rgbToHex(
+        rgb.r + (255 - rgb.r) * ratio,
+        rgb.g + (255 - rgb.g) * ratio,
+        rgb.b + (255 - rgb.b) * ratio
+      );
     }
 
     function applyTheme() {
@@ -254,13 +278,20 @@ function escapeHtml(str) {
         ? sanitizeAccentColor(state.settings && state.settings.accentColor)
         : '';
       if (accent) {
-        const displayAccent = useDark ? mixHexWithWhite(accent, 0.16) : accent;
-        const deepAccent = useDark ? mixHexWithWhite(accent, 0.34) : adjustHexBrightness(accent, 0.78);
+        const lum = getHexLuminance(accent);
+        const displayAccent = useDark ? mixHexWithWhite(accent, lum < 0.08 ? 0.34 : 0.16) : accent;
+        let deepAccent = useDark ? mixHexWithWhite(displayAccent, 0.22) : adjustHexBrightness(accent, 0.78);
+        if (!useDark && lum > 0.78) {
+          deepAccent = adjustHexBrightness(accent, 0.72);
+        }
+        const accentInk = getReadableAccentInk(displayAccent);
         document.documentElement.style.setProperty('--accent', displayAccent);
         document.documentElement.style.setProperty('--accent-deep', deepAccent);
+        document.documentElement.style.setProperty('--accent-ink', accentInk);
       } else {
         document.documentElement.style.removeProperty('--accent');
         document.documentElement.style.removeProperty('--accent-deep');
+        document.documentElement.style.removeProperty('--accent-ink');
       }
       const bgLayer = document.getElementById('custom-bg-layer');
       const safeBg = sanitizeAvatarUrl(state.settings && state.settings.customBg);
