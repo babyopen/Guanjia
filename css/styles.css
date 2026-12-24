@@ -847,7 +847,6 @@ html, body {
     #view-profile > .profile-group-printer { order: 6; }
     #view-profile > .profile-group-data { order: 7; }
     #view-profile > .profile-group-about { order: 8; }
-    #view-profile > .profile-hint-note { order: 9; }
 
     /* ========== 全端响应式布局（手机 / 平板 / 电脑） ========== */
     .app-shell {
@@ -1066,13 +1065,6 @@ html, body {
       #view-profile > .profile-group-about {
         grid-column: 1 / -1;
         grid-row: 6;
-      }
-
-      #view-profile > .profile-hint-note {
-        grid-column: 1 / -1;
-        grid-row: 7;
-        text-align: center;
-        padding-top: 4px;
       }
 
       .bottom-nav-default,

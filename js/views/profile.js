@@ -340,13 +340,7 @@
         </div>
       `;
 
-      const profileHintNote = `
-        <p class="profile-hint-note text-[11.5px] px-2 leading-relaxed" style="color: var(--muted);">
-          提示：当前版本所有登录信息与业务数据均保存在本机浏览器中（演示模式，无云端密码校验）。后续接入云端后即可支持多台手机实时同步。
-        </p>
-      `;
-
-      container.innerHTML = accountCard + statsCard + toolsGroup + generalSettingsGroup + categorySettingsGroup + printerGroup + dataSettingsGroup + aboutGroup + profileHintNote;
+      container.innerHTML = accountCard + statsCard + toolsGroup + generalSettingsGroup + categorySettingsGroup + printerGroup + dataSettingsGroup + aboutGroup;
 
       const themeSelect = document.getElementById('setting-theme-mode');
       if (themeSelect) {
