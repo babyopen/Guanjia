@@ -14,9 +14,15 @@ struct ProfileView: View {
     @State private var showExportSheet = false
     @State private var includePrinterSecret = false
     @State private var showImporter = false
+    @State private var importMode: ImportMode = .merge
     @State private var showImportModeDialog = false
     @State private var pendingImport: PendingImportFile?
     @State private var pendingImportError: String?
+
+    private enum ImportMode {
+        case merge
+        case replace
+    }
     @State private var showResetConfirm = false
     @State private var showAbout = false
     @State private var showUpdateSheet = false
@@ -226,7 +232,13 @@ struct ProfileView: View {
                         showExportSheet = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "square.and.arrow.down", color: .cyan, title: "导入 JSON 备份", subtitle: "支持合并或覆盖恢复") {
+                    menuRow(icon: "doc.badge.plus", color: .green, title: "增量导入数据", subtitle: "保留现有内容，仅合并新增配方/原料/批次/备料") {
+                        importMode = .merge
+                        showImporter = true
+                    }
+                    Divider().padding(.leading, 56).opacity(0.35)
+                    menuRow(icon: "square.and.arrow.down", color: .purple, title: "恢复数据备份（覆盖）", subtitle: "选择之前导出的 JSON 文件并覆盖当前数据") {
+                        importMode = .replace
                         showImporter = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
@@ -304,20 +316,31 @@ struct ProfileView: View {
             }
             .ignoresSafeArea()
         }
-        .alert("选择导入方式", isPresented: $showImportModeDialog, presenting: pendingImport) { file in
-            Button("合并导入（保留本地已有项）") {
-                _ = store.importJSON(file.data, merge: true)
-                pendingImport = nil
-            }
-            Button("覆盖恢复（替换为备份内容）", role: .destructive) {
-                _ = store.importJSON(file.data, merge: false)
-                pendingImport = nil
+        .alert(
+            importMode == .merge ? "增量合并数据" : "覆盖恢复数据",
+            isPresented: $showImportModeDialog,
+            presenting: pendingImport
+        ) { file in
+            if importMode == .merge {
+                Button("确认合并") {
+                    _ = store.importJSON(file.data, merge: true)
+                    pendingImport = nil
+                }
+            } else {
+                Button("确认覆盖", role: .destructive) {
+                    _ = store.importJSON(file.data, merge: false)
+                    pendingImport = nil
+                }
             }
             Button("取消", role: .cancel) {
                 pendingImport = nil
             }
         } message: { file in
-            Text("已读取「\(file.name)」（\(file.formattedSize)），请选择如何恢复到本机。")
+            if importMode == .merge {
+                Text("已读取「\(file.name)」（\(file.formattedSize)）。将保留本地已有内容，仅合并新增的配方、原料、效期批次、备料和分类。")
+            } else {
+                Text("已读取「\(file.name)」（\(file.formattedSize)）。将用备份文件内容覆盖当前数据，未导出的改动会被替换。")
+            }
         }
         .alert("确定重置为默认示范数据？", isPresented: $showResetConfirm) {
             Button("取消", role: .cancel) {}
