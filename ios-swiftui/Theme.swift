@@ -87,7 +87,6 @@ enum Base64ImageHelper {
 struct AmbientBackgroundView: View {
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var store: ShopStore
-    @State private var phase = false
     @State private var cachedImageRaw: String = ""
     @State private var cachedImage: UIImage?
 
@@ -102,40 +101,6 @@ struct AmbientBackgroundView: View {
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
-                } else {
-                    ZStack {
-                        RadialGradient(
-                            colors: [
-                                AppTheme.brand(for: scheme).opacity(scheme == .dark ? 0.24 : 0.22),
-                                .clear
-                            ],
-                            center: phase ? UnitPoint(x: 0.22, y: 0.18) : UnitPoint(x: 0.12, y: 0.12),
-                            startRadius: 10,
-                            endRadius: 340
-                        )
-
-                        RadialGradient(
-                            colors: [
-                                Color.mint.opacity(scheme == .dark ? 0.14 : 0.18),
-                                .clear
-                            ],
-                            center: phase ? UnitPoint(x: 0.86, y: 0.36) : UnitPoint(x: 0.78, y: 0.46),
-                            startRadius: 10,
-                            endRadius: 320
-                        )
-
-                        RadialGradient(
-                            colors: [
-                                Color.orange.opacity(scheme == .dark ? 0.12 : 0.16),
-                                .clear
-                            ],
-                            center: phase ? UnitPoint(x: 0.42, y: 0.88) : UnitPoint(x: 0.58, y: 0.82),
-                            startRadius: 10,
-                            endRadius: 320
-                        )
-                    }
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .drawingGroup()
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -146,24 +111,6 @@ struct AmbientBackgroundView: View {
         .task(id: store.state.settings.customBg) {
             await refreshCachedImage()
         }
-        .onAppear {
-            updateAnimationState()
-        }
-        .onChange(of: store.state.settings.ambientAnim) { _, _ in
-            updateAnimationState()
-        }
-    }
-
-    private func updateAnimationState() {
-        if store.state.settings.ambientAnim && cachedImage == nil {
-            withAnimation(.easeInOut(duration: 12).repeatForever(autoreverses: true)) {
-                phase = true
-            }
-        } else {
-            withAnimation(.easeOut(duration: 0.2)) {
-                phase = false
-            }
-        }
     }
 
     private func refreshCachedImage() async {
@@ -172,13 +119,11 @@ struct AmbientBackgroundView: View {
         cachedImageRaw = raw
         guard !raw.isEmpty else {
             cachedImage = nil
-            updateAnimationState()
             return
         }
         let img = await Base64ImageHelper.decodeAsync(raw)
         if !Task.isCancelled && raw == cachedImageRaw {
             cachedImage = img
-            updateAnimationState()
         }
     }
 }
