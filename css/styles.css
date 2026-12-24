@@ -70,18 +70,19 @@ html, body {
       inset: 0;
       opacity: 0;
       pointer-events: none;
-      background: rgba(251, 246, 241, 0.42);
-      transition: opacity 0.28s ease, background 0.24s ease;
+      background: transparent;
     }
-    body.has-custom-bg .custom-bg-layer,
-    body.has-custom-bg .custom-bg-scrim {
+    body.has-custom-bg .custom-bg-layer {
       opacity: 1;
     }
+    body.has-custom-bg .custom-bg-scrim {
+      opacity: 0;
+    }
     body.has-custom-bg .orb {
-      opacity: 0.16;
+      opacity: 0;
     }
     html[data-theme="dark"] .custom-bg-scrim {
-      background: rgba(18, 14, 12, 0.56);
+      background: transparent;
     }
     @media (prefers-reduced-transparency: reduce) {
       body.has-custom-bg .custom-bg-scrim {
@@ -137,28 +138,23 @@ html, body {
       padding-bottom: 108px;
     }
 
-    /* 液态玻璃通用材质 */
+    /* 液态玻璃通用材质（无白边磨砂半透） */
     .glass {
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.34) 100%);
-      backdrop-filter: blur(26px) saturate(190%);
-      -webkit-backdrop-filter: blur(26px) saturate(190%);
-      border: 1px solid var(--glass-border);
-      box-shadow:
-        inset 0 1px 0 var(--glass-highlight),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.25),
-        var(--glass-shadow);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.26) 100%);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: none;
+      box-shadow: var(--glass-shadow);
     }
 
     .glass-strong {
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.50) 100%);
-      backdrop-filter: blur(32px) saturate(210%);
-      -webkit-backdrop-filter: blur(32px) saturate(210%);
-      border: 1px solid rgba(255, 255, 255, 0.85);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.38) 100%);
+      backdrop-filter: blur(28px) saturate(195%);
+      -webkit-backdrop-filter: blur(28px) saturate(195%);
+      border: none;
       box-shadow:
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.32),
-        0 18px 40px -14px rgba(74, 44, 22, 0.20),
-        0 2px 8px rgba(74, 44, 22, 0.06);
+        0 18px 40px -14px rgba(74, 44, 22, 0.16),
+        0 2px 10px rgba(74, 44, 22, 0.05);
     }
 
     .glass-header {
@@ -177,11 +173,15 @@ html, body {
       transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
     }
 
-    /* HIG Liquid Glass 分层规范：正文卡片置于内容层，去掉重模糊以突出顶栏/底栏控制层 */
+    /* 无白边磨砂玻璃半透卡片 */
     .card.glass {
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0.64) 100%);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.28) 100%);
+      backdrop-filter: blur(20px) saturate(175%);
+      -webkit-backdrop-filter: blur(20px) saturate(175%);
+      border: none;
+      box-shadow:
+        0 12px 30px -12px rgba(84, 50, 26, 0.13),
+        0 2px 8px rgba(84, 50, 26, 0.04);
     }
 
     .card::before {
@@ -189,36 +189,32 @@ html, body {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      background: linear-gradient(125deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0) 42%);
+      background: linear-gradient(130deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 45%);
     }
 
     .glass-pill-btn {
       background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.48);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.55),
-        0 8px 20px -6px rgba(176, 86, 26, 0.52);
+      border: none;
+      box-shadow: 0 8px 20px -6px rgba(176, 86, 26, 0.48);
     }
 
     .glass-icon-badge {
       background: linear-gradient(145deg, rgba(226, 134, 62, 0.95) 0%, rgba(176, 86, 26, 0.95) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.55);
-      box-shadow:
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
-        0 8px 18px -6px rgba(176, 86, 26, 0.45);
+      border: none;
+      box-shadow: 0 8px 18px -6px rgba(176, 86, 26, 0.42);
     }
 
     .glass-chip {
-      background: rgba(255, 255, 255, 0.52);
-      border: 1px solid rgba(255, 255, 255, 0.72);
+      background: rgba(255, 255, 255, 0.40);
+      border: none;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
 
     .glass-input {
-      background-color: rgba(255, 255, 255, 0.56);
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      box-shadow: inset 0 1px 2px rgba(92, 56, 30, 0.06);
+      background-color: rgba(255, 255, 255, 0.46);
+      border: 1px solid rgba(92, 56, 30, 0.06);
+      box-shadow: inset 0 1px 2px rgba(92, 56, 30, 0.04);
       transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
     .glass-input:focus {
@@ -475,17 +471,16 @@ html, body {
       font-size: 12px;
       font-weight: 600;
       color: var(--muted);
-      background: rgba(255, 255, 255, 0.46);
-      border: 1px solid rgba(255, 255, 255, 0.72);
+      background: rgba(255, 255, 255, 0.38);
+      border: none;
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .filter-pill.is-active {
       color: var(--accent-deep);
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.68) 100%);
-      border-color: rgba(200, 109, 45, 0.36);
-      box-shadow: inset 0 1px 0 #fff, 0 6px 14px -6px rgba(92, 56, 30, 0.2);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.52) 100%);
+      box-shadow: 0 6px 14px -6px rgba(92, 56, 30, 0.18);
     }
 
     .search-wrap {
@@ -552,7 +547,7 @@ html, body {
       padding: 13px 16px;
     }
     .settings-row + .settings-row {
-      border-top: 1px solid rgba(255, 255, 255, 0.62);
+      border-top: 1px solid var(--divider);
     }
 
     .btn-tap {
@@ -663,46 +658,44 @@ html, body {
     }
 
     html[data-theme="dark"] .glass {
-      background: linear-gradient(135deg, rgba(44, 35, 30, 0.62) 0%, rgba(28, 22, 19, 0.46) 100%);
-      border-color: var(--glass-border);
-      box-shadow:
-        inset 0 1px 0 var(--glass-highlight),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-        var(--glass-shadow);
+      background: linear-gradient(145deg, rgba(44, 35, 30, 0.50) 0%, rgba(28, 22, 19, 0.34) 100%);
+      border: none;
+      box-shadow: var(--glass-shadow);
     }
 
     html[data-theme="dark"] .glass-strong {
-      background: linear-gradient(145deg, rgba(50, 40, 34, 0.78) 0%, rgba(26, 20, 17, 0.66) 100%);
-      border-color: rgba(255, 255, 255, 0.20);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.28),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-        0 18px 42px -14px rgba(0, 0, 0, 0.62);
+      background: linear-gradient(145deg, rgba(50, 40, 34, 0.68) 0%, rgba(26, 20, 17, 0.52) 100%);
+      border: none;
+      box-shadow: 0 18px 42px -14px rgba(0, 0, 0, 0.62);
     }
 
     html[data-theme="dark"] .card::before {
-      background: linear-gradient(125deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 42%);
+      background: linear-gradient(130deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 45%);
     }
 
     html[data-theme="dark"] .glass-chip {
-      background: rgba(255, 255, 255, 0.10);
-      border-color: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.09);
+      border: none;
       color: var(--ink);
     }
 
     html[data-theme="dark"] .glass-input {
-      background-color: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.18);
+      background-color: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.06);
       color: var(--ink);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
     }
     html[data-theme="dark"] .glass-input::placeholder {
       color: rgba(245, 236, 228, 0.58);
     }
     html[data-theme="dark"] .card.glass {
-      background: linear-gradient(155deg, rgba(44, 35, 30, 0.84) 0%, rgba(30, 24, 20, 0.76) 100%);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
+      background: linear-gradient(145deg, rgba(44, 35, 30, 0.52) 0%, rgba(28, 22, 19, 0.38) 100%);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: none;
+      box-shadow:
+        0 14px 34px -12px rgba(0, 0, 0, 0.52),
+        0 2px 8px rgba(0, 0, 0, 0.24);
     }
     html[data-theme="dark"] .glass-input:focus,
     html[data-theme="dark"] .select-shell:focus-within {
@@ -724,14 +717,13 @@ html, body {
 
     html[data-theme="dark"] .filter-pill {
       background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.15);
+      border: none;
       color: var(--muted);
     }
     html[data-theme="dark"] .filter-pill.is-active {
       color: var(--accent-deep);
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.10) 100%);
-      border-color: rgba(224, 138, 72, 0.45);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 14px -6px rgba(0, 0, 0, 0.4);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.09) 100%);
+      box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.4);
     }
 
     html[data-theme="dark"] .search-clear {
@@ -764,8 +756,8 @@ html, body {
     }
 
     html[data-theme="dark"] .recipe-ingredients-box {
-      background: rgba(255, 255, 255, 0.08) !important;
-      border-color: rgba(255, 255, 255, 0.14) !important;
+      background: rgba(255, 255, 255, 0.06) !important;
+      border-color: transparent !important;
     }
 
     @media (min-width: 520px) {
@@ -793,8 +785,8 @@ html, body {
       font-size: 11.5px;
       font-weight: 600;
       color: var(--muted);
-      background: rgba(255, 255, 255, 0.44);
-      border: 1px solid rgba(255, 255, 255, 0.68);
+      background: rgba(255, 255, 255, 0.36);
+      border: none;
       transition: transform 0.14s ease, background 0.18s ease, color 0.18s ease;
     }
     .cup-size-pill:active {
@@ -803,28 +795,28 @@ html, body {
     .cup-size-pill.is-active {
       color: #FFFFFF;
       background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
-      border-color: rgba(255, 255, 255, 0.46);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 10px -4px rgba(176, 86, 26, 0.5);
+      border: none;
+      box-shadow: 0 4px 10px -4px rgba(176, 86, 26, 0.45);
     }
     html[data-theme="dark"] .cup-size-pill {
       background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.16);
+      border: none;
       color: var(--muted);
     }
     html[data-theme="dark"] .cup-size-pill.is-active {
       color: #FFFFFF;
       background: linear-gradient(145deg, rgba(224, 138, 72, 0.94) 0%, rgba(182, 92, 32, 0.92) 100%);
-      border-color: rgba(255, 255, 255, 0.28);
+      border: none;
     }
     .variant-editor-card {
-      background: rgba(255, 255, 255, 0.48);
-      border: 1px solid rgba(255, 255, 255, 0.72);
+      background: rgba(255, 255, 255, 0.36);
+      border: none;
       border-radius: 16px;
       padding: 12px;
     }
     html[data-theme="dark"] .variant-editor-card {
       background: rgba(255, 255, 255, 0.06);
-      border-color: rgba(255, 255, 255, 0.14);
+      border: none;
     }
 
     /* ========== 「我的」页面分组排版与自适应 ========== */
@@ -962,7 +954,6 @@ html, body {
 
       /* 统计栏、一键复制补货清单与空状态提示跨整行显示 */
       #view-inventory > .grid,
-      #view-inventory > [data-action="copy-restock"],
       #view-expiry > .grid,
       #view-inventory > .text-center,
       #view-expiry > .text-center {
@@ -1243,14 +1234,19 @@ html, body {
       word-break: break-word;
     }
     .ai-msg-bubble.is-ai {
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.68) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.85);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.36) 100%);
+      backdrop-filter: blur(18px) saturate(170%);
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+      border: none;
       color: var(--ink);
       border-top-left-radius: 8px;
+      box-shadow: 0 8px 22px -10px rgba(84, 50, 26, 0.12);
     }
     html[data-theme="dark"] .ai-msg-bubble.is-ai {
-      background: linear-gradient(155deg, rgba(44, 35, 30, 0.86) 0%, rgba(30, 24, 20, 0.78) 100%);
-      border-color: rgba(255, 255, 255, 0.16);
+      background: linear-gradient(145deg, rgba(44, 35, 30, 0.56) 0%, rgba(28, 22, 19, 0.42) 100%);
+      backdrop-filter: blur(18px) saturate(165%);
+      -webkit-backdrop-filter: blur(18px) saturate(165%);
+      border: none;
     }
     .ai-msg-bubble.is-user {
       background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
@@ -1273,4 +1269,132 @@ html, body {
       .bottom-nav-wrap.is-ai-mode .bottom-nav-ai {
         animation: none !important;
       }
+    }
+
+    /* ========== 无白边磨砂状态徽章与语义色（自动适配深浅主题） ========== */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      border: none;
+      border-radius: 9999px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .status-danger {
+      background: rgba(254, 226, 226, 0.72);
+      color: #C81E1E;
+    }
+    .status-warning {
+      background: rgba(255, 237, 213, 0.76);
+      color: #B45309;
+    }
+    .status-ok {
+      background: rgba(220, 245, 232, 0.74);
+      color: #1E7A50;
+    }
+    .status-muted {
+      background: rgba(229, 231, 235, 0.68);
+      color: #4B5563;
+    }
+    .btn-danger-soft {
+      border: none;
+      background: rgba(254, 226, 226, 0.72);
+      color: #C81E1E;
+    }
+    .num-danger { color: #C81E1E; }
+    .num-warning { color: #B45309; }
+    .num-ok { color: #1E7A50; }
+
+    html[data-theme="dark"] .status-danger {
+      background: rgba(239, 68, 68, 0.22);
+      color: #FCA5A5;
+    }
+    html[data-theme="dark"] .status-warning {
+      background: rgba(245, 158, 11, 0.22);
+      color: #FCD34D;
+    }
+    html[data-theme="dark"] .status-ok {
+      background: rgba(16, 185, 129, 0.20);
+      color: #6EE7B7;
+    }
+    html[data-theme="dark"] .status-muted {
+      background: rgba(255, 255, 255, 0.12);
+      color: rgba(245, 236, 228, 0.76);
+    }
+    html[data-theme="dark"] .btn-danger-soft {
+      background: rgba(239, 68, 68, 0.20);
+      color: #FCA5A5;
+    }
+    html[data-theme="dark"] .num-danger { color: #F87171; }
+    html[data-theme="dark"] .num-warning { color: #FBBF24; }
+    html[data-theme="dark"] .num-ok { color: #34D399; }
+
+    /* ========== 效期贴保质期选择面板（无白边磨砂半透） ========== */
+    .expiry-panel {
+      background: rgba(255, 255, 255, 0.34);
+      border-radius: 18px;
+      padding: 12px 14px;
+      border: none;
+    }
+    html[data-theme="dark"] .expiry-panel {
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .expiry-radio-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+    }
+    .expiry-radio-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.55);
+      box-shadow: inset 0 0 0 1.5px rgba(92, 56, 30, 0.24);
+      transition: all 0.16s ease;
+    }
+    html[data-theme="dark"] .expiry-radio-dot {
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 0 0 1.5px rgba(245, 236, 228, 0.32);
+    }
+    .expiry-radio-row.is-active .expiry-radio-dot {
+      background: linear-gradient(145deg, rgba(220, 128, 56, 0.96) 0%, rgba(176, 86, 26, 0.94) 100%);
+      box-shadow: 0 4px 10px -4px rgba(176, 86, 26, 0.5);
+    }
+    .expiry-radio-row.is-active .expiry-radio-dot::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+    }
+    .expiry-unit-pill {
+      height: 36px;
+      border-radius: 9999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.42);
+      border: none;
+      transition: all 0.16s ease;
+    }
+    html[data-theme="dark"] .expiry-unit-pill {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+    }
+    .expiry-unit-pill.is-active {
+      color: #FFFFFF;
+      background: linear-gradient(145deg, rgba(220, 128, 56, 0.94) 0%, rgba(176, 86, 26, 0.92) 100%);
+      box-shadow: 0 4px 10px -4px rgba(176, 86, 26, 0.45);
+    }
+    #expiry-duration-controls.is-disabled {
+      opacity: 0.42;
+      pointer-events: none;
     }

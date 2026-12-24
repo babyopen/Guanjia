@@ -54,10 +54,10 @@
               </div>
             </div>
             ${expanded ? `
-              <div class="px-4 pb-4 pt-3 border-t space-y-3 relative z-10" style="border-color: rgba(255, 255, 255, 0.62);">
+              <div class="px-4 pb-4 pt-3 border-t space-y-3 relative z-10" style="border-color: var(--divider);">
                 <div>
                   <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">原料配比（${escapeHtml(activeVar.size)}）</p>
-                  <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5" style="background: rgba(255, 255, 255, 0.52); border: 1px solid rgba(255, 255, 255, 0.72);">${escapeHtml(activeVar.ingredients)}</div>
+                  <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5" style="background: rgba(255, 255, 255, 0.34); border: none;">${escapeHtml(activeVar.ingredients)}</div>
                 </div>
                 <div>
                   <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">制作步骤</p>
@@ -67,7 +67,7 @@
                   <button type="button" data-action="edit-recipe" data-id="${escapeHtml(r.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: var(--accent-deep);">
                     <i data-lucide="pencil" class="w-3.5 h-3.5"></i> 编辑配方
                   </button>
-                  <button type="button" data-action="delete-recipe" data-id="${escapeHtml(r.id)}" class="btn-tap inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72); border: 1px solid rgba(255, 255, 255, 0.75);">
+                  <button type="button" data-action="delete-recipe" data-id="${escapeHtml(r.id)}" class="btn-tap inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72); border: none;">
                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 删除配方
                   </button>
                 </div>

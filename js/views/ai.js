@@ -76,7 +76,12 @@
       `).join('');
 
       container.innerHTML = `
-        <div class="ai-quick-row">${quickHtml}</div>
+        <div class="flex items-start justify-between gap-2">
+          <div class="ai-quick-row flex-1 min-w-0">${quickHtml}</div>
+          <button type="button" data-action="clear-ai" class="btn-tap glass-chip inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[12px] font-semibold shrink-0" style="color: var(--muted);">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 清空
+          </button>
+        </div>
         ${msgsHtml}
       `;
     }

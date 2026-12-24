@@ -49,15 +49,6 @@
       });
     }
 
-    const __clearAiBtn = document.getElementById('clear-ai-btn');
-    if (__clearAiBtn) {
-      __clearAiBtn.addEventListener('click', () => {
-        aiMessages = [];
-        render();
-        showToast('已清空对话记录');
-      });
-    }
-
     const __aiFabBtn = document.getElementById('ai-fab-btn');
     if (__aiFabBtn) {
       __aiFabBtn.addEventListener('click', enterAiMode);
@@ -115,6 +106,10 @@
     });
 
     document.getElementById('modal-form').addEventListener('input', (e) => {
+      if (e.target && e.target.name === 'shelfLifeValue') {
+        updateExpiryPreview();
+        return;
+      }
       const field = e.target.dataset && e.target.dataset.vfield;
       const idx = Number(e.target.dataset && e.target.dataset.index);
       if (field && Number.isInteger(idx) && draftVariants[idx]) {
@@ -126,7 +121,24 @@
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
       const action = btn.dataset.action;
-      if (action === 'add-preset-variant') {
+      if (action === 'expiry-mode') {
+        const modeInput = document.querySelector('#modal-form input[name="expiryMode"]');
+        if (modeInput && (btn.dataset.mode === 'duration' || btn.dataset.mode === 'closing')) {
+          modeInput.value = btn.dataset.mode;
+          syncExpiryModeUI();
+        }
+      } else if (action === 'expiry-unit') {
+        const modeInput = document.querySelector('#modal-form input[name="expiryMode"]');
+        const unitInput = document.querySelector('#modal-form input[name="shelfLifeUnit"]');
+        if (unitInput && (btn.dataset.unit === 'minute' || btn.dataset.unit === 'hour' || btn.dataset.unit === 'day')) {
+          unitInput.value = btn.dataset.unit;
+          if (modeInput) modeInput.value = 'duration';
+          syncExpiryModeUI();
+        }
+      } else if (action === 'save-and-print-expiry') {
+        const form = document.getElementById('modal-form');
+        if (form) saveExpiryFromForm(form, true);
+      } else if (action === 'add-preset-variant') {
         addDraftVariant(btn.dataset.size);
       } else if (action === 'add-custom-variant') {
         const input = document.getElementById('custom-size-input');
@@ -161,6 +173,20 @@
           saveState();
           renderInventoryCategoriesList();
           if (activeTab === 'inventory') renderFilterBar();
+        }
+      } else if (action === 'move-prep-cat') {
+        const idx = Number(btn.dataset.index);
+        const dir = Number(btn.dataset.dir);
+        const cats = [...getPrepCategories()];
+        const nextIdx = idx + dir;
+        if (Number.isInteger(idx) && (dir === -1 || dir === 1) && nextIdx >= 0 && nextIdx < cats.length) {
+          const tmp = cats[idx];
+          cats[idx] = cats[nextIdx];
+          cats[nextIdx] = tmp;
+          state.settings.prepCategories = cats;
+          saveState();
+          renderPrepCategoriesList();
+          if (activeTab === 'kb') renderFilterBar();
         }
       } else if (action === 'add-recipe-cat') {
         const input = document.getElementById('new-recipe-cat-input');
@@ -354,6 +380,102 @@
             showToast(movedCount > 0 ? `已删除，${movedCount} 项原料已移至「${nextFallback}」` : `已删除分类「${targetName}」`);
           }
         });
+      } else if (action === 'add-prep-cat') {
+        const input = document.getElementById('new-prep-cat-input');
+        const nextName = input ? String(input.value || '').trim() : '';
+        if (!nextName) {
+          showToast('请输入备料分类名称');
+          return;
+        }
+        const cats = getPrepCategories();
+        if (cats.includes(nextName)) {
+          showToast(`分类「${nextName}」已存在`);
+          return;
+        }
+        state.settings.prepCategories = [...cats, nextName];
+        saveState();
+        input.value = '';
+        renderPrepCategoriesList();
+        renderProfile();
+        showToast(`已添加分类「${nextName}」`);
+      } else if (action === 'rename-prep-cat') {
+        const idx = Number(btn.dataset.index);
+        const cats = getPrepCategories();
+        const oldName = cats[idx];
+        const rowInput = document.querySelector(`[data-prep-cat-input="${idx}"]`);
+        const newName = rowInput ? String(rowInput.value || '').trim() : '';
+        if (!oldName || !newName) {
+          showToast('分类名称不能为空');
+          return;
+        }
+        if (newName === oldName) {
+          showToast('名称未发生变化');
+          return;
+        }
+        if (cats.some((c, i) => i !== idx && c === newName)) {
+          showToast(`分类「${newName}」已存在`);
+          return;
+        }
+        cats[idx] = newName;
+        state.settings.prepCategories = cats;
+        let updatedCount = 0;
+        getSopDocs().forEach(doc => {
+          if (doc.category === oldName) {
+            doc.category = newName;
+            updatedCount++;
+          }
+        });
+        if (filters.kb === oldName) {
+          filters.kb = newName;
+        }
+        saveState();
+        renderPrepCategoriesList();
+        renderKb();
+        renderProfile();
+        showToast(updatedCount > 0 ? `已改名为「${newName}」，同步更新 ${updatedCount} 项备料` : `已改名为「${newName}」`);
+      } else if (action === 'delete-prep-cat') {
+        const idx = Number(btn.dataset.index);
+        const cats = getPrepCategories();
+        if (cats.length <= 1) {
+          showToast('至少保留一个分类');
+          return;
+        }
+        const targetName = cats[idx];
+        if (!targetName) return;
+        const remaining = cats.filter((_, i) => i !== idx);
+        const fallbackCat = remaining[0];
+        const affectedCount = getSopDocs().filter(doc => doc.category === targetName).length;
+        openConfirmDialog({
+          title: '删除备料分类',
+          message: affectedCount > 0
+            ? `确定删除分类「${targetName}」吗？其中的 ${affectedCount} 项备料将自动移至「${fallbackCat}」。`
+            : `确定删除分类「${targetName}」吗？`,
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            const curCats = getPrepCategories();
+            const curIdx = curCats.indexOf(targetName);
+            if (curIdx === -1 || curCats.length <= 1) return;
+            const nextCats = curCats.filter((_, i) => i !== curIdx);
+            const nextFallback = nextCats[0];
+            let movedCount = 0;
+            getSopDocs().forEach(doc => {
+              if (doc.category === targetName) {
+                doc.category = nextFallback;
+                movedCount++;
+              }
+            });
+            if (filters.kb === targetName) {
+              filters.kb = '全部';
+            }
+            state.settings.prepCategories = nextCats;
+            saveState();
+            renderPrepCategoriesList();
+            renderKb();
+            renderProfile();
+            showToast(movedCount > 0 ? `已删除，${movedCount} 项备料已移至「${nextFallback}」` : `已删除分类「${targetName}」`);
+          }
+        });
       } else if (action === 'pick-avatar') {
         const input = document.getElementById('avatar-file-input');
         if (input) input.click();
@@ -512,6 +634,12 @@
         return;
       }
 
+      if (mode === 'prep-settings') {
+        closeModal();
+        render();
+        return;
+      }
+
       if (mode === 'check-update') {
         closeModal();
         return;
@@ -566,7 +694,7 @@
         getSopDocs().unshift({
           id: docId,
           title: docTitle,
-          category: String(fd.get('category') || DEFAULT_SOP_CATEGORIES[0]),
+          category: String(fd.get('category') || getPrepCategories()[0] || DEFAULT_SOP_CATEGORIES[0]),
           storage: String(fd.get('storage') || '').trim(),
           shelfLife: String(fd.get('shelfLife') || '').trim(),
           vessel: String(fd.get('vessel') || '').trim(),
@@ -637,24 +765,7 @@
       }
 
       if (mode === 'edit-expiry') {
-        const editId = e.target.dataset.editId;
-        const target = state.batches.find(b => b.id === editId);
-        const name = String(fd.get('name') || '').trim();
-        if (!name) {
-          showToast('物品/批次名称不能为空');
-          return;
-        }
-        if (target) {
-          target.name = name;
-          target.expiryDate = String(fd.get('expiryDate') || target.expiryDate);
-          target.storage = String(fd.get('storage') || target.storage);
-          target.note = String(fd.get('note') || '').trim();
-          saveState();
-          closeModal();
-          render();
-          showToast('效期批次已更新');
-        }
-        delete e.target.dataset.editId;
+        saveExpiryFromForm(e.target, false);
         return;
       }
 
@@ -707,20 +818,83 @@
         });
         showToast('已添加新原料');
       } else {
-        state.batches.push({
-          id,
-          name,
-          expiryDate: String(fd.get('expiryDate') || ''),
-          storage: String(fd.get('storage') || ''),
-          note: String(fd.get('note') || '').trim()
-        });
-        showToast('已记录效期批次');
+        saveExpiryFromForm(e.target, false);
+        return;
       }
 
       saveState();
       closeModal();
       render();
     });
+
+    function saveExpiryFromForm(form, shouldPrint) {
+      const mode = form.dataset.mode || 'create';
+      const fd = new FormData(form);
+      const name = String(fd.get('name') || '').trim();
+      if (!name) {
+        showToast('物品/批次名称不能为空');
+        const nameInput = form.querySelector('input[name="name"]');
+        if (nameInput) nameInput.focus();
+        return;
+      }
+
+      const expMode = String(fd.get('expiryMode') || 'duration');
+      const expUnit = String(fd.get('shelfLifeUnit') || 'hour');
+      const expVal = Number(fd.get('shelfLifeValue')) || 1;
+      const computed = computeExpiryFromShelfLife(expMode, expVal, expUnit);
+      const storage = String(fd.get('storage') || '冷藏');
+      const note = String(fd.get('note') || '').trim();
+
+      let savedBatch = null;
+      const isEdit = mode === 'edit-expiry';
+      if (isEdit) {
+        const editId = form.dataset.editId;
+        const target = state.batches.find(b => b.id === editId);
+        if (target) {
+          target.name = name;
+          target.expiryDate = computed.expiryDate;
+          target.expiryMode = computed.expiryMode;
+          target.shelfLifeValue = computed.shelfLifeValue;
+          target.shelfLifeUnit = computed.shelfLifeUnit;
+          target.storage = storage || target.storage;
+          target.note = note;
+          savedBatch = target;
+        }
+        delete form.dataset.editId;
+      } else {
+        savedBatch = {
+          id: createId('b'),
+          name,
+          expiryDate: computed.expiryDate,
+          expiryMode: computed.expiryMode,
+          shelfLifeValue: computed.shelfLifeValue,
+          shelfLifeUnit: computed.shelfLifeUnit,
+          storage,
+          note
+        };
+        state.batches.push(savedBatch);
+      }
+
+      saveState();
+      closeModal();
+      render();
+
+      if (!shouldPrint || !savedBatch) {
+        showToast(isEdit ? '效期批次已更新' : '已记录效期批次');
+        return;
+      }
+
+      const cfg = getPrinterSettings();
+      if (!cfg.user || !cfg.ukey || !cfg.sn) {
+        showToast('已保存记录，请先配置飞鹅打印机');
+        openPrinterSettingsModal();
+        return;
+      }
+      showToast(`已保存，正在打印「${savedBatch.name}」...`);
+      printExpiryLabel(savedBatch, cfg, cfg.copies).then((res) => {
+        showToast(res.ok ? `已保存并发送打印（${cfg.copies} 份）` : `已保存，打印失败：${res.msg}`);
+      });
+    }
 
     document.querySelector('main').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
@@ -776,6 +950,10 @@
         activeTab = 'kb';
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (action === 'clear-ai') {
+        aiMessages = [];
+        render();
+        showToast('已清空对话记录');
       } else if (action === 'open-ai') {
         enterAiMode();
       } else if (action === 'ai-quick') {
@@ -810,6 +988,49 @@
         openEditInventoryModal(id);
       } else if (action === 'edit-expiry') {
         openEditExpiryModal(id);
+      } else if (action === 'edit-stock-qty') {
+        const item = state.inventory.find(i => i.id === id);
+        if (!item) return;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '0';
+        input.step = 'any';
+        input.inputMode = 'decimal';
+        input.value = String(item.qty);
+        input.className = 'glass-input text-center font-bold rounded-xl';
+        input.style.cssText = 'width: 64px; height: 34px; padding: 0 6px; font-size: 15px;';
+        btn.replaceWith(input);
+        input.focus();
+        input.select();
+
+        let done = false;
+        const commit = (save) => {
+          if (done) return;
+          done = true;
+          if (save) {
+            const raw = String(input.value || '').trim();
+            const parsed = Number(raw);
+            if (raw !== '' && Number.isFinite(parsed) && parsed >= 0) {
+              const nextQty = Math.round(parsed * 100) / 100;
+              if (nextQty !== Number(item.qty)) {
+                item.qty = nextQty;
+                saveState();
+                showToast(`已更新「${item.name}」为 ${nextQty} ${item.unit}`);
+              }
+            }
+          }
+          render();
+        };
+        input.addEventListener('blur', () => commit(true));
+        input.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            commit(true);
+          } else if (ev.key === 'Escape') {
+            ev.preventDefault();
+            commit(false);
+          }
+        });
       } else if (action === 'dec-stock') {
         const item = state.inventory.find(i => i.id === id);
         if (item) {
@@ -824,8 +1045,6 @@
           saveState();
           render();
         }
-      } else if (action === 'copy-restock') {
-        copyRestockList();
       } else if (action === 'edit-account') {
         openAccountModal('edit');
       } else if (action === 'open-login') {
@@ -869,6 +1088,8 @@
         openInventorySettingsModal();
       } else if (action === 'open-recipe-settings') {
         openRecipeSettingsModal();
+      } else if (action === 'open-prep-settings') {
+        openPrepSettingsModal();
       } else if (action === 'export-data') {
         exportBackupJson();
       } else if (action === 'import-merge-data') {

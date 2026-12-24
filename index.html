@@ -11,8 +11,8 @@
   <title>茶铺管家 · Liquid Glass</title>
 
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/tokens.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=3.21" />
+  <link rel="stylesheet" href="./css/tokens.css?v=3.23" />
+  <link rel="stylesheet" href="./css/styles.css?v=3.30" />
 
   <!-- UI 工具库（打包离线 App 时可改为本地引入） -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -29,44 +29,25 @@
   </div>
 
   <div class="app-shell">
-    <!-- 悬浮液态玻璃顶栏 -->
-    <header class="glass-header glass-strong">
-      <div class="flex items-center justify-between gap-2.5">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="glass-icon-badge w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 text-white">
-            <i id="header-logo-icon" data-lucide="cup-soda" class="w-5 h-5"></i>
+    <!-- 主内容区 -->
+    <main class="px-3.5 pt-3.5 space-y-3">
+      <!-- 通用液态玻璃搜索框、操作按钮与筛选栏 -->
+      <div id="search-filter-area" class="space-y-2">
+        <div class="flex items-center gap-2">
+          <div class="search-wrap flex-1 min-w-0">
+            <i data-lucide="search" class="search-icon w-4 h-4"></i>
+            <input id="search-input" type="search" autocomplete="off" placeholder="搜索配方、原料或备注..." class="glass-input w-full pl-10 pr-9 py-2.5 rounded-full text-[13.5px]" />
+            <button id="search-clear" type="button" class="search-clear btn-tap hidden" aria-label="清空搜索">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
           </div>
-          <div class="min-w-0">
-            <h1 class="text-[17px] font-bold tracking-tight leading-tight truncate">茶铺管家</h1>
-            <p id="header-subtitle" class="text-[12px] truncate mt-0.5" style="color: var(--muted);">奶茶配方 · 共 4 款</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <button id="kb-entry-btn" type="button" class="btn-tap glass-chip inline-flex items-center gap-1 px-3 py-2 rounded-full text-[13px] font-semibold shrink-0" style="color: var(--accent-deep);">
+          <button id="kb-entry-btn" type="button" class="btn-tap glass-chip inline-flex items-center gap-1 px-3 py-2.5 rounded-full text-[13px] font-semibold shrink-0" style="color: var(--accent-deep);">
             <i data-lucide="chef-hat" class="w-4 h-4"></i>
             <span>备料</span>
           </button>
-          <button id="clear-ai-btn" type="button" class="hidden btn-tap glass-chip inline-flex items-center gap-1 px-3 py-2 rounded-full text-[13px] font-semibold shrink-0" style="color: var(--muted);">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-            <span>清空</span>
-          </button>
-          <button id="add-btn" type="button" class="btn-tap glass-pill-btn inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-[13px] font-semibold text-white shrink-0">
+          <button id="add-btn" type="button" class="btn-tap glass-pill-btn inline-flex items-center gap-1 px-3.5 py-2.5 rounded-full text-[13px] font-semibold text-white shrink-0">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span id="add-btn-text">新配方</span>
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <!-- 主内容区 -->
-    <main class="px-3.5 pt-3.5 space-y-3">
-      <!-- 通用液态玻璃搜索框与筛选栏 -->
-      <div id="search-filter-area" class="space-y-2">
-        <div class="search-wrap">
-          <i data-lucide="search" class="search-icon w-4 h-4"></i>
-          <input id="search-input" type="search" autocomplete="off" placeholder="搜索配方、原料或备注..." class="glass-input w-full pl-10 pr-10 py-2.5 rounded-full text-[13.5px]" />
-          <button id="search-clear" type="button" class="search-clear btn-tap hidden" aria-label="清空搜索">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
           </button>
         </div>
         <div id="filter-bar" class="filter-row"></div>
@@ -180,15 +161,15 @@
 
   <!-- 按职责拆分的 JS 模块：数据模型 -> 状态存储 -> 通用 UI -> 各页面视图 -> 主调度 -->
   <script src="./js/beiliao-data.js?v=3.22"></script>
-  <script src="./js/data.js?v=3.22"></script>
-  <script src="./js/store.js?v=3.22"></script>
-  <script src="./js/ui.js?v=3.22"></script>
+  <script src="./js/data.js?v=3.29"></script>
+  <script src="./js/store.js?v=3.30"></script>
+  <script src="./js/ui.js?v=3.32"></script>
   <script src="./js/views/recipes.js?v=3.22"></script>
-  <script src="./js/views/inventory.js?v=3.22"></script>
-  <script src="./js/views/expiry.js?v=3.22"></script>
-  <script src="./js/views/profile.js?v=3.22"></script>
-  <script src="./js/views/kb.js?v=3.22"></script>
-  <script src="./js/views/ai.js?v=3.22"></script>
-  <script src="./js/app.js?v=3.22"></script>
+  <script src="./js/views/inventory.js?v=3.31"></script>
+  <script src="./js/views/expiry.js?v=3.29"></script>
+  <script src="./js/views/profile.js?v=3.29"></script>
+  <script src="./js/views/kb.js?v=3.26"></script>
+  <script src="./js/views/ai.js?v=3.32"></script>
+  <script src="./js/app.js?v=3.32"></script>
 </body>
 </html>

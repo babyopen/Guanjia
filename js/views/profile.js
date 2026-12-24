@@ -5,7 +5,7 @@
     function renderProfile() {
       const container = document.getElementById('view-profile');
       const acc = state.account || DEFAULT_STATE.account;
-      const warnDays = getWarnDays();
+      const warnMins = getWarnMinutes();
       const animOn = state.settings.ambientAnim !== false;
 
       const accountCard = acc.loggedIn
@@ -86,19 +86,22 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">临期提醒阈值</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">到期前 ${warnDays} 天标为临期并亮角标</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">到期前 ${escapeHtml(formatWarnThreshold(warnMins))} 标为临期并亮角标</p>
                 </div>
               </div>
               ${renderSelectShell({
-                id: 'setting-warn-days',
+                id: 'setting-warn-minutes',
                 compact: true,
-                selected: String(warnDays),
+                selected: String(warnMins),
                 options: [
-                  { value: '1', label: '提前 1 天' },
-                  { value: '2', label: '提前 2 天' },
-                  { value: '3', label: '提前 3 天' },
-                  { value: '5', label: '提前 5 天' },
-                  { value: '7', label: '提前 7 天' }
+                  { value: '15', label: '提前 15 分钟' },
+                  { value: '30', label: '提前 30 分钟' },
+                  { value: '60', label: '提前 1 小时' },
+                  { value: '120', label: '提前 2 小时' },
+                  { value: '180', label: '提前 3 小时' },
+                  { value: '360', label: '提前 6 小时' },
+                  { value: '720', label: '提前 12 小时' },
+                  { value: '1440', label: '提前 24 小时' }
                 ]
               })}
             </div>
@@ -125,7 +128,7 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">自定义背景图</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">${sanitizeAvatarUrl(state.settings && state.settings.customBg) ? '已启用本地背景图，自动柔光提可读性' : '上传图片作为全局液态玻璃背景'}</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">${sanitizeAvatarUrl(state.settings && state.settings.customBg) ? '已启用本地背景图（原图直出）' : '上传图片作为全局液态玻璃背景'}</p>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -162,6 +165,19 @@
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">仓库设置</p>
                   <p class="text-[11.5px]" style="color: var(--muted);">自定义原料分类与默认分类名称（共 ${getInventoryCategories().length} 个）</p>
+                </div>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
+            </button>
+
+            <button type="button" data-action="open-prep-settings" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: #B45309;">
+                  <i data-lucide="chef-hat" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">备料设置</p>
+                  <p class="text-[11.5px]" style="color: var(--muted);">自定义备料分类与默认分类名称（共 ${getPrepCategories().length} 个）</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -345,13 +361,13 @@
         });
       }
 
-      const warnSelect = document.getElementById('setting-warn-days');
+      const warnSelect = document.getElementById('setting-warn-minutes');
       if (warnSelect) {
         warnSelect.addEventListener('change', (e) => {
-          state.settings.expiryWarningDays = Number(e.target.value) || 2;
+          state.settings.expiryWarningMinutes = Number(e.target.value) || 60;
           saveState();
           render();
-          showToast(`已设为到期前 ${state.settings.expiryWarningDays} 天提醒`);
+          showToast(`已设为到期前 ${formatWarnThreshold(state.settings.expiryWarningMinutes)} 提醒`);
         });
       }
     }

@@ -80,11 +80,11 @@
               </button>
             </div>
             ${expanded ? `
-              <div class="px-4 pb-4 pt-3 border-t space-y-3 relative z-10" style="border-color: rgba(255, 255, 255, 0.62);">
+              <div class="px-4 pb-4 pt-3 border-t space-y-3 relative z-10" style="border-color: var(--divider);">
                 ${activeVar ? `
                   <div>
                     <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">原料配比（${escapeHtml(activeVar.size)}）</p>
-                    <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5" style="background: rgba(255, 255, 255, 0.52); border: 1px solid rgba(255, 255, 255, 0.72);">${escapeHtml(activeVar.ingredients)}</div>
+                    <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5" style="background: rgba(255, 255, 255, 0.34); border: none;">${escapeHtml(activeVar.ingredients)}</div>
                   </div>
                 ` : ''}
                 ${utensilsLine ? `<p class="text-[12px] px-1 leading-relaxed" style="color: var(--muted);">${escapeHtml(utensilsLine)}</p>` : ''}
@@ -97,13 +97,13 @@
                 ${yieldText ? `
                   <div>
                     <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: #047857;">参考出杯 / 份量</p>
-                    <div class="text-[12.5px] leading-relaxed whitespace-pre-line rounded-[16px] p-3" style="background: rgba(209, 250, 229, 0.45); border: 1px solid rgba(255, 255, 255, 0.68);">${escapeHtml(yieldText)}</div>
+                    <div class="text-[12.5px] leading-relaxed whitespace-pre-line rounded-[16px] p-3" style="background: rgba(209, 250, 229, 0.45); border: none;">${escapeHtml(yieldText)}</div>
                   </div>
                 ` : ''}
                 ${doc.tips ? `
                   <div>
                     <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: #B45309;">注意事项 / 补救与保存</p>
-                    <div class="text-[12.5px] leading-relaxed whitespace-pre-line rounded-[16px] p-3" style="background: rgba(254, 243, 199, 0.48); border: 1px solid rgba(255, 255, 255, 0.68);">${escapeHtml(doc.tips)}</div>
+                    <div class="text-[12.5px] leading-relaxed whitespace-pre-line rounded-[16px] p-3" style="background: rgba(254, 243, 199, 0.48); border: none;">${escapeHtml(doc.tips)}</div>
                   </div>
                 ` : ''}
                 <div class="flex items-center justify-between gap-2 pt-1">
@@ -112,7 +112,7 @@
                     <button type="button" data-action="edit-kb" data-id="${escapeHtml(doc.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: var(--accent-deep);">
                       <i data-lucide="pencil" class="w-3.5 h-3.5"></i> 编辑
                     </button>
-                    <button type="button" data-action="delete-kb" data-id="${escapeHtml(doc.id)}" class="btn-tap inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72); border: 1px solid rgba(255, 255, 255, 0.75);">
+                    <button type="button" data-action="delete-kb" data-id="${escapeHtml(doc.id)}" class="btn-tap inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72); border: none;">
                       <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 删除
                     </button>
                   </div>
@@ -130,6 +130,10 @@
       const form = document.getElementById('modal-form');
       if (!title || !form) return;
 
+      const cats = [...getPrepCategories()];
+      if (isEdit && doc.category && !cats.includes(doc.category)) {
+        cats.unshift(doc.category);
+      }
       form.dataset.mode = isEdit ? 'edit-kb' : 'create-kb';
       if (isEdit) {
         form.dataset.editId = doc.id;
@@ -146,8 +150,8 @@
           <label class="field-label">所属分类</label>
           ${renderSelectShell({
             name: 'category',
-            selected: isEdit ? doc.category : DEFAULT_SOP_CATEGORIES[0],
-            options: DEFAULT_SOP_CATEGORIES
+            selected: isEdit ? doc.category : (cats[0] || DEFAULT_SOP_CATEGORIES[0]),
+            options: cats
           })}
         </div>
         <div class="grid grid-cols-2 gap-2.5">
@@ -197,4 +201,46 @@
     function openEditKbModal(id) {
       const doc = getSopDocs().find(d => d.id === id);
       if (doc) openKbModal(doc);
+    }
+
+    function renderPrepCategoriesList() {
+      const listEl = document.getElementById('prep-cat-list');
+      if (!listEl) return;
+      const cats = getPrepCategories();
+      listEl.innerHTML = cats.map((cat, idx) => `
+        <div class="variant-editor-card flex items-center gap-1.5" data-prep-cat-index="${idx}">
+          <div class="flex flex-col gap-1 shrink-0">
+            <button type="button" data-action="move-prep-cat" data-index="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="上移" class="btn-tap glass-chip w-7 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold" style="opacity: ${idx === 0 ? '0.35' : '1'};">↑</button>
+            <button type="button" data-action="move-prep-cat" data-index="${idx}" data-dir="1" ${idx === cats.length - 1 ? 'disabled' : ''} aria-label="下移" class="btn-tap glass-chip w-7 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold" style="opacity: ${idx === cats.length - 1 ? '0.35' : '1'};">↓</button>
+          </div>
+          <input type="text" data-prep-cat-input="${idx}" value="${escapeHtml(cat)}" class="glass-input flex-1 min-w-0 px-3 py-2 rounded-xl text-[13.5px] font-medium" />
+          <button type="button" data-action="rename-prep-cat" data-index="${idx}" class="btn-tap glass-chip px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0" style="color: var(--accent-deep);">保存</button>
+          ${cats.length > 1 ? `<button type="button" data-action="delete-prep-cat" data-index="${idx}" class="btn-tap btn-danger-soft px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0">删除</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function openPrepSettingsModal() {
+      const title = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      if (!title || !form) return;
+
+      form.dataset.mode = 'prep-settings';
+      delete form.dataset.editId;
+      title.textContent = '备料设置 · 分类管理';
+      form.innerHTML = `
+        <p class="text-[12.5px] leading-relaxed" style="color: var(--muted);">点 ↑ / ↓ 可调整显示顺序；默认和自定义分类都可改名，改名后已有备料会自动同步。</p>
+        <div class="flex gap-2">
+          <input id="new-prep-cat-input" type="text" placeholder="输入新备料分类（如 糖浆预调）" class="glass-input flex-1 min-w-0 px-3 py-2.5 rounded-xl text-[13.5px]" />
+          <button type="button" data-action="add-prep-cat" class="btn-tap glass-pill-btn px-3.5 py-2.5 rounded-xl text-[13px] font-semibold text-white shrink-0">+ 添加</button>
+        </div>
+        <div id="prep-cat-list" class="space-y-2"></div>
+        <button type="submit" class="btn-tap glass-chip w-full py-2.5 rounded-full text-[13.5px] font-semibold">完成</button>
+      `;
+
+      renderPrepCategoriesList();
+      showModal();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
     }

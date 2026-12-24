@@ -102,6 +102,7 @@ function sanitizeState(parsed) {
   const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
   const rawAccount = parsed.account && typeof parsed.account === 'object' ? parsed.account : {};
   const rawSettings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {};
+  const warnMinRaw = Number(rawSettings.expiryWarningMinutes);
   const warnRaw = Number(rawSettings.expiryWarningDays);
   const themeRaw = rawSettings.themeMode;
 
@@ -133,6 +134,9 @@ function sanitizeState(parsed) {
         name: String(b.name || '').trim() || '未命名批次',
         storage: String(b.storage || '冷藏').trim() || '冷藏',
         expiryDate: String(b.expiryDate || '').trim(),
+        expiryMode: b.expiryMode === 'closing' ? 'closing' : 'duration',
+        shelfLifeValue: Number.isFinite(Number(b.shelfLifeValue)) && Number(b.shelfLifeValue) > 0 ? Math.round(Number(b.shelfLifeValue)) : null,
+        shelfLifeUnit: b.shelfLifeUnit === 'minute' || b.shelfLifeUnit === 'hour' || b.shelfLifeUnit === 'day' ? b.shelfLifeUnit : null,
         note: String(b.note || '').trim()
       })),
     sopDocs: Array.isArray(parsed.sopDocs)
@@ -171,12 +175,14 @@ function sanitizeState(parsed) {
       avatar: sanitizeAvatarDataUrl(rawAccount.avatar)
     },
     settings: {
+      expiryWarningMinutes: Number.isFinite(warnMinRaw) && warnMinRaw >= 1 ? Math.round(warnMinRaw) : DEFAULT_STATE.settings.expiryWarningMinutes,
       expiryWarningDays: Number.isFinite(warnRaw) && warnRaw >= 1 ? Math.round(warnRaw) : DEFAULT_STATE.settings.expiryWarningDays,
       ambientAnim: rawSettings.ambientAnim !== false,
       themeMode: themeRaw === 'light' || themeRaw === 'dark' || themeRaw === 'auto' ? themeRaw : 'auto',
       customBg: sanitizeAvatarDataUrl(rawSettings.customBg),
       recipeCategories: sanitizeRecipeCategories(rawSettings.recipeCategories),
       inventoryCategories: sanitizeInventoryCategories(rawSettings.inventoryCategories),
+      prepCategories: sanitizePrepCategories(rawSettings.prepCategories),
       printer: sanitizePrinterSettings(rawSettings.printer)
     }
   };
@@ -351,6 +357,11 @@ function saveState() {
   }
 }
 
+function getWarnMinutes() {
+  const m = Number(state.settings && state.settings.expiryWarningMinutes);
+  return Number.isFinite(m) && m >= 1 ? Math.round(m) : 60;
+}
+
 function getWarnDays() {
   const d = Number(state.settings && state.settings.expiryWarningDays);
   return Number.isFinite(d) && d >= 1 ? d : 2;
@@ -397,6 +408,24 @@ function getInventoryCategories() {
   return sanitizeInventoryCategories(state.settings && state.settings.inventoryCategories);
 }
 
+function sanitizePrepCategories(list) {
+  const raw = Array.isArray(list) ? list : DEFAULT_SOP_CATEGORIES;
+  const seen = new Set();
+  const out = [];
+  raw.forEach(item => {
+    const clean = String(item || '').trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  });
+  return out.length > 0 ? out : [...DEFAULT_SOP_CATEGORIES];
+}
+
+function getPrepCategories() {
+  return sanitizePrepCategories(state.settings && state.settings.prepCategories);
+}
+
 function copyTextToClipboard(text) {
   if (navigator.clipboard && window.isSecureContext) {
     return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
@@ -418,26 +447,6 @@ function fallbackCopy(text) {
     } catch (e) {}
     document.body.removeChild(ta);
     resolve();
-  });
-}
-
-function copyRestockList() {
-  const lowItems = state.inventory.filter(i => Number(i.qty) <= Number(i.minQty));
-  if (lowItems.length === 0) {
-    showToast('当前没有缺货原料，无需补货');
-    return;
-  }
-  const today = offsetDate(0);
-  const lines = [
-    `【茶铺管家 · 缺货补货清单】(${today})`,
-    `共 ${lowItems.length} 项待补货：`,
-    ...lowItems.map((i, idx) => {
-      const suggest = Math.max(1, Number(i.minQty) * 2 - Number(i.qty));
-      return `${idx + 1}. ${i.name}（${i.category}）：当前 ${i.qty}${i.unit} / 警戒 ${i.minQty}${i.unit}，建议补 ${suggest}${i.unit}`;
-    })
-  ];
-  copyTextToClipboard(lines.join('\n')).then(() => {
-    showToast(`已复制 ${lowItems.length} 项补货清单`);
   });
 }
 
@@ -517,6 +526,12 @@ function mergeImportState(current, incomingRaw) {
     if (!nextInvCats.includes(c)) nextInvCats.push(c);
   });
   next.settings.inventoryCategories = nextInvCats;
+
+  const nextPrepCats = sanitizePrepCategories(next.settings && next.settings.prepCategories);
+  cleanIn.settings.prepCategories.forEach(c => {
+    if (!nextPrepCats.includes(c)) nextPrepCats.push(c);
+  });
+  next.settings.prepCategories = nextPrepCats;
 
   return { state: next, added };
 }
@@ -636,10 +651,11 @@ function buildExpiryLabelContent(batch, printerInput) {
   const cfg = sanitizePrinterSettings(printerInput || getPrinterSettings());
   const name = escapeFeieXml((batch && batch.name) || '效期物品');
   const storage = escapeFeieXml((batch && batch.storage) || '冷藏');
-  const expiryDate = escapeFeieXml((batch && batch.expiryDate) || offsetDate(2));
+  const expInfo = getExpiryInfo(batch, getWarnMinutes());
+  const expiryDate = escapeFeieXml(expInfo.labelExpiry || (batch && batch.expiryDate) || offsetDate(2));
   const note = escapeFeieXml((batch && batch.note) || '');
   const storeName = escapeFeieXml((state.account && state.account.storeName) || '茶铺管家');
-  const nowStr = escapeFeieXml(offsetDate(0));
+  const nowStr = escapeFeieXml(formatDateTime(new Date()));
 
   const lines = [
     `<SIZE>${cfg.paperWidth},${cfg.paperHeight}</SIZE>`,
@@ -729,25 +745,24 @@ function buildLocalAiReply(rawQuestion) {
 
   // 1. 效期 / 临期 / 过期
   if (/(效期|过期|临期|到期|保质|快坏)/.test(low)) {
-    const warnDays = getWarnDays();
+    const warnMins = getWarnMinutes();
+    const warnLabel = formatWarnThreshold(warnMins);
     const expired = [];
     const soon = [];
     state.batches.forEach(b => {
-      const d = getDaysLeft(b.expiryDate);
-      if (d === null) return;
-      if (d < 0) expired.push(`${b.name}（已过期 ${Math.abs(d)} 天，${b.storage}）`);
-      else if (d === 0) soon.push(`${b.name}（今天到期，${b.storage}）`);
-      else if (d <= warnDays) soon.push(`${b.name}（剩 ${d} 天，${b.storage}）`);
+      const info = getExpiryInfo(b, warnMins);
+      if (info.status === 'expired') expired.push(`${b.name}（${info.badgeText}，${b.storage}）`);
+      else if (info.status === 'soon') soon.push(`${b.name}（${info.badgeText}，${b.storage}）`);
     });
     const parts = [];
     if (expired.length > 0) {
       parts.push(`已过期 ${expired.length} 项（请立即报废）：\n${expired.map(x => `• ${x}`).join('\n')}`);
     }
     if (soon.length > 0) {
-      parts.push(`临期（≤${warnDays}天）${soon.length} 项：\n${soon.map(x => `• ${x}`).join('\n')}`);
+      parts.push(`临期（≤${warnLabel}）${soon.length} 项：\n${soon.map(x => `• ${x}`).join('\n')}`);
     }
     if (parts.length === 0) {
-      return `当前共 ${state.batches.length} 条效期记录，暂时没有已过期或临期（≤${warnDays}天）的原料，状态良好。`;
+      return `当前共 ${state.batches.length} 条效期记录，暂时没有已过期或临期（≤${warnLabel}）的原料，状态良好。`;
     }
     return parts.join('\n\n');
   }
@@ -762,7 +777,7 @@ function buildLocalAiReply(rawQuestion) {
       const suggest = Math.max(1, Number(i.minQty) * 2 - Number(i.qty));
       return `• ${i.name}：剩 ${i.qty}${i.unit}（警戒 ${i.minQty}${i.unit}，建议补 ${suggest}${i.unit}）`;
     });
-    return `当前共有 ${lowItems.length} 项原料偏低需要补货：\n${lines.join('\n')}\n\n提示：去「仓库」页点击「一键复制缺货补货清单」可直接粘到微信发采购。`;
+    return `当前共有 ${lowItems.length} 项原料偏低需要补货：\n${lines.join('\n')}`;
   }
 
   // 3. 收藏配方
@@ -789,8 +804,8 @@ function buildLocalAiReply(rawQuestion) {
     const favCount = state.recipes.filter(r => Boolean(r.favorite)).length;
     const lowCount = state.inventory.filter(i => Number(i.qty) <= Number(i.minQty)).length;
     const alertCount = state.batches.filter(b => {
-      const d = getDaysLeft(b.expiryDate);
-      return d !== null && d <= getWarnDays();
+      const info = getExpiryInfo(b, getWarnMinutes());
+      return info.status === 'expired' || info.status === 'soon';
     }).length;
     return `当前门店数据总览：\n• 配方：${state.recipes.length} 款（收藏 ${favCount} 款）\n• 仓库原料：${state.inventory.length} 种（需补货 ${lowCount} 项）\n• 效期批次：${state.batches.length} 条（临期/过期 ${alertCount} 项）\n• 备料：${getSopDocs().length} 项`;
   }

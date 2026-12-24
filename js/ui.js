@@ -89,7 +89,7 @@ function escapeHtml(str) {
         : (activeTab === 'inventory'
           ? ['全部', '仅看缺货', ...getInventoryCategories()]
           : (activeTab === 'kb'
-            ? ['全部', ...DEFAULT_SOP_CATEGORIES]
+            ? ['全部', ...getPrepCategories()]
             : (FILTER_OPTIONS[activeTab] || ['全部'])));
       const current = filters[activeTab] || '全部';
       bar.innerHTML = options.map(opt => {
@@ -101,11 +101,11 @@ function escapeHtml(str) {
     
 
     function updateBadgesAndHeader() {
-      const warnDays = getWarnDays();
+      const warnMins = getWarnMinutes();
       const lowStockCount = state.inventory.filter(item => Number(item.qty) <= Number(item.minQty)).length;
       const alertExpiryCount = state.batches.filter(b => {
-        const d = getDaysLeft(b.expiryDate);
-        return d !== null && d <= warnDays;
+        const info = getExpiryInfo(b, warnMins);
+        return info.status === 'expired' || info.status === 'soon';
       }).length;
 
       const invBadge = document.getElementById('badge-inventory');
@@ -124,45 +124,33 @@ function escapeHtml(str) {
         expBadge.classList.add('hidden');
       }
 
-      const subtitle = document.getElementById('header-subtitle');
       const addBtn = document.getElementById('add-btn');
       const addBtnText = document.getElementById('add-btn-text');
-      const addBtnIcon = addBtn.querySelector('i');
+      const addBtnIcon = addBtn ? addBtn.querySelector('i') : null;
       const kbEntryBtn = document.getElementById('kb-entry-btn');
-      const clearAiBtn = document.getElementById('clear-ai-btn');
-      const logoIcon = document.getElementById('header-logo-icon');
 
       if (kbEntryBtn) kbEntryBtn.classList.toggle('hidden', activeTab !== 'recipes');
-      if (clearAiBtn) clearAiBtn.classList.toggle('hidden', activeTab !== 'ai' || aiMessages.length === 0);
-      if (logoIcon) logoIcon.setAttribute('data-lucide', activeTab === 'ai' ? 'sparkles' : (activeTab === 'kb' ? 'chef-hat' : 'cup-soda'));
 
-      if (activeTab === 'recipes') {
-        const favCount = state.recipes.filter(r => Boolean(r.favorite)).length;
-        subtitle.textContent = `奶茶配方 · 共 ${state.recipes.length} 款${favCount > 0 ? ` · 收藏 ${favCount}` : ''}`;
-        addBtnText.textContent = '新配方';
-        addBtn.classList.remove('hidden');
-        if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
-      } else if (activeTab === 'inventory') {
-        subtitle.textContent = `仓库原料 · 缺货预警 ${lowStockCount} 项`;
-        addBtnText.textContent = '新原料';
-        addBtn.classList.remove('hidden');
-        if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
-      } else if (activeTab === 'expiry') {
-        subtitle.textContent = `效期提醒 · 临期/过期 ${alertExpiryCount} 项`;
-        addBtnText.textContent = '记效期';
-        addBtn.classList.remove('hidden');
-        if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
-      } else if (activeTab === 'kb') {
-        subtitle.textContent = `备料 · 共 ${getSopDocs().length} 项`;
-        addBtnText.textContent = '新备料';
-        addBtn.classList.remove('hidden');
-        if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
-      } else if (activeTab === 'ai') {
-        subtitle.textContent = 'AI 助手 · 本地实时读取门店数据';
-        addBtn.classList.add('hidden');
-      } else {
-        subtitle.textContent = state.account.loggedIn ? `${state.account.storeName} · ${state.account.role}` : '未登录 · 点击卡片登录';
-        addBtn.classList.add('hidden');
+      if (addBtn && addBtnText) {
+        if (activeTab === 'recipes') {
+          addBtnText.textContent = '新配方';
+          addBtn.classList.remove('hidden');
+          if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
+        } else if (activeTab === 'inventory') {
+          addBtnText.textContent = '新原料';
+          addBtn.classList.remove('hidden');
+          if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
+        } else if (activeTab === 'expiry') {
+          addBtnText.textContent = '记效期';
+          addBtn.classList.remove('hidden');
+          if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
+        } else if (activeTab === 'kb') {
+          addBtnText.textContent = '新备料';
+          addBtn.classList.remove('hidden');
+          if (addBtnIcon) addBtnIcon.setAttribute('data-lucide', 'plus');
+        } else {
+          addBtn.classList.add('hidden');
+        }
       }
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
