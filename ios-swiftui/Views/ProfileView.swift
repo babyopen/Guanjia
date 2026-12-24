@@ -203,7 +203,7 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showPrinterSheet) {
             PrinterSettingsSheet(printer: $store.state.settings.printer) {
-                Task { await store.printTestLabel() }
+                await store.printTestLabel()
             }
             .presentationCornerRadius(32)
         }
@@ -450,9 +450,13 @@ struct AccountEditorSheet: View {
 }
 
 struct PrinterSettingsSheet: View {
+    @EnvironmentObject private var store: ShopStore
     @Environment(\.dismiss) private var dismiss
     @Binding var printer: PrinterSettings
-    let onTestPrint: () -> Void
+    let onTestPrint: () async -> (ok: Bool, message: String)
+
+    @State private var isTesting = false
+    @State private var testResult: (ok: Bool, message: String)? = nil
 
     var body: some View {
         NavigationStack {
@@ -461,36 +465,102 @@ struct PrinterSettingsSheet: View {
                     Toggle("启用标签打印", isOn: $printer.enabled)
                     TextField("API 地址", text: $printer.apiUrl)
                         .textInputAutocapitalization(.never)
-                    TextField("USER（账号）", text: $printer.user)
+                        .autocorrectionDisabled()
+                    HStack(spacing: 8) {
+                        Button("国际节点") {
+                            printer.apiUrl = "https://api.de.feieyun.com:443/Api/Open/"
+                        }
+                        .font(.caption.weight(.medium))
+                        .buttonStyle(.bordered)
+                        Button("国内节点") {
+                            printer.apiUrl = "https://api.feieyun.cn/Api/Open/"
+                        }
+                        .font(.caption.weight(.medium))
+                        .buttonStyle(.bordered)
+                    }
+                    TextField("USER（账号/邮箱）", text: $printer.user)
                         .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                     SecureField("UKEY（密钥）", text: $printer.ukey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                     TextField("SN（打印机编号）", text: $printer.sn)
                         .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                 }
 
                 Section("标签纸规格") {
-                    Stepper("纸宽：\(printer.paperWidth) mm", value: $printer.paperWidth, in: 20...100, step: 5)
-                    Stepper("纸高：\(printer.paperHeight) mm", value: $printer.paperHeight, in: 20...100, step: 5)
-                    Stepper("打印份数：\(printer.copies)", value: $printer.copies, in: 1...5)
+                    Stepper("纸宽：\(printer.paperWidth) mm", value: $printer.paperWidth, in: 20...120, step: 5)
+                    Stepper("纸高：\(printer.paperHeight) mm", value: $printer.paperHeight, in: 15...120, step: 5)
+                    Stepper("打印份数：\(printer.copies)", value: $printer.copies, in: 1...20)
                     Picker("方向", selection: $printer.direction) {
                         Text("正向（1）").tag(1)
                         Text("反向（0）").tag(0)
                     }
                 }
 
-                Section {
-                    Button("发送测试标签") {
-                        onTestPrint()
+                if let result = testResult {
+                    Section("检测结果") {
+                        Label(
+                            result.message,
+                            systemImage: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(result.ok ? .green : .red)
                     }
-                    .disabled(!printer.isConfigured)
+                }
+
+                Section {
+                    Button {
+                        runTest(isStatus: true)
+                    } label: {
+                        HStack {
+                            Label("测试连接（查询状态）", systemImage: "wifi")
+                            if isTesting {
+                                Spacer()
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(isTesting || !printer.isConfigured)
+
+                    Button {
+                        runTest(isStatus: false)
+                    } label: {
+                        Label("发送测试标签", systemImage: "printer")
+                    }
+                    .disabled(isTesting || !printer.isConfigured)
                 }
             }
             .navigationTitle("飞鹅云标签打印")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
+                    Button("完成") {
+                        trimFields()
+                        dismiss()
+                    }
                 }
+            }
+        }
+    }
+
+    private func trimFields() {
+        printer.apiUrl = printer.apiUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        printer.user = printer.user.trimmingCharacters(in: .whitespacesAndNewlines)
+        printer.ukey = printer.ukey.trimmingCharacters(in: .whitespacesAndNewlines)
+        printer.sn = printer.sn.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func runTest(isStatus: Bool) {
+        trimFields()
+        isTesting = true
+        testResult = nil
+        Task {
+            let res = isStatus ? await store.queryPrinterStatus() : await onTestPrint()
+            await MainActor.run {
+                testResult = res
+                isTesting = false
             }
         }
     }

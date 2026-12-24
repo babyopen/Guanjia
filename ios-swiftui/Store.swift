@@ -395,11 +395,21 @@ final class ShopStore: ObservableObject {
 
     // MARK: - 飞鹅云标签打印（SHA-1 签名 + 严格表单编码）
 
-    func printBatchLabel(_ batch: ExpiryBatch) async {
-        let printer = state.settings.printer
+    func queryPrinterStatus() async -> (ok: Bool, message: String) {
+        let p = trimmedPrinter(state.settings.printer)
+        guard p.isConfigured else {
+            return (false, "请先填写 USER、UKEY 和打印机 SN")
+        }
+        return await sendFeieyun(apiname: "Open_queryPrinterStatus", sn: p.sn, content: nil, times: nil, printer: p)
+    }
+
+    @discardableResult
+    func printBatchLabel(_ batch: ExpiryBatch) async -> (ok: Bool, message: String) {
+        let printer = trimmedPrinter(state.settings.printer)
         guard printer.isConfigured else {
-            showToast("请先在「我的 → 标签打印」配置飞鹅云参数", isError: true)
-            return
+            let msg = "请先在「我的 → 飞鹅云标签打印」填写 USER / UKEY / SN"
+            showToast(msg, isError: true)
+            return (false, msg)
         }
         let info = DateHelper.expiryInfo(for: batch, warnMinutes: state.settings.expiryWarningMinutes)
         let w = printer.paperWidth
@@ -410,79 +420,125 @@ final class ShopStore: ObservableObject {
         let safeExpiry = xmlEscape(info.labelExpiry)
         let safeNote = xmlEscape(batch.note)
         let storeName = xmlEscape(state.account.storeName)
+        let nowStr = xmlEscape(DateHelper.formatDateTime(Date()))
 
-        let content = """
-        <DIRECTION>\(dir)</DIRECTION>
-        <TEXT x="16" y="16" font="12" w="1" h="2" r="0">\(safeName)</TEXT>
-        <TEXT x="16" y="76" font="12" w="1" h="1" r="0">保存：\(safeStorage)</TEXT>
-        <TEXT x="16" y="112" font="12" w="1" h="1" r="0">到期：\(safeExpiry)</TEXT>
-        \(safeNote.isEmpty ? "" : "<TEXT x=\"16\" y=\"148\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">备注：\(safeNote)</TEXT>")
-        <TEXT x="16" y="190" font="12" w="1" h="1" r="0">\(storeName) · \(w)x\(h)mm</TEXT>
-        """
+        var lines = [
+            "<SIZE>\(w),\(h)</SIZE>",
+            "<DIRECTION>\(dir)</DIRECTION>",
+            "<TEXT x=\"16\" y=\"16\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">\(safeName)</TEXT>",
+            "<TEXT x=\"16\" y=\"56\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">保存：\(safeStorage)</TEXT>",
+            "<TEXT x=\"16\" y=\"92\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">到期：\(safeExpiry)</TEXT>",
+            "<TEXT x=\"16\" y=\"128\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">开封：\(nowStr)</TEXT>"
+        ]
+        if !safeNote.isEmpty {
+            lines.append("<TEXT x=\"16\" y=\"164\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">备注：\(String(safeNote.prefix(14)))</TEXT>")
+        } else {
+            lines.append("<TEXT x=\"16\" y=\"164\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">\(String(storeName.prefix(14)))</TEXT>")
+        }
 
-        await sendFeieyun(apiname: "Open_printLabelMsg", content: content, times: max(1, printer.copies))
+        let result = await sendFeieyun(
+            apiname: "Open_printLabelMsg",
+            sn: printer.sn,
+            content: lines.joined(separator: "\n"),
+            times: max(1, printer.copies),
+            printer: printer
+        )
+        showToast(result.message, isError: !result.ok)
+        return result
     }
 
-    func printTestLabel() async {
-        let printer = state.settings.printer
+    @discardableResult
+    func printTestLabel() async -> (ok: Bool, message: String) {
+        let printer = trimmedPrinter(state.settings.printer)
         guard printer.isConfigured else {
-            showToast("请先填写 USER / UKEY / SN", isError: true)
-            return
+            let msg = "请先填写 USER / UKEY / SN"
+            showToast(msg, isError: true)
+            return (false, msg)
         }
         let now = DateHelper.formatDateTime(Date())
-        let content = """
-        <DIRECTION>\(printer.direction)</DIRECTION>
-        <TEXT x="16" y="18" font="12" w="1" h="2" r="0">茶铺管家 测试贴</TEXT>
-        <TEXT x="16" y="80" font="12" w="1" h="1" r="0">门店：\(xmlEscape(state.account.storeName))</TEXT>
-        <TEXT x="16" y="116" font="12" w="1" h="1" r="0">时间：\(now)</TEXT>
-        <TEXT x="16" y="152" font="12" w="1" h="1" r="0">规格：\(printer.paperWidth)x\(printer.paperHeight)mm</TEXT>
-        """
-        await sendFeieyun(apiname: "Open_printLabelMsg", content: content, times: 1)
+        let lines = [
+            "<SIZE>\(printer.paperWidth),\(printer.paperHeight)</SIZE>",
+            "<DIRECTION>\(printer.direction)</DIRECTION>",
+            "<TEXT x=\"16\" y=\"16\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">茶铺管家 测试贴</TEXT>",
+            "<TEXT x=\"16\" y=\"56\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">门店：\(xmlEscape(state.account.storeName))</TEXT>",
+            "<TEXT x=\"16\" y=\"92\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">时间：\(now)</TEXT>",
+            "<TEXT x=\"16\" y=\"128\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">规格：\(printer.paperWidth)x\(printer.paperHeight)mm</TEXT>"
+        ]
+        let result = await sendFeieyun(
+            apiname: "Open_printLabelMsg",
+            sn: printer.sn,
+            content: lines.joined(separator: "\n"),
+            times: 1,
+            printer: printer
+        )
+        showToast(result.message, isError: !result.ok)
+        return result
     }
 
-    private func sendFeieyun(apiname: String, content: String, times: Int) async {
-        let printer = state.settings.printer
-        guard let url = URL(string: printer.apiUrl.trimmingCharacters(in: .whitespaces)) else {
-            showToast("打印机 API 地址无效", isError: true)
-            return
+    private func trimmedPrinter(_ p: PrinterSettings) -> PrinterSettings {
+        var copy = p
+        copy.apiUrl = p.apiUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        copy.user = p.user.trimmingCharacters(in: .whitespacesAndNewlines)
+        copy.ukey = p.ukey.trimmingCharacters(in: .whitespacesAndNewlines)
+        copy.sn = p.sn.trimmingCharacters(in: .whitespacesAndNewlines)
+        return copy
+    }
+
+    private func sendFeieyun(
+        apiname: String,
+        sn: String,
+        content: String?,
+        times: Int?,
+        printer: PrinterSettings
+    ) async -> (ok: Bool, message: String) {
+        guard let url = URL(string: printer.apiUrl) else {
+            return (false, "打印机 API 地址无效：\(printer.apiUrl)")
         }
         let stime = String(Int(Date().timeIntervalSince1970))
         let rawSig = printer.user + printer.ukey + stime
         let sig = Insecure.SHA1.hash(data: Data(rawSig.utf8)).map { String(format: "%02x", $0) }.joined()
 
-        let pairs: [(String, String)] = [
+        var pairs: [(String, String)] = [
             ("user", printer.user),
             ("stime", stime),
             ("sig", sig),
             ("apiname", apiname),
-            ("sn", printer.sn),
-            ("content", content),
-            ("times", String(times))
+            ("sn", sn)
         ]
+        if let content { pairs.append(("content", content)) }
+        if let times { pairs.append(("times", String(times))) }
+
         let formBody = pairs
             .map { "\(formEncode($0.0))=\(formEncode($0.1))" }
             .joined(separator: "&")
 
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
+        req.timeoutInterval = 12
         req.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
         req.httpBody = formBody.data(using: .utf8)
 
         do {
-            let (data, _) = try await URLSession.shared.data(for: req)
+            let (data, response) = try await URLSession.shared.data(for: req)
+            let httpStatus = (response as? HTTPURLResponse)?.statusCode ?? 0
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let ret = obj["ret"] as? Int {
+                let msg = (obj["msg"] as? String) ?? ""
+                let respData = (obj["data"] as? String) ?? ""
                 if ret == 0 {
-                    showToast("已发送打印任务到飞鹅云")
+                    if apiname == "Open_queryPrinterStatus" {
+                        return (true, respData.isEmpty ? "连接正常（返回 ok）" : "连接正常：\(respData)")
+                    }
+                    return (true, "已发送打印任务到飞鹅云")
                 } else {
-                    let msg = obj["msg"] as? String ?? "错误码 \(ret)"
-                    showToast("打印失败：\(msg)", isError: true)
+                    return (false, "飞鹅云返回错误（ret=\(ret)）：\(msg.isEmpty ? "请检查 USER/UKEY/SN 与 API 节点" : msg)")
                 }
             } else {
-                showToast("已提交打印请求")
+                let rawText = String(data: data, encoding: .utf8) ?? ""
+                return (false, "接口响应异常（HTTP \(httpStatus)）：\(String(rawText.prefix(80)))")
             }
         } catch {
-            showToast("网络请求失败：\(error.localizedDescription)", isError: true)
+            return (false, "网络请求失败：\(error.localizedDescription)")
         }
     }
 
