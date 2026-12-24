@@ -23,6 +23,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Resolve version & auto build number
+        id: version
+        run: |
+          APP_VERSION=$(grep -oE "APP_VERSION\s*=\s*'[^']+'" js/data.js | head -n 1 | sed -E "s/.*'([^']+)'.*/\1/")
+          if [ -z "$APP_VERSION" ]; then APP_VERSION="3.16"; fi
+          BUILD_NUMBER="${{ github.run_number }}"
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Resolved Android version: $APP_VERSION (versionCode $BUILD_NUMBER)"
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -46,6 +56,21 @@ jobs:
           node scripts/ensure-capacitor-android.mjs
           npx cap sync android
 
+      - name: Apply auto-incrementing versionCode & versionName
+        env:
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+        run: |
+          node - << 'EOF'
+          const fs = require('node:fs');
+          const gradlePath = 'capacitor-android/app/build.gradle';
+          let txt = fs.readFileSync(gradlePath, 'utf8');
+          txt = txt.replace(/versionCode\s+\d+/, `versionCode ${process.env.BUILD_NUMBER}`);
+          txt = txt.replace(/versionName\s+"[^"]+"/, `versionName "${process.env.APP_VERSION}"`);
+          fs.writeFileSync(gradlePath, txt, 'utf8');
+          console.log(`Updated ${gradlePath}: versionName="${process.env.APP_VERSION}", versionCode=${process.env.BUILD_NUMBER}`);
+          EOF
+
       - name: Make Gradle wrapper executable & build debug APK
         working-directory: capacitor-android
         run: |
@@ -55,12 +80,12 @@ jobs:
       - name: Rename APK output
         run: |
           mkdir -p artifacts
-          cp capacitor-android/app/build/outputs/apk/debug/app-debug.apk artifacts/ChapuGuanjia-debug.apk
+          cp capacitor-android/app/build/outputs/apk/debug/app-debug.apk "artifacts/ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug.apk"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ChapuGuanjia-Android-debug-apk
-          path: artifacts/ChapuGuanjia-debug.apk
+          name: ChapuGuanjia-Android-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug-apk
+          path: artifacts/ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug.apk
           if-no-files-found: error
           retention-days: 30
