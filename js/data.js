@@ -13,7 +13,7 @@ const STORAGE_KEY = 'milktea_manager_v1';
 
 const BG_STORAGE_KEY = 'milktea_manager_bg_v1';
 
-const APP_VERSION = '3.10';
+const APP_VERSION = '3.11';
 
 const APP_BUILD_DATE = '2026-12-24';
 
@@ -171,7 +171,18 @@ const DEFAULT_STATE = {
     themeMode: 'auto',
     customBg: '',
     recipeCategories: ['奶茶系列', '鲜奶系列', '果茶系列', '纯茶奶盖', '季节限定'],
-    inventoryCategories: ['乳制品', '茶叶', '小料', '果酱', '包材', '糖浆']
+    inventoryCategories: ['乳制品', '茶叶', '小料', '果酱', '包材', '糖浆'],
+    printer: {
+      enabled: false,
+      apiUrl: 'https://api.de.feieyun.com:443/Api/Open/',
+      user: '',
+      ukey: '',
+      sn: '',
+      paperWidth: 40,
+      paperHeight: 30,
+      direction: 1,
+      copies: 1
+    }
   }
 };
 

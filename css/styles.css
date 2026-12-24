@@ -716,9 +716,10 @@ html, body {
     #view-profile > :nth-child(2) { order: 2; }
     #view-profile > .profile-group-general { order: 3; }
     #view-profile > .profile-group-category { order: 4; }
-    #view-profile > .profile-group-data { order: 5; }
-    #view-profile > .profile-group-about { order: 6; }
-    #view-profile > .profile-hint-note { order: 7; }
+    #view-profile > .profile-group-printer { order: 5; }
+    #view-profile > .profile-group-data { order: 6; }
+    #view-profile > .profile-group-about { order: 7; }
+    #view-profile > .profile-hint-note { order: 8; }
 
     /* ========== 全端响应式布局（手机 / 平板 / 电脑） ========== */
     .app-shell {
@@ -881,14 +882,19 @@ html, body {
         grid-row: 3;
       }
 
-      #view-profile > .profile-group-about {
+      #view-profile > .profile-group-printer {
         grid-column: 1 / -1;
         grid-row: 4;
       }
 
-      #view-profile > .profile-hint-note {
+      #view-profile > .profile-group-about {
         grid-column: 1 / -1;
         grid-row: 5;
+      }
+
+      #view-profile > .profile-hint-note {
+        grid-column: 1 / -1;
+        grid-row: 6;
         text-align: center;
         padding-top: 4px;
       }

@@ -389,6 +389,9 @@ function escapeHtml(str) {
             <div class="flex items-center justify-between gap-2 pt-2.5 border-t relative z-10" style="border-color: rgba(255, 255, 255, 0.62);">
               <p class="text-[12px] truncate min-w-0 flex-1" style="color: var(--muted);">${escapeHtml(b.note || '无备注')}</p>
               <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-action="print-expiry" data-id="${escapeHtml(b.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 text-[12px] font-semibold px-2.5 py-1.5 rounded-full" style="color: var(--accent-deep);">
+                  <i data-lucide="printer" class="w-3.5 h-3.5"></i> 打印
+                </button>
                 <button type="button" data-action="edit-expiry" data-id="${escapeHtml(b.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 text-[12px] font-semibold px-2.5 py-1.5 rounded-full" style="color: var(--accent-deep);">
                   <i data-lucide="pencil" class="w-3.5 h-3.5"></i> 编辑
                 </button>
@@ -572,6 +575,35 @@ function escapeHtml(str) {
         </div>
       `;
 
+      const printerCfg = getPrinterSettings();
+      const printerReady = Boolean(printerCfg.user && printerCfg.ukey && printerCfg.sn);
+      const printerSubtitle = printerReady
+        ? `SN ${escapeHtml(printerCfg.sn)} · ${escapeHtml(printerCfg.paperWidth)}×${escapeHtml(printerCfg.paperHeight)}mm · 默认 ${escapeHtml(printerCfg.copies)} 份`
+        : '未配置飞鹅云标签打印机，点击绑定 USER / UKEY / SN';
+
+      const printerGroup = `
+        <div class="profile-group-printer space-y-1.5">
+          <p class="profile-section-title">打印与设备</p>
+          <div class="card glass overflow-hidden">
+            <button type="button" data-action="open-printer-settings" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(254, 243, 199, 0.88); color: #B45309;">
+                  <i data-lucide="printer" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">飞鹅标签打印机</p>
+                  <p class="text-[11.5px] truncate" style="color: var(--muted);">${printerSubtitle}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="glass-chip px-2 py-0.5 rounded-full text-[11px] font-semibold" style="color: ${printerReady ? '#1E7A50' : 'var(--muted)'};">${printerReady ? '已配置' : '未配置'}</span>
+                <i data-lucide="chevron-right" class="w-4 h-4" style="color: var(--muted);"></i>
+              </div>
+            </button>
+          </div>
+        </div>
+      `;
+
       const dataSettingsGroup = `
         <div class="profile-group-data space-y-1.5">
           <p class="profile-section-title">数据管理</p>
@@ -657,7 +689,7 @@ function escapeHtml(str) {
         </p>
       `;
 
-      container.innerHTML = accountCard + statsCard + generalSettingsGroup + categorySettingsGroup + dataSettingsGroup + aboutGroup + profileHintNote;
+      container.innerHTML = accountCard + statsCard + generalSettingsGroup + categorySettingsGroup + printerGroup + dataSettingsGroup + aboutGroup + profileHintNote;
 
       const themeSelect = document.getElementById('setting-theme-mode');
       if (themeSelect) {
@@ -1090,6 +1122,97 @@ function escapeHtml(str) {
           <p>• 为删除、退出、重置与导入覆盖补充二次确认弹窗</p>
         </div>
         <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">知道了</button>
+      `;
+      showModal();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function readDraftPrinterFromForm() {
+      const form = document.getElementById('modal-form');
+      if (!form) return getPrinterSettings();
+      const fd = new FormData(form);
+      return sanitizePrinterSettings({
+        enabled: true,
+        apiUrl: fd.get('apiUrl'),
+        user: fd.get('user'),
+        ukey: fd.get('ukey'),
+        sn: fd.get('sn'),
+        paperWidth: fd.get('paperWidth'),
+        paperHeight: fd.get('paperHeight'),
+        direction: fd.get('direction'),
+        copies: fd.get('copies')
+      });
+    }
+
+    function openPrinterSettingsModal() {
+      const title = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      if (!title || !form) return;
+      const cfg = getPrinterSettings();
+
+      form.dataset.mode = 'printer-settings';
+      delete form.dataset.editId;
+      title.textContent = '飞鹅标签打印机';
+      form.innerHTML = `
+        <div class="variant-editor-card space-y-1 text-[12px] leading-relaxed" style="color: var(--muted);">
+          <p class="font-semibold" style="color: var(--ink);">效期贴打印说明（Open_printLabelMsg）</p>
+          <p>参数仅保存在当前浏览器本地，不会上传到第三方。纯网页直接请求飞鹅接口可能触发 CORS 跨域限制，如遇报错可在下方填写代理网关地址，或打包为 App 后使用。</p>
+        </div>
+        <div>
+          <label class="field-label">接口地址（支持代理网关）</label>
+          <input name="apiUrl" type="url" required value="${escapeHtml(cfg.apiUrl)}" placeholder="https://api.de.feieyun.com:443/Api/Open/" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">飞鹅开发者 USER *</label>
+          <input name="user" required value="${escapeHtml(cfg.user)}" placeholder="飞鹅云后台注册邮箱/用户名" autocomplete="off" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">飞鹅开发者 UKEY *</label>
+          <input name="ukey" type="password" required value="${escapeHtml(cfg.ukey)}" placeholder="飞鹅云后台获取的 UKEY" autocomplete="off" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">打印机编号 SN *</label>
+          <input name="sn" required value="${escapeHtml(cfg.sn)}" placeholder="例如：921500001" autocomplete="off" class="glass-input w-full" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="field-label">标签宽度 (mm)</label>
+            <input name="paperWidth" type="number" min="20" max="120" step="1" required value="${escapeHtml(cfg.paperWidth)}" class="glass-input w-full" />
+          </div>
+          <div>
+            <label class="field-label">标签高度 (mm)</label>
+            <input name="paperHeight" type="number" min="15" max="120" step="1" required value="${escapeHtml(cfg.paperHeight)}" class="glass-input w-full" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="field-label">出纸方向</label>
+            ${renderSelectShell({
+              name: 'direction',
+              selected: String(cfg.direction),
+              options: [
+                { value: '1', label: '正向出纸' },
+                { value: '0', label: '反向出纸' }
+              ]
+            })}
+          </div>
+          <div>
+            <label class="field-label">默认打印份数</label>
+            <input name="copies" type="number" min="1" max="20" step="1" required value="${escapeHtml(cfg.copies)}" class="glass-input w-full" />
+          </div>
+        </div>
+        <div id="printer-test-result" class="hidden variant-editor-card text-[12.5px] leading-relaxed"></div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" data-action="test-printer-status" class="btn-tap glass-chip py-2.5 rounded-full text-[13px] font-semibold inline-flex items-center justify-center gap-1" style="color: var(--accent-deep);">
+            <i data-lucide="wifi" class="w-3.5 h-3.5"></i> 测试连接
+          </button>
+          <button type="button" data-action="test-printer-label" class="btn-tap glass-chip py-2.5 rounded-full text-[13px] font-semibold inline-flex items-center justify-center gap-1" style="color: var(--ink);">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i> 打印测试贴
+          </button>
+        </div>
+        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">保存配置</button>
       `;
       showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -1678,6 +1801,44 @@ function escapeHtml(str) {
             doRemove();
           }
         }
+      } else if (action === 'test-printer-status') {
+        const draft = readDraftPrinterFromForm();
+        const box = document.getElementById('printer-test-result');
+        if (box) {
+          box.classList.remove('hidden');
+          box.style.color = 'var(--muted)';
+          box.textContent = '正在查询打印机状态...';
+        }
+        queryFeiePrinterStatus(draft).then((res) => {
+          if (box) {
+            box.classList.remove('hidden');
+            box.style.color = res.ok ? '#1E7A50' : '#C81E1E';
+            box.textContent = res.ok ? `连接成功：${String(res.data || '在线')}` : `查询失败：${res.msg}`;
+          }
+          showToast(res.ok ? '打印机状态查询成功' : res.msg);
+        });
+      } else if (action === 'test-printer-label') {
+        const draft = readDraftPrinterFromForm();
+        const box = document.getElementById('printer-test-result');
+        if (box) {
+          box.classList.remove('hidden');
+          box.style.color = 'var(--muted)';
+          box.textContent = '正在发送测试效期贴...';
+        }
+        const sampleBatch = {
+          name: '测试效期贴 · 椰乳',
+          storage: '冷藏',
+          expiryDate: offsetDate(2),
+          note: '茶铺管家测试'
+        };
+        printExpiryLabel(sampleBatch, draft, 1).then((res) => {
+          if (box) {
+            box.classList.remove('hidden');
+            box.style.color = res.ok ? '#1E7A50' : '#C81E1E';
+            box.textContent = res.ok ? `已下发测试打印（单号：${String(res.data || 'ok')}）` : `打印失败：${res.msg}`;
+          }
+          showToast(res.ok ? '已发送测试效期贴' : res.msg);
+        });
       }
     });
 
@@ -1716,6 +1877,15 @@ function escapeHtml(str) {
 
       if (mode === 'check-update') {
         closeModal();
+        return;
+      }
+
+      if (mode === 'printer-settings') {
+        state.settings.printer = readDraftPrinterFromForm();
+        saveState();
+        closeModal();
+        render();
+        showToast('飞鹅打印机配置已保存');
         return;
       }
 
@@ -1960,6 +2130,21 @@ function escapeHtml(str) {
         openResetConfirmModal();
       } else if (action === 'check-update') {
         openCheckUpdateModal();
+      } else if (action === 'open-printer-settings') {
+        openPrinterSettingsModal();
+      } else if (action === 'print-expiry') {
+        const target = state.batches.find(b => b.id === id);
+        if (!target) return;
+        const cfg = getPrinterSettings();
+        if (!cfg.user || !cfg.ukey || !cfg.sn) {
+          showToast('请先配置飞鹅打印机');
+          openPrinterSettingsModal();
+          return;
+        }
+        showToast(`正在打印「${target.name}」...`);
+        printExpiryLabel(target, cfg, cfg.copies).then((res) => {
+          showToast(res.ok ? `已发送打印（${cfg.copies} 份）` : `打印失败：${res.msg}`);
+        });
       } else if (action === 'remove-batch') {
         const target = state.batches.find(b => b.id === id);
         openConfirmDialog({
