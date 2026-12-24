@@ -105,10 +105,17 @@ html, body {
     }
 
     .card {
-      border-radius: 24px;
+      border-radius: 22px;
       position: relative;
       overflow: hidden;
       transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+
+    /* HIG Liquid Glass 分层规范：正文卡片置于内容层，去掉重模糊以突出顶栏/底栏控制层 */
+    .card.glass {
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0.64) 100%);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
 
     .card::before {
@@ -143,16 +150,107 @@ html, body {
     }
 
     .glass-input {
-      background: rgba(255, 255, 255, 0.56);
+      background-color: rgba(255, 255, 255, 0.56);
       border: 1px solid rgba(255, 255, 255, 0.8);
       box-shadow: inset 0 1px 2px rgba(92, 56, 30, 0.06);
-      transition: all 0.18s ease;
+      transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
     .glass-input:focus {
       outline: none;
-      background: rgba(255, 255, 255, 0.86);
+      background-color: rgba(255, 255, 255, 0.86);
       border-color: rgba(200, 109, 45, 0.55);
       box-shadow: 0 0 0 4px rgba(200, 109, 45, 0.14);
+    }
+
+    /* 自绘液态玻璃下拉容器：彻底避免 Safari/WKWebView 原生 select 偏小及双箭头问题 */
+    .select-shell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      box-sizing: border-box;
+      height: 44px;
+      min-height: 44px;
+      padding: 0 12px 0 14px;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+    .select-shell:focus-within {
+      background-color: rgba(255, 255, 255, 0.86);
+      border-color: rgba(200, 109, 45, 0.55);
+      box-shadow: 0 0 0 4px rgba(200, 109, 45, 0.14);
+    }
+    .select-shell-label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 14px;
+      line-height: 1.25;
+      color: var(--ink);
+      pointer-events: none;
+    }
+    .select-shell-chevron {
+      flex-shrink: 0;
+      width: 15px;
+      height: 15px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .select-shell > select {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      margin: 0;
+      border: 0;
+      font-size: 16px;
+    }
+    .select-shell.is-compact {
+      width: auto;
+      min-width: 112px;
+      height: 36px;
+      min-height: 36px;
+      padding: 0 10px 0 12px;
+      border-radius: 12px;
+      flex-shrink: 0;
+    }
+    .select-shell.is-compact .select-shell-label {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* 弹窗内单行输入框、日期框与下拉框严格等高、等圆角对齐 */
+    #modal-form input.glass-input {
+      box-sizing: border-box;
+      width: 100%;
+      height: 44px;
+      min-height: 44px;
+      margin: 0;
+      padding: 0 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 42px;
+      vertical-align: middle;
+    }
+    #modal-form input.glass-input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: flex;
+      align-items: center;
+      line-height: 1.25;
+    }
+    #modal-form .field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--muted);
     }
 
     /* 悬浮胶囊底部导航栏（iOS 27 Liquid Glass 标志性设计） */
@@ -303,16 +401,69 @@ html, body {
 
     .modal-backdrop {
       background: rgba(34, 24, 18, 0.28);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0;
+      transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-backdrop.is-open {
+      opacity: 1;
+    }
+    .modal-backdrop.is-closing {
+      opacity: 0;
+      transition-duration: 0.2s;
+      transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
     }
 
     .sheet-anim {
-      animation: sheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      opacity: 0;
+      transform: translateY(34px) scale(0.96);
+      will-change: transform, opacity;
     }
-    @keyframes sheetUp {
-      from { opacity: 0; transform: translateY(24px) scale(0.98); }
+    .modal-backdrop.is-open .sheet-anim {
+      animation: sheetEnterMobile 0.36s cubic-bezier(0.22, 1.08, 0.36, 1) forwards;
+    }
+    .modal-backdrop.is-closing .sheet-anim {
+      animation: sheetExitMobile 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+    }
+    @keyframes sheetEnterMobile {
+      from { opacity: 0; transform: translateY(34px) scale(0.96); }
       to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes sheetExitMobile {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(26px) scale(0.97); }
+    }
+
+    @media (min-width: 640px) {
+      .sheet-anim {
+        transform: translateY(16px) scale(0.93);
+      }
+      .modal-backdrop.is-open .sheet-anim {
+        animation: sheetEnterDesktop 0.34s cubic-bezier(0.22, 1.08, 0.36, 1) forwards;
+      }
+      .modal-backdrop.is-closing .sheet-anim {
+        animation: sheetExitDesktop 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
+      }
+    }
+    @keyframes sheetEnterDesktop {
+      from { opacity: 0; transform: translateY(16px) scale(0.93); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes sheetExitDesktop {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(10px) scale(0.96); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .modal-backdrop,
+      .modal-backdrop.is-open .sheet-anim,
+      .modal-backdrop.is-closing .sheet-anim {
+        animation: none !important;
+        transition: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
     }
 
     @media (min-width: 520px) {
@@ -369,16 +520,22 @@ html, body {
     }
 
     html[data-theme="dark"] .glass-input {
-      background: rgba(255, 255, 255, 0.08);
+      background-color: rgba(255, 255, 255, 0.08);
       border-color: rgba(255, 255, 255, 0.18);
       color: var(--ink);
       box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
     }
     html[data-theme="dark"] .glass-input::placeholder {
-      color: rgba(245, 236, 228, 0.44);
+      color: rgba(245, 236, 228, 0.58);
     }
-    html[data-theme="dark"] .glass-input:focus {
-      background: rgba(255, 255, 255, 0.14);
+    html[data-theme="dark"] .card.glass {
+      background: linear-gradient(155deg, rgba(44, 35, 30, 0.84) 0%, rgba(30, 24, 20, 0.76) 100%);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    html[data-theme="dark"] .glass-input:focus,
+    html[data-theme="dark"] .select-shell:focus-within {
+      background-color: rgba(255, 255, 255, 0.14);
       border-color: rgba(224, 138, 72, 0.65);
       box-shadow: 0 0 0 4px rgba(224, 138, 72, 0.18);
     }
@@ -489,9 +646,9 @@ html, body {
       border-color: rgba(255, 255, 255, 0.28);
     }
     .variant-editor-card {
-      background: rgba(255, 255, 255, 0.42);
-      border: 1px solid rgba(255, 255, 255, 0.66);
-      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: 16px;
       padding: 12px;
     }
     html[data-theme="dark"] .variant-editor-card {
@@ -506,11 +663,6 @@ html, body {
       letter-spacing: 0.02em;
       padding: 0 8px;
       color: var(--muted);
-    }
-
-    .settings-select {
-      min-width: 108px;
-      padding: 7px 12px;
     }
 
     #view-profile:not(.hidden) {
@@ -706,5 +858,100 @@ html, body {
 
       #modal > div {
         max-width: 600px !important;
+      }
+    }
+
+    /* ========== 系统无障碍降级适配（HIG：降低透明度 / 增强对比度） ========== */
+    @media (prefers-reduced-transparency: reduce) {
+      .glass,
+      .glass-strong,
+      .card.glass,
+      .glass-chip,
+      .filter-pill,
+      .modal-backdrop {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+      .glass,
+      .glass-strong,
+      .card.glass {
+        background: #FFFBF7 !important;
+      }
+      .modal-backdrop {
+        background: rgba(34, 24, 18, 0.56) !important;
+      }
+      html[data-theme="dark"] .glass,
+      html[data-theme="dark"] .glass-strong,
+      html[data-theme="dark"] .card.glass {
+        background: #221B17 !important;
+      }
+      html[data-theme="dark"] .modal-backdrop {
+        background: rgba(0, 0, 0, 0.72) !important;
+      }
+    }
+
+    @media (prefers-contrast: more) {
+      :root {
+        --muted: rgba(38, 26, 18, 0.86);
+        --glass-border: rgba(92, 56, 30, 0.34);
+      }
+      html[data-theme="dark"] {
+        --muted: rgba(245, 236, 228, 0.88);
+        --glass-border: rgba(255, 255, 255, 0.42);
+      }
+      .glass-input,
+      .select-shell {
+        border-color: rgba(92, 56, 30, 0.42) !important;
+      }
+      html[data-theme="dark"] .glass-input,
+      html[data-theme="dark"] .select-shell {
+        border-color: rgba(255, 255, 255, 0.48) !important;
+      }
+    }
+
+    /* ========== 敏感操作二次确认弹窗（Liquid Glass Alert） ========== */
+    .confirm-card-anim {
+      opacity: 0;
+      transform: scale(0.92) translateY(10px);
+      will-change: transform, opacity;
+    }
+    .modal-backdrop.is-open .confirm-card-anim {
+      animation: confirmPopIn 0.28s cubic-bezier(0.22, 1.12, 0.36, 1) forwards;
+    }
+    .modal-backdrop.is-closing .confirm-card-anim {
+      animation: confirmPopOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards;
+    }
+    @keyframes confirmPopIn {
+      from { opacity: 0; transform: scale(0.92) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes confirmPopOut {
+      from { opacity: 1; transform: scale(1) translateY(0); }
+      to { opacity: 0; transform: scale(0.95) translateY(6px); }
+    }
+    .confirm-icon-badge {
+      background: rgba(254, 226, 226, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      color: #C81E1E;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+    html[data-theme="dark"] .confirm-icon-badge {
+      background: rgba(220, 38, 38, 0.22);
+      border-color: rgba(248, 113, 113, 0.32);
+      color: #FCA5A5;
+    }
+    .confirm-danger-btn {
+      background: linear-gradient(135deg, #F05252 0%, #C81E1E 100%);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.42),
+        0 8px 18px -6px rgba(200, 30, 30, 0.48);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .modal-backdrop.is-open .confirm-card-anim,
+      .modal-backdrop.is-closing .confirm-card-anim {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
       }
     }

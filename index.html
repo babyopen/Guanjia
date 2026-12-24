@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="茶铺管家" />
@@ -11,7 +11,7 @@
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./css/tokens.css" />
-  <link rel="stylesheet" href="./css/styles.css" />
+  <link rel="stylesheet" href="./css/styles.css?v=3.5" />
 
   <!-- UI 工具库（打包离线 App 时可改为本地引入） -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -102,7 +102,7 @@
 
   <!-- 液态玻璃弹窗表单 -->
   <div id="modal" class="fixed inset-0 z-40 hidden modal-backdrop flex items-end sm:items-center justify-center p-2.5 sm:p-4">
-    <div class="glass-strong sheet-anim w-full max-w-[460px] rounded-[28px] max-h-[86vh] flex flex-col overflow-hidden">
+    <div class="glass-strong sheet-anim w-full max-w-[460px] rounded-[32px] max-h-[86vh] flex flex-col overflow-hidden">
       <div class="flex justify-center pt-2.5 pb-1 sm:hidden">
         <div class="w-9 h-1 rounded-full" style="background: rgba(45, 30, 23, 0.18);"></div>
       </div>
@@ -112,16 +112,33 @@
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <form id="modal-form" class="p-5 space-y-3.5 overflow-y-auto"></form>
+      <form id="modal-form" class="p-4 sm:p-5 space-y-3.5 overflow-y-auto"></form>
+    </div>
+  </div>
+
+  <!-- 敏感操作二次确认弹窗（层级高于编辑弹窗，取消时不丢失未保存表单） -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-5" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <div class="glass-strong confirm-card-anim w-full max-w-[340px] rounded-[28px] p-5 text-center space-y-4">
+      <div class="confirm-icon-badge w-12 h-12 mx-auto rounded-full flex items-center justify-center">
+        <i id="confirm-icon" data-lucide="alert-triangle" class="w-5 h-5"></i>
+      </div>
+      <div class="space-y-1.5">
+        <h3 id="confirm-title" class="text-[17px] font-bold tracking-tight">确认操作</h3>
+        <p id="confirm-message" class="text-[13.5px] leading-relaxed" style="color: var(--muted);">确定要继续吗？</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="confirm-cancel-btn" type="button" class="btn-tap glass-chip py-2.5 rounded-full text-[14px] font-semibold">取消</button>
+        <button id="confirm-ok-btn" type="button" class="btn-tap confirm-danger-btn py-2.5 rounded-full text-[14px] font-bold text-white">确认</button>
+      </div>
     </div>
   </div>
 
   <!-- 液态玻璃轻提示 Toast -->
-  <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 hidden toast-anim px-4 py-2 rounded-full text-[13px] font-semibold text-white" style="background: rgba(30, 23, 19, 0.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.22); box-shadow: 0 10px 24px rgba(0,0,0,0.18);"></div>
+  <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] hidden toast-anim px-4 py-2 rounded-full text-[13px] font-semibold text-white" style="background: rgba(30, 23, 19, 0.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.22); box-shadow: 0 10px 24px rgba(0,0,0,0.18);"></div>
 
   <!-- 按职责拆分的 JS 模块：数据模型 -> 状态存储 -> 界面逻辑 -->
-  <script src="./js/data.js"></script>
-  <script src="./js/store.js"></script>
-  <script src="./js/app.js"></script>
+  <script src="./js/data.js?v=3.4"></script>
+  <script src="./js/store.js?v=3.4"></script>
+  <script src="./js/app.js?v=3.5"></script>
 </body>
 </html>

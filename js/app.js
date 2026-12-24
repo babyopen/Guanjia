@@ -14,6 +14,36 @@ function escapeHtml(str) {
         .replace(/'/g, '&#39;');
     }
 
+    function renderSelectShell({ id = '', name = '', options = [], selected = '', compact = false } = {}) {
+      const safeSelected = String(selected ?? '');
+      const match = options.find(opt => {
+        const val = typeof opt === 'object' ? String(opt.value) : String(opt);
+        return val === safeSelected;
+      }) || options[0];
+      const currentLabel = match
+        ? (typeof match === 'object' ? match.label : match)
+        : '';
+      const optsHtml = options.map(opt => {
+        const val = typeof opt === 'object' ? String(opt.value) : String(opt);
+        const label = typeof opt === 'object' ? opt.label : opt;
+        return `<option value="${escapeHtml(val)}"${val === safeSelected ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+      }).join('');
+      const idAttr = id ? ` id="${escapeHtml(id)}"` : '';
+      const nameAttr = name ? ` name="${escapeHtml(name)}"` : '';
+      return `<div class="glass-input select-shell${compact ? ' is-compact' : ''}"><span class="select-shell-label">${escapeHtml(currentLabel)}</span><svg class="select-shell-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select${idAttr}${nameAttr}>${optsHtml}</select></div>`;
+    }
+
+    document.addEventListener('change', (e) => {
+      const sel = e.target;
+      if (sel && sel.tagName === 'SELECT' && sel.parentElement && sel.parentElement.classList.contains('select-shell')) {
+        const labelEl = sel.parentElement.querySelector('.select-shell-label');
+        const chosen = sel.options[sel.selectedIndex];
+        if (labelEl && chosen) {
+          labelEl.textContent = chosen.textContent;
+        }
+      }
+    });
+
     let draftAvatar = '';
 
     function sanitizeAvatarUrl(src) {
@@ -70,7 +100,10 @@ function escapeHtml(str) {
     function updateBadgesAndHeader() {
       const warnDays = getWarnDays();
       const lowStockCount = state.inventory.filter(item => Number(item.qty) <= Number(item.minQty)).length;
-      const alertExpiryCount = state.batches.filter(b => getDaysLeft(b.expiryDate) <= warnDays).length;
+      const alertExpiryCount = state.batches.filter(b => {
+        const d = getDaysLeft(b.expiryDate);
+        return d !== null && d <= warnDays;
+      }).length;
 
       const invBadge = document.getElementById('badge-inventory');
       if (lowStockCount > 0) {
@@ -273,13 +306,21 @@ function escapeHtml(str) {
         return;
       }
 
-      const sorted = [...state.batches].sort((a, b) => getDaysLeft(a.expiryDate) - getDaysLeft(b.expiryDate));
+      const sorted = [...state.batches].sort((a, b) => {
+        const da = getDaysLeft(a.expiryDate);
+        const db = getDaysLeft(b.expiryDate);
+        if (da === null && db === null) return 0;
+        if (da === null) return 1;
+        if (db === null) return -1;
+        return da - db;
+      });
       const warnDays = getWarnDays();
       let expiredCount = 0;
       let soonCount = 0;
       let safeCount = 0;
       sorted.forEach(b => {
         const d = getDaysLeft(b.expiryDate);
+        if (d === null) return;
         if (d < 0) expiredCount++;
         else if (d <= warnDays) soonCount++;
         else safeCount++;
@@ -308,9 +349,9 @@ function escapeHtml(str) {
         const d = getDaysLeft(b.expiryDate);
         const matchStatus =
           statusFilter === '全部' ||
-          (statusFilter === '已过期' && d < 0) ||
-          (statusFilter === '临期' && d >= 0 && d <= warnDays) ||
-          (statusFilter === '正常' && d > warnDays);
+          (d !== null && statusFilter === '已过期' && d < 0) ||
+          (d !== null && statusFilter === '临期' && d >= 0 && d <= warnDays) ||
+          (d !== null && statusFilter === '正常' && d > warnDays);
         const matchQ = !q || [b.name, b.storage, b.note, b.expiryDate].some(v => String(v || '').toLowerCase().includes(q));
         return matchStatus && matchQ;
       });
@@ -319,10 +360,10 @@ function escapeHtml(str) {
         ? `<div class="card glass p-7 text-center text-sm" style="color: var(--muted);">没有找到匹配的效期批次。</div>`
         : filteredBatches.map(b => {
         const days = getDaysLeft(b.expiryDate);
-        let statusText = `剩 ${days} 天`;
-        let badgeBg = 'rgba(220, 245, 232, 0.78)';
-        let badgeColor = '#1E7A50';
-        if (days < 0) {
+        let statusText = days === null ? '日期异常' : `剩 ${days} 天`;
+        let badgeBg = days === null ? 'rgba(229, 231, 235, 0.80)' : 'rgba(220, 245, 232, 0.78)';
+        let badgeColor = days === null ? '#4B5563' : '#1E7A50';
+        if (days !== null && days < 0) {
           statusText = `已过期 ${Math.abs(days)} 天`;
           badgeBg = 'rgba(254, 226, 226, 0.80)';
           badgeColor = '#C81E1E';
@@ -330,7 +371,7 @@ function escapeHtml(str) {
           statusText = '今天到期';
           badgeBg = 'rgba(255, 237, 213, 0.84)';
           badgeColor = '#B45309';
-        } else if (days <= warnDays) {
+        } else if (days !== null && days <= warnDays) {
           statusText = `剩 ${days} 天`;
           badgeBg = 'rgba(255, 237, 213, 0.84)';
           badgeColor = '#B45309';
@@ -428,11 +469,16 @@ function escapeHtml(str) {
                   <p class="text-[11.5px]" style="color: var(--muted);">${getThemeMode() === 'auto' ? '自适应系统浅色 / 深色' : (getThemeMode() === 'dark' ? '已固定为深色液态玻璃' : '已固定为浅色液态玻璃')}</p>
                 </div>
               </div>
-              <select id="setting-theme-mode" class="glass-input settings-select rounded-xl text-[13px] font-semibold shrink-0">
-                <option value="auto" ${getThemeMode() === 'auto' ? 'selected' : ''}>跟随系统</option>
-                <option value="light" ${getThemeMode() === 'light' ? 'selected' : ''}>浅色</option>
-                <option value="dark" ${getThemeMode() === 'dark' ? 'selected' : ''}>深色</option>
-              </select>
+              ${renderSelectShell({
+                id: 'setting-theme-mode',
+                compact: true,
+                selected: getThemeMode(),
+                options: [
+                  { value: 'auto', label: '跟随系统' },
+                  { value: 'light', label: '浅色' },
+                  { value: 'dark', label: '深色' }
+                ]
+              })}
             </div>
 
             <div class="settings-row relative z-10">
@@ -445,13 +491,18 @@ function escapeHtml(str) {
                   <p class="text-[11.5px]" style="color: var(--muted);">到期前 ${warnDays} 天标为临期并亮角标</p>
                 </div>
               </div>
-              <select id="setting-warn-days" class="glass-input settings-select rounded-xl text-[13px] font-semibold shrink-0">
-                <option value="1" ${warnDays === 1 ? 'selected' : ''}>提前 1 天</option>
-                <option value="2" ${warnDays === 2 ? 'selected' : ''}>提前 2 天</option>
-                <option value="3" ${warnDays === 3 ? 'selected' : ''}>提前 3 天</option>
-                <option value="5" ${warnDays === 5 ? 'selected' : ''}>提前 5 天</option>
-                <option value="7" ${warnDays === 7 ? 'selected' : ''}>提前 7 天</option>
-              </select>
+              ${renderSelectShell({
+                id: 'setting-warn-days',
+                compact: true,
+                selected: String(warnDays),
+                options: [
+                  { value: '1', label: '提前 1 天' },
+                  { value: '2', label: '提前 2 天' },
+                  { value: '3', label: '提前 3 天' },
+                  { value: '5', label: '提前 5 天' },
+                  { value: '7', label: '提前 7 天' }
+                ]
+              })}
             </div>
 
             <div class="settings-row relative z-10">
@@ -625,19 +676,18 @@ function escapeHtml(str) {
           <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">门店名称 *</label>
           <input name="storeName" required value="${escapeHtml(acc.storeName || '')}" placeholder="例如：南岸奶茶铺" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">员工昵称 *</label>
-            <input id="account-username-input" name="userName" required value="${escapeHtml(acc.userName || '')}" placeholder="例如：小茶" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
+            <label class="field-label">员工昵称 *</label>
+            <input id="account-username-input" name="userName" required value="${escapeHtml(acc.userName || '')}" placeholder="例如：小茶" class="glass-input w-full" />
           </div>
           <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">角色</label>
-            <select name="role" class="glass-input w-full px-3 py-2.5 rounded-2xl text-[14px]">
-              <option ${acc.role === '店长' ? 'selected' : ''}>店长</option>
-              <option ${acc.role === '调茶师' ? 'selected' : ''}>调茶师</option>
-              <option ${acc.role === '仓管员' ? 'selected' : ''}>仓管员</option>
-              <option ${acc.role === '兼职' ? 'selected' : ''}>兼职</option>
-            </select>
+            <label class="field-label">角色</label>
+            ${renderSelectShell({
+              name: 'role',
+              selected: acc.role,
+              options: ['店长', '调茶师', '仓管员', '兼职']
+            })}
           </div>
         </div>
         <div>
@@ -694,7 +744,7 @@ function escapeHtml(str) {
         });
       }
 
-      modal.classList.remove('hidden');
+      showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
       }
@@ -755,10 +805,12 @@ function escapeHtml(str) {
           <input name="name" required value="${isEdit ? escapeHtml(recipe.name) : ''}" placeholder="例如：生椰拿铁" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
         </div>
         <div>
-          <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">分类</label>
-          <select name="category" class="glass-input w-full px-3 py-2.5 rounded-2xl text-[14px]">
-            ${cats.map(c => `<option ${isEdit && recipe.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-          </select>
+          <label class="field-label">分类</label>
+          ${renderSelectShell({
+            name: 'category',
+            selected: isEdit ? recipe.category : (cats[0] || ''),
+            options: cats
+          })}
         </div>
         <div class="space-y-2">
           <p class="text-[12px] font-semibold" style="color: var(--muted);">杯型规格（可多选或自定义）</p>
@@ -773,7 +825,7 @@ function escapeHtml(str) {
       `;
 
       renderVariantEditorList();
-      modal.classList.remove('hidden');
+      showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
       }
@@ -846,7 +898,7 @@ function escapeHtml(str) {
       `;
 
       renderRecipeCategoriesList();
-      modal.classList.remove('hidden');
+      showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
       }
@@ -888,31 +940,75 @@ function escapeHtml(str) {
       `;
 
       renderInventoryCategoriesList();
-      modal.classList.remove('hidden');
+      showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
       }
     }
 
-        function openResetConfirmModal() {
-      const modal = document.getElementById('modal');
-      const title = document.getElementById('modal-title');
-      const form = document.getElementById('modal-form');
+    let __confirmCloseTimer = null;
+    let __confirmCallback = null;
 
-      form.dataset.mode = 'reset';
-      title.textContent = '确认重置数据';
-      form.innerHTML = `
-        <p class="text-[14px] leading-relaxed" style="color: var(--ink);">重置后，你新增或修改的配方、仓库数量和效期记录都会恢复为初始示例数据。建议先导出备份。</p>
-        <div class="grid grid-cols-2 gap-2.5 pt-2">
-          <button type="button" id="cancel-reset-btn" class="btn-tap glass-chip py-2.5 rounded-full text-[14px] font-semibold">取消</button>
-          <button type="submit" class="btn-tap py-2.5 rounded-full text-[14px] font-bold text-white" style="background: linear-gradient(135deg, #F05252, #C81E1E); border: 1px solid rgba(255,255,255,0.4);">确认重置</button>
-        </div>
-      `;
-      document.getElementById('cancel-reset-btn').addEventListener('click', closeModal);
-      modal.classList.remove('hidden');
+    function openConfirmDialog({ title = '确认操作', message = '确定要继续吗？', confirmText = '确认', cancelText = '取消', icon = 'alert-triangle', onConfirm = null } = {}) {
+      const modal = document.getElementById('confirm-modal');
+      if (!modal) {
+        if (typeof onConfirm === 'function') onConfirm();
+        return;
+      }
+      const titleEl = document.getElementById('confirm-title');
+      const msgEl = document.getElementById('confirm-message');
+      const okBtn = document.getElementById('confirm-ok-btn');
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+      const iconEl = document.getElementById('confirm-icon');
+      if (titleEl) titleEl.textContent = title;
+      if (msgEl) msgEl.textContent = message;
+      if (okBtn) okBtn.textContent = confirmText;
+      if (cancelBtn) cancelBtn.textContent = cancelText;
+      if (iconEl) iconEl.setAttribute('data-lucide', icon);
+
+      __confirmCallback = typeof onConfirm === 'function' ? onConfirm : null;
+      clearTimeout(__confirmCloseTimer);
+      modal.classList.remove('hidden', 'is-closing');
+      void modal.offsetWidth;
+      modal.classList.add('is-open');
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
       }
+    }
+
+    function closeConfirmDialog() {
+      const modal = document.getElementById('confirm-modal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      __confirmCallback = null;
+      clearTimeout(__confirmCloseTimer);
+      modal.classList.remove('is-open');
+      modal.classList.add('is-closing');
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      __confirmCloseTimer = setTimeout(() => {
+        modal.classList.add('hidden');
+        modal.classList.remove('is-closing');
+      }, prefersReduced ? 0 : 170);
+    }
+
+    function openResetConfirmModal() {
+      openConfirmDialog({
+        title: '确认重置数据',
+        message: '重置后，你新增或修改的配方、仓库数量和效期记录都会恢复为初始示例数据，建议先导出备份。',
+        confirmText: '确认重置',
+        cancelText: '取消',
+        icon: 'rotate-ccw',
+        onConfirm: () => {
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          selectedSizes = {};
+          expandedRecipeId = 'r1';
+          searchQuery = '';
+          filters = { recipes: '全部', inventory: '全部', expiry: '全部' };
+          document.getElementById('search-input').value = '';
+          saveState();
+          render();
+          showToast('已恢复初始示例数据');
+        }
+      });
     }
 
     
@@ -985,29 +1081,31 @@ function escapeHtml(str) {
       title.textContent = isEdit ? '编辑原料' : '原料入库';
       form.innerHTML = `
         <div>
-          <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">原料名称 *</label>
-          <input name="name" required value="${isEdit ? escapeHtml(item.name) : ''}" placeholder="例如：茉莉花茶叶" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
+          <label class="field-label">原料名称 *</label>
+          <input name="name" required value="${isEdit ? escapeHtml(item.name) : ''}" placeholder="例如：茉莉花茶叶" class="glass-input w-full" />
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">分类</label>
-            <select name="category" class="glass-input w-full px-3 py-2.5 rounded-2xl text-[14px]">
-              ${cats.map(c => `<option ${isEdit && item.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-            </select>
+            <label class="field-label">分类</label>
+            ${renderSelectShell({
+              name: 'category',
+              selected: isEdit ? item.category : (cats[0] || ''),
+              options: cats
+            })}
           </div>
           <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">单位</label>
-            <input name="unit" required value="${isEdit ? escapeHtml(item.unit) : '袋'}" placeholder="盒/袋/瓶/个" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
+            <label class="field-label">单位</label>
+            <input name="unit" required value="${isEdit ? escapeHtml(item.unit) : '袋'}" placeholder="盒/袋/瓶/个" class="glass-input w-full" />
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">当前数量 *</label>
-            <input name="qty" type="number" min="0" step="1" required value="${isEdit ? escapeHtml(item.qty) : '10'}" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
+            <label class="field-label">当前数量 *</label>
+            <input name="qty" type="number" min="0" step="1" required value="${isEdit ? escapeHtml(item.qty) : '10'}" class="glass-input w-full" />
           </div>
           <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">缺货警戒值</label>
-            <input name="minQty" type="number" min="0" step="1" required value="${isEdit ? escapeHtml(item.minQty) : '3'}" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
+            <label class="field-label">缺货警戒值</label>
+            <input name="minQty" type="number" min="0" step="1" required value="${isEdit ? escapeHtml(item.minQty) : '3'}" class="glass-input w-full" />
           </div>
         </div>
         <div class="${isEdit ? 'grid grid-cols-3 gap-2.5 pt-1' : ''}">
@@ -1015,7 +1113,7 @@ function escapeHtml(str) {
           <button type="submit" class="btn-tap glass-pill-btn ${isEdit ? 'col-span-2' : 'w-full'} py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存修改' : '保存原料'}</button>
         </div>
       `;
-      modal.classList.remove('hidden');
+      showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
       }
@@ -1046,31 +1144,33 @@ function escapeHtml(str) {
       title.textContent = isEdit ? '编辑效期批次' : '记录效期批次';
       form.innerHTML = `
         <div>
-          <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">物品/批次名称 *</label>
-          <input name="name" required value="${isEdit ? escapeHtml(batch.name) : ''}" placeholder="例如：已开封椰乳（2号）" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
+          <label class="field-label">物品/批次名称 *</label>
+          <input name="name" required value="${isEdit ? escapeHtml(batch.name) : ''}" placeholder="例如：已开封椰乳（2号）" class="glass-input w-full" />
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">到期日期 *</label>
-            <input name="expiryDate" type="date" required value="${isEdit ? escapeHtml(batch.expiryDate) : offsetDate(2)}" class="glass-input w-full px-3 py-2.5 rounded-2xl text-[14px]" />
+            <label class="field-label">到期日期 *</label>
+            <input name="expiryDate" type="date" required value="${isEdit ? escapeHtml(batch.expiryDate) : offsetDate(2)}" class="glass-input w-full" />
           </div>
           <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">保存方式</label>
-            <select name="storage" class="glass-input w-full px-3 py-2.5 rounded-2xl text-[14px]">
-              ${storageOpts.map(opt => `<option ${isEdit && batch.storage === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
-            </select>
+            <label class="field-label">保存方式</label>
+            ${renderSelectShell({
+              name: 'storage',
+              selected: isEdit ? batch.storage : (storageOpts[0] || ''),
+              options: storageOpts
+            })}
           </div>
         </div>
         <div>
-          <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">备注</label>
-          <input name="note" value="${isEdit ? escapeHtml(batch.note || '') : ''}" placeholder="例如：晚班记得检查" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
+          <label class="field-label">备注</label>
+          <input name="note" value="${isEdit ? escapeHtml(batch.note || '') : ''}" placeholder="例如：晚班记得检查" class="glass-input w-full" />
         </div>
         <div class="${isEdit ? 'grid grid-cols-3 gap-2.5 pt-1' : ''}">
           ${isEdit ? `<button type="button" data-action="delete-expiry-modal" data-id="${escapeHtml(batch.id)}" class="btn-tap py-3 rounded-full text-[13.5px] font-semibold" style="color: #C81E1E; background: rgba(254, 226, 226, 0.78); border: 1px solid rgba(255, 255, 255, 0.75);">删除记录</button>` : ''}
           <button type="submit" class="btn-tap glass-pill-btn ${isEdit ? 'col-span-2' : 'w-full'} py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存修改' : '保存记录'}</button>
         </div>
       `;
-      modal.classList.remove('hidden');
+      showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
       }
@@ -1082,48 +1182,12 @@ function escapeHtml(str) {
     }
 
     function openModal() {
-      const modal = document.getElementById('modal');
-      const title = document.getElementById('modal-title');
       const form = document.getElementById('modal-form');
       form.dataset.mode = 'create';
 
       if (activeTab === 'recipes') {
         openRecipeModal(null);
         return;
-      }
-      if (false) {
-        title.textContent = '添加新配方';
-        form.innerHTML = `
-          <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">饮品名称 *</label>
-            <input name="name" required placeholder="例如：生椰拿铁" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">分类</label>
-              <select name="category" class="glass-input w-full px-3 py-2.5 rounded-2xl text-[14px]">
-                <option>奶茶系列</option>
-                <option>鲜奶系列</option>
-                <option>果茶系列</option>
-                <option>纯茶奶盖</option>
-                <option>季节限定</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">杯型规格</label>
-              <input name="size" value="中杯 500ml" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">原料配比（每行一项） *</label>
-            <textarea name="ingredients" rows="3" required placeholder="椰乳 180ml&#10;浓缩茶汤 60ml&#10;冰块 180g" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]"></textarea>
-          </div>
-          <div>
-            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">制作步骤 *</label>
-            <textarea name="steps" rows="3" required placeholder="1. 杯中加冰块&#10;2. 倒入椰乳与茶汤" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]"></textarea>
-          </div>
-          <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">保存配方</button>
-        `;
       } else if (activeTab === 'inventory') {
         openInventoryModal(null);
         return;
@@ -1131,15 +1195,30 @@ function escapeHtml(str) {
         openExpiryModal(null);
         return;
       }
+    }
 
-      modal.classList.remove('hidden');
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons();
-      }
+    let __modalCloseTimer = null;
+
+    function showModal() {
+      const modal = document.getElementById('modal');
+      if (!modal) return;
+      clearTimeout(__modalCloseTimer);
+      modal.classList.remove('hidden', 'is-closing');
+      void modal.offsetWidth;
+      modal.classList.add('is-open');
     }
 
     function closeModal() {
-      document.getElementById('modal').classList.add('hidden');
+      const modal = document.getElementById('modal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      clearTimeout(__modalCloseTimer);
+      modal.classList.remove('is-open');
+      modal.classList.add('is-closing');
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      __modalCloseTimer = setTimeout(() => {
+        modal.classList.add('hidden');
+        modal.classList.remove('is-closing');
+      }, prefersReduced ? 0 : 210);
     }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -1154,6 +1233,33 @@ function escapeHtml(str) {
     document.getElementById('modal-close').addEventListener('click', closeModal);
     document.getElementById('modal').addEventListener('click', (e) => {
       if (e.target.id === 'modal') closeModal();
+    });
+    const __confirmModalEl = document.getElementById('confirm-modal');
+    const __confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+    const __confirmOkBtn = document.getElementById('confirm-ok-btn');
+    if (__confirmCancelBtn) {
+      __confirmCancelBtn.addEventListener('click', closeConfirmDialog);
+    }
+    if (__confirmOkBtn) {
+      __confirmOkBtn.addEventListener('click', () => {
+        const fn = __confirmCallback;
+        closeConfirmDialog();
+        if (typeof fn === 'function') fn();
+      });
+    }
+    if (__confirmModalEl) {
+      __confirmModalEl.addEventListener('click', (e) => {
+        if (e.target.id === 'confirm-modal') closeConfirmDialog();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (__confirmModalEl && !__confirmModalEl.classList.contains('hidden')) {
+          closeConfirmDialog();
+        } else {
+          closeModal();
+        }
+      }
     });
 
     document.getElementById('modal-form').addEventListener('input', (e) => {
@@ -1268,22 +1374,38 @@ function escapeHtml(str) {
         if (!targetName) return;
         const remaining = cats.filter((_, i) => i !== idx);
         const fallbackCat = remaining[0];
-        let movedCount = 0;
-        state.recipes.forEach(r => {
-          if (r.category === targetName) {
-            r.category = fallbackCat;
-            movedCount++;
+        const affectedCount = state.recipes.filter(r => r.category === targetName).length;
+        openConfirmDialog({
+          title: '删除配方分类',
+          message: affectedCount > 0
+            ? `确定删除分类「${targetName}」吗？其中的 ${affectedCount} 款配方将自动移至「${fallbackCat}」。`
+            : `确定删除分类「${targetName}」吗？`,
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            const curCats = getRecipeCategories();
+            const curIdx = curCats.indexOf(targetName);
+            if (curIdx === -1 || curCats.length <= 1) return;
+            const nextCats = curCats.filter((_, i) => i !== curIdx);
+            const nextFallback = nextCats[0];
+            let movedCount = 0;
+            state.recipes.forEach(r => {
+              if (r.category === targetName) {
+                r.category = nextFallback;
+                movedCount++;
+              }
+            });
+            if (filters.recipes === targetName) {
+              filters.recipes = '全部';
+            }
+            state.settings.recipeCategories = nextCats;
+            saveState();
+            renderRecipeCategoriesList();
+            renderRecipes();
+            renderProfile();
+            showToast(movedCount > 0 ? `已删除，${movedCount} 款配方已移至「${nextFallback}」` : `已删除分类「${targetName}」`);
           }
         });
-        if (filters.recipes === targetName) {
-          filters.recipes = '全部';
-        }
-        state.settings.recipeCategories = remaining;
-        saveState();
-        renderRecipeCategoriesList();
-        renderRecipes();
-        renderProfile();
-        showToast(movedCount > 0 ? `已删除，${movedCount} 款配方已移至「${fallbackCat}」` : `已删除分类「${targetName}」`);
       } else if (action === 'add-inv-cat') {
         const input = document.getElementById('new-inv-cat-input');
         const nextName = input ? String(input.value || '').trim() : '';
@@ -1348,22 +1470,38 @@ function escapeHtml(str) {
         if (!targetName) return;
         const remaining = cats.filter((_, i) => i !== idx);
         const fallbackCat = remaining[0];
-        let movedCount = 0;
-        state.inventory.forEach(item => {
-          if (item.category === targetName) {
-            item.category = fallbackCat;
-            movedCount++;
+        const affectedCount = state.inventory.filter(item => item.category === targetName).length;
+        openConfirmDialog({
+          title: '删除原料分类',
+          message: affectedCount > 0
+            ? `确定删除分类「${targetName}」吗？其中的 ${affectedCount} 项原料将自动移至「${fallbackCat}」。`
+            : `确定删除分类「${targetName}」吗？`,
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            const curCats = getInventoryCategories();
+            const curIdx = curCats.indexOf(targetName);
+            if (curIdx === -1 || curCats.length <= 1) return;
+            const nextCats = curCats.filter((_, i) => i !== curIdx);
+            const nextFallback = nextCats[0];
+            let movedCount = 0;
+            state.inventory.forEach(item => {
+              if (item.category === targetName) {
+                item.category = nextFallback;
+                movedCount++;
+              }
+            });
+            if (filters.inventory === targetName) {
+              filters.inventory = '全部';
+            }
+            state.settings.inventoryCategories = nextCats;
+            saveState();
+            renderInventoryCategoriesList();
+            renderInventory();
+            renderProfile();
+            showToast(movedCount > 0 ? `已删除，${movedCount} 项原料已移至「${nextFallback}」` : `已删除分类「${targetName}」`);
           }
         });
-        if (filters.inventory === targetName) {
-          filters.inventory = '全部';
-        }
-        state.settings.inventoryCategories = remaining;
-        saveState();
-        renderInventoryCategoriesList();
-        renderInventory();
-        renderProfile();
-        showToast(movedCount > 0 ? `已删除，${movedCount} 项原料已移至「${fallbackCat}」` : `已删除分类「${targetName}」`);
       } else if (action === 'pick-avatar') {
         const input = document.getElementById('avatar-file-input');
         if (input) input.click();
@@ -1373,30 +1511,80 @@ function escapeHtml(str) {
         updateAvatarPreview(nameInput ? nameInput.value : (state.account && state.account.userName));
         showToast('已恢复默认文字头像');
       } else if (action === 'logout-modal') {
-        state.account.loggedIn = false;
-        saveState();
-        closeModal();
-        render();
-        showToast('已退出登录');
+        openConfirmDialog({
+          title: '退出登录',
+          message: '确定退出当前门店账号吗？本机保存的配方、仓库与效期数据不会被删除。',
+          confirmText: '确认退出',
+          icon: 'log-out',
+          onConfirm: () => {
+            state.account.loggedIn = false;
+            saveState();
+            closeModal();
+            render();
+            showToast('已退出登录');
+          }
+        });
       } else if (action === 'delete-inventory-modal') {
         const delId = btn.dataset.id;
-        state.inventory = state.inventory.filter(i => i.id !== delId);
-        saveState();
-        closeModal();
-        render();
-        showToast('已删除原料');
+        const target = state.inventory.find(i => i.id === delId);
+        openConfirmDialog({
+          title: '删除原料',
+          message: target
+            ? `确定删除原料「${target.name}」吗？删除后无法恢复。`
+            : '确定删除这项原料吗？删除后无法恢复。',
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            state.inventory = state.inventory.filter(i => i.id !== delId);
+            saveState();
+            closeModal();
+            render();
+            showToast('已删除原料');
+          }
+        });
       } else if (action === 'delete-expiry-modal') {
         const delId = btn.dataset.id;
-        state.batches = state.batches.filter(b => b.id !== delId);
-        saveState();
-        closeModal();
-        render();
-        showToast('已删除效期批次');
+        const target = state.batches.find(b => b.id === delId);
+        openConfirmDialog({
+          title: '删除效期记录',
+          message: target
+            ? `确定删除效期批次「${target.name}」吗？删除后无法恢复。`
+            : '确定删除这条效期记录吗？删除后无法恢复。',
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            state.batches = state.batches.filter(b => b.id !== delId);
+            saveState();
+            closeModal();
+            render();
+            showToast('已删除效期批次');
+          }
+        });
       } else if (action === 'remove-variant') {
         const idx = Number(btn.dataset.index);
         if (draftVariants.length > 1 && Number.isInteger(idx) && idx >= 0 && idx < draftVariants.length) {
-          draftVariants.splice(idx, 1);
-          renderVariantEditorList();
+          const targetVar = draftVariants[idx];
+          const hasContent = Boolean(
+            String(targetVar.ingredients || '').trim() ||
+            String(targetVar.steps || '').trim()
+          );
+          const doRemove = () => {
+            if (draftVariants.length > 1 && idx >= 0 && idx < draftVariants.length) {
+              draftVariants.splice(idx, 1);
+              renderVariantEditorList();
+            }
+          };
+          if (hasContent) {
+            openConfirmDialog({
+              title: '移除杯型规格',
+              message: `确定移除「${targetVar.size || '该杯型'}」及其已填写的配比与步骤吗？`,
+              confirmText: '确认移除',
+              icon: 'trash-2',
+              onConfirm: doRemove
+            });
+          } else {
+            doRemove();
+          }
         }
       }
     });
@@ -1438,8 +1626,13 @@ function escapeHtml(str) {
         const editId = e.target.dataset.editId;
         const target = state.recipes.find(r => r.id === editId);
         const variants = collectDraftVariants();
+        const name = String(fd.get('name') || '').trim();
+        if (!name) {
+          showToast('饮品名称不能为空');
+          return;
+        }
         if (target && variants.length > 0) {
-          target.name = String(fd.get('name') || '').trim();
+          target.name = name;
           target.category = String(fd.get('category') || target.category);
           target.size = variants[0].size;
           target.ingredients = variants[0].ingredients;
@@ -1459,8 +1652,13 @@ function escapeHtml(str) {
       if (mode === 'edit-inventory') {
         const editId = e.target.dataset.editId;
         const target = state.inventory.find(i => i.id === editId);
+        const name = String(fd.get('name') || '').trim();
+        if (!name) {
+          showToast('原料名称不能为空');
+          return;
+        }
         if (target) {
-          target.name = String(fd.get('name') || '').trim();
+          target.name = name;
           target.category = String(fd.get('category') || target.category);
           target.unit = String(fd.get('unit') || '').trim() || '个';
           target.qty = Math.max(0, Number(fd.get('qty')) || 0);
@@ -1477,8 +1675,13 @@ function escapeHtml(str) {
       if (mode === 'edit-expiry') {
         const editId = e.target.dataset.editId;
         const target = state.batches.find(b => b.id === editId);
+        const name = String(fd.get('name') || '').trim();
+        if (!name) {
+          showToast('物品/批次名称不能为空');
+          return;
+        }
         if (target) {
-          target.name = String(fd.get('name') || '').trim();
+          target.name = name;
           target.expiryDate = String(fd.get('expiryDate') || target.expiryDate);
           target.storage = String(fd.get('storage') || target.storage);
           target.note = String(fd.get('note') || '').trim();
@@ -1493,6 +1696,7 @@ function escapeHtml(str) {
 
       if (mode === 'reset') {
         state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        selectedSizes = {};
         expandedRecipeId = 'r1';
         searchQuery = '';
         filters = { recipes: '全部', inventory: '全部', expiry: '全部' };
@@ -1504,14 +1708,19 @@ function escapeHtml(str) {
         return;
       }
 
-      const id = 'id_' + Date.now();
+      const id = createId(activeTab === 'recipes' ? 'r' : (activeTab === 'inventory' ? 'i' : 'b'));
+      const name = String(fd.get('name') || '').trim();
+      if (!name) {
+        showToast(activeTab === 'recipes' ? '饮品名称不能为空' : (activeTab === 'inventory' ? '原料名称不能为空' : '物品/批次名称不能为空'));
+        return;
+      }
 
       if (activeTab === 'recipes') {
         const variants = collectDraftVariants();
         const first = variants[0] || { size: '中杯 500ml', ingredients: '', steps: '' };
         state.recipes.unshift({
           id,
-          name: String(fd.get('name') || '').trim(),
+          name,
           category: String(fd.get('category') || '奶茶系列'),
           size: first.size,
           ingredients: first.ingredients,
@@ -1524,9 +1733,9 @@ function escapeHtml(str) {
       } else if (activeTab === 'inventory') {
         state.inventory.unshift({
           id,
-          name: fd.get('name').trim(),
-          category: fd.get('category'),
-          unit: fd.get('unit').trim() || '个',
+          name,
+          category: String(fd.get('category') || ''),
+          unit: String(fd.get('unit') || '').trim() || '个',
           qty: Math.max(0, Number(fd.get('qty')) || 0),
           minQty: Math.max(0, Number(fd.get('minQty')) || 0)
         });
@@ -1534,10 +1743,10 @@ function escapeHtml(str) {
       } else {
         state.batches.push({
           id,
-          name: fd.get('name').trim(),
-          expiryDate: fd.get('expiryDate'),
-          storage: fd.get('storage'),
-          note: fd.get('note').trim()
+          name,
+          expiryDate: String(fd.get('expiryDate') || ''),
+          storage: String(fd.get('storage') || ''),
+          note: String(fd.get('note') || '').trim()
         });
         showToast('已记录效期批次');
       }
@@ -1566,11 +1775,23 @@ function escapeHtml(str) {
       } else if (action === 'edit-recipe') {
         openEditRecipeModal(id);
       } else if (action === 'delete-recipe') {
-        state.recipes = state.recipes.filter(r => r.id !== id);
-        if (expandedRecipeId === id) expandedRecipeId = null;
-        saveState();
-        render();
-        showToast('已删除配方');
+        const target = state.recipes.find(r => r.id === id);
+        openConfirmDialog({
+          title: '删除配方',
+          message: target
+            ? `确定删除配方「${target.name}」吗？删除后无法恢复。`
+            : '确定删除这款配方吗？删除后无法恢复。',
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            state.recipes = state.recipes.filter(r => r.id !== id);
+            delete selectedSizes[id];
+            if (expandedRecipeId === id) expandedRecipeId = null;
+            saveState();
+            render();
+            showToast('已删除配方');
+          }
+        });
       } else if (action === 'edit-inventory') {
         openEditInventoryModal(id);
       } else if (action === 'edit-expiry') {
@@ -1596,10 +1817,18 @@ function escapeHtml(str) {
       } else if (action === 'open-login') {
         openAccountModal('login');
       } else if (action === 'logout') {
-        state.account.loggedIn = false;
-        saveState();
-        render();
-        showToast('已退出登录');
+        openConfirmDialog({
+          title: '退出登录',
+          message: '确定退出当前门店账号吗？本机保存的配方、仓库与效期数据不会被删除。',
+          confirmText: '确认退出',
+          icon: 'log-out',
+          onConfirm: () => {
+            state.account.loggedIn = false;
+            saveState();
+            render();
+            showToast('已退出登录');
+          }
+        });
       } else if (action === 'toggle-ambient') {
         state.settings.ambientAnim = state.settings.ambientAnim === false;
         saveState();
@@ -1616,10 +1845,21 @@ function escapeHtml(str) {
       } else if (action === 'confirm-reset') {
         openResetConfirmModal();
       } else if (action === 'remove-batch') {
-        state.batches = state.batches.filter(b => b.id !== id);
-        saveState();
-        render();
-        showToast('已移除该批次');
+        const target = state.batches.find(b => b.id === id);
+        openConfirmDialog({
+          title: '移除效期批次',
+          message: target
+            ? `确认「${target.name}」已消耗或废弃并移除记录吗？`
+            : '确认该批次已消耗或废弃并移除记录吗？',
+          confirmText: '确认移除',
+          icon: 'check-circle-2',
+          onConfirm: () => {
+            state.batches = state.batches.filter(b => b.id !== id);
+            saveState();
+            render();
+            showToast('已移除该批次');
+          }
+        });
       }
     });
 
@@ -1646,28 +1886,33 @@ function escapeHtml(str) {
     document.getElementById('import-file-input').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('备份文件过大（超过 2MB）');
+        e.target.value = '';
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         try {
           const parsed = JSON.parse(String(reader.result || ''));
-          if (!parsed || !Array.isArray(parsed.recipes) || !Array.isArray(parsed.inventory) || !Array.isArray(parsed.batches)) {
+          const clean = sanitizeState(parsed);
+          if (!clean) {
             showToast('文件格式不对，请选择有效的备份文件');
             return;
           }
-          state = {
-            ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
-            ...parsed,
-            account: { ...DEFAULT_STATE.account, ...(parsed.account || {}) },
-            settings: {
-              ...DEFAULT_STATE.settings,
-              ...(parsed.settings || {}),
-              recipeCategories: sanitizeRecipeCategories(parsed.settings && parsed.settings.recipeCategories),
-              inventoryCategories: sanitizeInventoryCategories(parsed.settings && parsed.settings.inventoryCategories)
+          openConfirmDialog({
+            title: '覆盖当前数据',
+            message: `将用备份文件恢复 ${clean.recipes.length} 款配方、${clean.inventory.length} 项原料和 ${clean.batches.length} 条效期记录，当前未导出的改动会被覆盖。`,
+            confirmText: '确认恢复',
+            icon: 'upload',
+            onConfirm: () => {
+              state = clean;
+              selectedSizes = {};
+              saveState();
+              render();
+              showToast('备份数据已恢复');
             }
-          };
-          saveState();
-          render();
-          showToast('备份数据已恢复');
+          });
         } catch (err) {
           showToast('读取失败，请检查 JSON 文件');
         } finally {

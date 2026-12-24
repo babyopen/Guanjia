@@ -28,10 +28,19 @@ function offsetDate(days) {
 }
 
 function getDaysLeft(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string') return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const target = new Date(dateStr + 'T00:00:00');
+  const target = new Date(dateStr.trim() + 'T00:00:00');
+  if (Number.isNaN(target.getTime())) return null;
   return Math.round((target - today) / (1000 * 60 * 60 * 24));
+}
+
+function createId(prefix = 'id') {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 const DEFAULT_STATE = {

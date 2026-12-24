@@ -70,25 +70,79 @@ function getActiveVariant(recipe) {
   return defaultHit || variants[0];
 }
 
+function sanitizeAvatarDataUrl(src) {
+  const val = String(src || '').trim();
+  return /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(val) ? val : '';
+}
+
+function sanitizeState(parsed) {
+  if (!parsed || !Array.isArray(parsed.recipes) || !Array.isArray(parsed.inventory) || !Array.isArray(parsed.batches)) {
+    return null;
+  }
+  const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  const rawAccount = parsed.account && typeof parsed.account === 'object' ? parsed.account : {};
+  const rawSettings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {};
+  const warnRaw = Number(rawSettings.expiryWarningDays);
+  const themeRaw = rawSettings.themeMode;
+
+  return {
+    ...base,
+    recipes: parsed.recipes
+      .filter(r => r && typeof r === 'object')
+      .map(r => ({
+        ...normalizeRecipe(r),
+        id: String(r.id || createId('r')),
+        name: String(r.name || '').trim() || '未命名配方',
+        category: String(r.category || '奶茶系列').trim() || '奶茶系列'
+      })),
+    inventory: parsed.inventory
+      .filter(item => item && typeof item === 'object')
+      .map(item => ({
+        id: String(item.id || createId('i')),
+        name: String(item.name || '').trim() || '未命名原料',
+        category: String(item.category || '乳制品').trim() || '乳制品',
+        qty: Math.max(0, Number.isFinite(Number(item.qty)) ? Number(item.qty) : 0),
+        unit: String(item.unit || '').trim() || '个',
+        minQty: Math.max(0, Number.isFinite(Number(item.minQty)) ? Number(item.minQty) : 0)
+      })),
+    batches: parsed.batches
+      .filter(b => b && typeof b === 'object')
+      .map(b => ({
+        id: String(b.id || createId('b')),
+        name: String(b.name || '').trim() || '未命名批次',
+        storage: String(b.storage || '冷藏').trim() || '冷藏',
+        expiryDate: String(b.expiryDate || '').trim(),
+        note: String(b.note || '').trim()
+      })),
+    account: {
+      ...DEFAULT_STATE.account,
+      ...rawAccount,
+      loggedIn: Boolean(rawAccount.loggedIn),
+      storeName: String(rawAccount.storeName || DEFAULT_STATE.account.storeName).trim(),
+      userName: String(rawAccount.userName || DEFAULT_STATE.account.userName).trim(),
+      role: String(rawAccount.role || DEFAULT_STATE.account.role).trim(),
+      phone: String(rawAccount.phone || '').trim(),
+      avatar: sanitizeAvatarDataUrl(rawAccount.avatar)
+    },
+    settings: {
+      ...DEFAULT_STATE.settings,
+      ...rawSettings,
+      expiryWarningDays: Number.isFinite(warnRaw) && warnRaw >= 1 ? Math.round(warnRaw) : DEFAULT_STATE.settings.expiryWarningDays,
+      ambientAnim: rawSettings.ambientAnim !== false,
+      themeMode: themeRaw === 'light' || themeRaw === 'dark' || themeRaw === 'auto' ? themeRaw : 'auto',
+      recipeCategories: sanitizeRecipeCategories(rawSettings.recipeCategories),
+      inventoryCategories: sanitizeInventoryCategories(rawSettings.inventoryCategories)
+    }
+  };
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.recipes) && Array.isArray(parsed.inventory) && Array.isArray(parsed.batches)) {
-        return {
-          ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
-          ...parsed,
-          recipes: parsed.recipes.map(normalizeRecipe),
-          account: { ...DEFAULT_STATE.account, ...(parsed.account || {}) },
-          settings: {
-            ...DEFAULT_STATE.settings,
-            ...(parsed.settings || {}),
-            recipeCategories: sanitizeRecipeCategories(parsed.settings && parsed.settings.recipeCategories),
-            inventoryCategories: sanitizeInventoryCategories(parsed.settings && parsed.settings.inventoryCategories)
-          }
-        };
-      }
+      const clean = sanitizeState(parsed);
+      if (clean) return clean;
     }
   } catch (e) {}
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -97,7 +151,13 @@ function loadState() {
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (e) {}
+    return true;
+  } catch (e) {
+    if (typeof showToast === 'function') {
+      showToast('本地存储空间不足，保存失败，请清理头像或备份后重试');
+    }
+    return false;
+  }
 }
 
 function getWarnDays() {
