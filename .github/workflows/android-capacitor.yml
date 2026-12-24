@@ -15,6 +15,9 @@ on:
       - ".github/workflows/android-capacitor.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     name: Build Capacitor Debug APK
@@ -45,8 +48,18 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK (use pre-installed runner SDK)
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          test -n "$SDKMANAGER"
+          echo "Using sdkmanager: $SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
@@ -90,3 +103,33 @@ jobs:
           path: artifacts/ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Debug APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          TAG="v${APP_VERSION}"
+          APK_PATH="artifacts/ChapuGuanjia-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk"
+          test -f "$APK_PATH"
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --target "$COMMIT_SHA" \
+              --title "茶铺管家 ${TAG}" \
+              --notes "GitHub Actions 自动构建发布（未签名 iOS IPA + Android Debug APK）。" \
+              --latest || true
+          fi
+
+          UPLOADED=0
+          for i in 1 2 3; do
+            if gh release upload "$TAG" "$APK_PATH" --clobber; then
+              UPLOADED=1
+              break
+            fi
+            sleep 3
+          done
+          test "$UPLOADED" -eq 1
+          echo "Published ${APK_PATH} to GitHub Release ${TAG}"

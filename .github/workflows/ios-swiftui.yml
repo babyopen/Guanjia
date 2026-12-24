@@ -9,6 +9,9 @@ on:
       - ".github/workflows/ios-swiftui.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ios:
     name: Build Unsigned iOS App & IPA
@@ -80,3 +83,33 @@ jobs:
           path: ios-swiftui/build/ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish unsigned IPA to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          TAG="v${APP_VERSION}"
+          IPA_PATH="ios-swiftui/build/ChapuGuanjia-v${APP_VERSION}-b${BUILD_NUMBER}-unsigned.ipa"
+          test -f "$IPA_PATH"
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --target "$COMMIT_SHA" \
+              --title "茶铺管家 ${TAG}" \
+              --notes "GitHub Actions 自动构建发布（未签名 iOS IPA + Android Debug APK）。" \
+              --latest || true
+          fi
+
+          UPLOADED=0
+          for i in 1 2 3; do
+            if gh release upload "$TAG" "$IPA_PATH" --clobber; then
+              UPLOADED=1
+              break
+            fi
+            sleep 3
+          done
+          test "$UPLOADED" -eq 1
+          echo "Published ${IPA_PATH} to GitHub Release ${TAG}"
