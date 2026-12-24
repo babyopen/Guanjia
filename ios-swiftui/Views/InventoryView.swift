@@ -1,13 +1,31 @@
 import SwiftUI
 
+private enum InventoryEditorTarget: Identifiable {
+    case create
+    case edit(InventoryItem)
+
+    var id: String {
+        switch self {
+        case .create: return "create"
+        case .edit(let item): return "edit-\(item.id)"
+        }
+    }
+
+    var existing: InventoryItem? {
+        switch self {
+        case .create: return nil
+        case .edit(let item): return item
+        }
+    }
+}
+
 struct InventoryView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.colorScheme) private var scheme
     @Binding var searchText: String
     @Binding var selectedFilter: String
 
-    @State private var editingItem: InventoryItem?
-    @State private var showEditor = false
+    @State private var editorTarget: InventoryEditorTarget?
     @State private var inlineEditId: String?
     @State private var inlineQtyText = ""
     @State private var hapticTick = 0
@@ -53,8 +71,7 @@ struct InventoryView: View {
                     .glassControl(in: Capsule(), interactive: false)
 
                     Button {
-                        editingItem = nil
-                        showEditor = true
+                        editorTarget = .create
                     } label: {
                         Image(systemName: "plus")
                             .font(.subheadline.weight(.bold))
@@ -148,9 +165,9 @@ struct InventoryView: View {
             .padding(.bottom, 104)
         }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: hapticTick)
-        .sheet(isPresented: $showEditor) {
+        .sheet(item: $editorTarget) { target in
             InventoryEditorSheet(
-                existing: editingItem,
+                existing: target.existing,
                 categories: store.state.settings.inventoryCategories
             ) { saved in
                 store.upsertInventory(saved)
@@ -199,8 +216,7 @@ struct InventoryView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Button {
-                        editingItem = item
-                        showEditor = true
+                        editorTarget = .edit(item)
                     } label: {
                         Label("编辑", systemImage: "pencil")
                             .font(.caption2.weight(.semibold))
@@ -307,12 +323,45 @@ struct InventoryEditorSheet: View {
     let onSave: (InventoryItem) -> Void
     let onDelete: (String) -> Void
 
-    @State private var name = ""
-    @State private var category = ""
-    @State private var qtyText = "0"
-    @State private var unit = "个"
-    @State private var minQtyText = "2"
+    @State private var name: String
+    @State private var category: String
+    @State private var qtyText: String
+    @State private var unit: String
+    @State private var minQtyText: String
     @State private var showDeleteConfirm = false
+
+    private var displayCategories: [String] {
+        if let existing, !existing.category.isEmpty, !categories.contains(existing.category) {
+            return [existing.category] + categories
+        }
+        return categories.isEmpty ? ["小料"] : categories
+    }
+
+    init(
+        existing: InventoryItem?,
+        categories: [String],
+        onSave: @escaping (InventoryItem) -> Void,
+        onDelete: @escaping (String) -> Void
+    ) {
+        self.existing = existing
+        self.categories = categories
+        self.onSave = onSave
+        self.onDelete = onDelete
+
+        if let item = existing {
+            _name = State(initialValue: item.name)
+            _category = State(initialValue: categories.contains(item.category) ? item.category : item.category)
+            _qtyText = State(initialValue: item.formattedQty)
+            _unit = State(initialValue: item.unit)
+            _minQtyText = State(initialValue: item.formattedMinQty)
+        } else {
+            _name = State(initialValue: "")
+            _category = State(initialValue: categories.first ?? "小料")
+            _qtyText = State(initialValue: "0")
+            _unit = State(initialValue: "个")
+            _minQtyText = State(initialValue: "2")
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -320,7 +369,7 @@ struct InventoryEditorSheet: View {
                 Section("原料信息") {
                     TextField("原料名称 *", text: $name)
                     Picker("分类", selection: $category) {
-                        ForEach(categories, id: \.self) { cat in
+                        ForEach(displayCategories, id: \.self) { cat in
                             Text(cat).tag(cat)
                         }
                     }
@@ -359,7 +408,7 @@ struct InventoryEditorSheet: View {
                     Button("取消") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
+                    Button(existing == nil ? "保存" : "保存修改") {
                         let q = max(0, Double(qtyText) ?? 0)
                         let m = max(0, Double(minQtyText) ?? 0)
                         let item = InventoryItem(
@@ -382,17 +431,6 @@ struct InventoryEditorSheet: View {
                 Button("删除", role: .destructive) {
                     if let existing { onDelete(existing.id) }
                     dismiss()
-                }
-            }
-            .onAppear {
-                if let item = existing {
-                    name = item.name
-                    category = categories.contains(item.category) ? item.category : (categories.first ?? item.category)
-                    qtyText = item.formattedQty
-                    unit = item.unit
-                    minQtyText = item.formattedMinQty
-                } else {
-                    category = categories.first ?? "小料"
                 }
             }
         }

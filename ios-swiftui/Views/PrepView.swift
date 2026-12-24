@@ -1,5 +1,24 @@
 import SwiftUI
 
+private enum PrepEditorTarget: Identifiable {
+    case create
+    case edit(SopDoc)
+
+    var id: String {
+        switch self {
+        case .create: return "create"
+        case .edit(let d): return "edit-\(d.id)"
+        }
+    }
+
+    var existing: SopDoc? {
+        switch self {
+        case .create: return nil
+        case .edit(let d): return d
+        }
+    }
+}
+
 struct PrepView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.dismiss) private var dismiss
@@ -8,8 +27,7 @@ struct PrepView: View {
     @State private var searchText = ""
     @State private var selectedFilter = "全部"
     @State private var expandedIds: Set<String> = []
-    @State private var editingDoc: SopDoc?
-    @State private var showEditor = false
+    @State private var editorTarget: PrepEditorTarget?
 
     private var filters: [String] {
         ["全部"] + store.state.settings.prepCategories
@@ -53,8 +71,7 @@ struct PrepView: View {
                             .glassControl(in: Capsule(), interactive: false)
 
                             Button {
-                                editingDoc = nil
-                                showEditor = true
+                                editorTarget = .create
                             } label: {
                                 Image(systemName: "plus")
                                     .font(.subheadline.weight(.bold))
@@ -114,9 +131,9 @@ struct PrepView: View {
                     Button("完成") { dismiss() }
                 }
             }
-            .sheet(isPresented: $showEditor) {
+            .sheet(item: $editorTarget) { target in
                 PrepEditorSheet(
-                    existing: editingDoc,
+                    existing: target.existing,
                     categories: store.state.settings.prepCategories
                 ) { saved in
                     store.upsertSop(saved)
@@ -217,8 +234,7 @@ struct PrepView: View {
                 HStack {
                     Spacer()
                     Button {
-                        editingDoc = doc
-                        showEditor = true
+                        editorTarget = .edit(doc)
                     } label: {
                         Label("编辑", systemImage: "pencil")
                             .font(.caption.weight(.semibold))
@@ -273,19 +289,62 @@ struct PrepEditorSheet: View {
     let onSave: (SopDoc) -> Void
     let onDelete: (String) -> Void
 
-    @State private var title = ""
-    @State private var category = ""
-    @State private var storage = ""
-    @State private var shelfLife = ""
-    @State private var vessel = ""
-    @State private var utensils = ""
-    @State private var yieldInfo = ""
-    @State private var content = ""
-    @State private var tips = ""
-    @State private var variants: [PrepVariant] = []
+    @State private var title: String
+    @State private var category: String
+    @State private var storage: String
+    @State private var shelfLife: String
+    @State private var vessel: String
+    @State private var utensils: String
+    @State private var yieldInfo: String
+    @State private var content: String
+    @State private var tips: String
+    @State private var variants: [PrepVariant]
     @State private var activeVariantIndex = 0
     @State private var newPortionName = ""
     @State private var showDeleteConfirm = false
+
+    private var displayCategories: [String] {
+        if let existing, !existing.category.isEmpty, !categories.contains(existing.category) {
+            return [existing.category] + categories
+        }
+        return categories.isEmpty ? ShopState.defaultPrepCategories : categories
+    }
+
+    init(
+        existing: SopDoc?,
+        categories: [String],
+        onSave: @escaping (SopDoc) -> Void,
+        onDelete: @escaping (String) -> Void
+    ) {
+        self.existing = existing
+        self.categories = categories
+        self.onSave = onSave
+        self.onDelete = onDelete
+
+        if let d = existing {
+            _title = State(initialValue: d.title)
+            _category = State(initialValue: categories.contains(d.category) ? d.category : d.category)
+            _storage = State(initialValue: d.storage)
+            _shelfLife = State(initialValue: d.shelfLife)
+            _vessel = State(initialValue: d.vessel)
+            _utensils = State(initialValue: d.utensils)
+            _yieldInfo = State(initialValue: d.yieldInfo)
+            _content = State(initialValue: d.content)
+            _tips = State(initialValue: d.tips)
+            _variants = State(initialValue: d.variants)
+        } else {
+            _title = State(initialValue: "")
+            _category = State(initialValue: categories.first ?? ShopState.defaultPrepCategories[0])
+            _storage = State(initialValue: "")
+            _shelfLife = State(initialValue: "")
+            _vessel = State(initialValue: "")
+            _utensils = State(initialValue: "")
+            _yieldInfo = State(initialValue: "")
+            _content = State(initialValue: "")
+            _tips = State(initialValue: "")
+            _variants = State(initialValue: [])
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -293,7 +352,7 @@ struct PrepEditorSheet: View {
                 Section("基本信息") {
                     TextField("备料标题 *", text: $title)
                     Picker("分类", selection: $category) {
-                        ForEach(categories, id: \.self) { cat in
+                        ForEach(displayCategories, id: \.self) { cat in
                             Text(cat).tag(cat)
                         }
                     }
@@ -397,7 +456,7 @@ struct PrepEditorSheet: View {
                     Button("取消") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
+                    Button(existing == nil ? "保存" : "保存修改") {
                         let doc = SopDoc(
                             id: existing?.id ?? "bl_\(UUID().uuidString.prefix(8))",
                             title: title.trimmingCharacters(in: .whitespaces),
@@ -424,22 +483,6 @@ struct PrepEditorSheet: View {
                 Button("删除", role: .destructive) {
                     if let existing { onDelete(existing.id) }
                     dismiss()
-                }
-            }
-            .onAppear {
-                if let d = existing {
-                    title = d.title
-                    category = categories.contains(d.category) ? d.category : (categories.first ?? d.category)
-                    storage = d.storage
-                    shelfLife = d.shelfLife
-                    vessel = d.vessel
-                    utensils = d.utensils
-                    yieldInfo = d.yieldInfo
-                    content = d.content
-                    tips = d.tips
-                    variants = d.variants
-                } else {
-                    category = categories.first ?? ShopState.defaultPrepCategories[0]
                 }
             }
         }

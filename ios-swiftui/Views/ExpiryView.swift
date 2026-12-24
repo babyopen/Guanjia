@@ -1,13 +1,31 @@
 import SwiftUI
 
+private enum ExpiryEditorTarget: Identifiable {
+    case create
+    case edit(ExpiryBatch)
+
+    var id: String {
+        switch self {
+        case .create: return "create"
+        case .edit(let b): return "edit-\(b.id)"
+        }
+    }
+
+    var existing: ExpiryBatch? {
+        switch self {
+        case .create: return nil
+        case .edit(let b): return b
+        }
+    }
+}
+
 struct ExpiryView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.colorScheme) private var scheme
     @Binding var searchText: String
     @Binding var selectedFilter: String
 
-    @State private var editingBatch: ExpiryBatch?
-    @State private var showEditor = false
+    @State private var editorTarget: ExpiryEditorTarget?
 
     private let filters = ["全部", "已过期", "临期", "正常"]
 
@@ -45,8 +63,7 @@ struct ExpiryView: View {
                         .glassControl(in: Capsule(), interactive: false)
 
                         Button {
-                            editingBatch = nil
-                            showEditor = true
+                            editorTarget = .create
                         } label: {
                             Image(systemName: "plus")
                                 .font(.subheadline.weight(.bold))
@@ -111,9 +128,9 @@ struct ExpiryView: View {
                 .padding(.bottom, 104)
             }
         }
-        .sheet(isPresented: $showEditor) {
+        .sheet(item: $editorTarget) { target in
             ExpiryEditorSheet(
-                existing: editingBatch,
+                existing: target.existing,
                 onSave: { saved, shouldPrint in
                     store.upsertBatch(saved)
                     if shouldPrint {
@@ -238,8 +255,7 @@ struct ExpiryView: View {
                 .accessibilityLabel("打印\(batch.name)效期贴")
 
                 Button {
-                    editingBatch = batch
-                    showEditor = true
+                    editorTarget = .edit(batch)
                 } label: {
                     Label("编辑", systemImage: "pencil")
                         .font(.caption.weight(.semibold))
@@ -280,15 +296,57 @@ struct ExpiryEditorSheet: View {
     let onSave: (ExpiryBatch, Bool) -> Void
     let onDelete: (String) -> Void
 
-    @State private var name = ""
-    @State private var storage = "冷藏"
-    @State private var mode: ExpiryMode = .duration
-    @State private var durationValue = 4
-    @State private var durationUnit: ShelfLifeUnit = .hour
-    @State private var note = ""
-    @State private var keepOriginalDate = false
-    @State private var originalExpiryDate = ""
+    @State private var name: String
+    @State private var storage: String
+    @State private var mode: ExpiryMode
+    @State private var durationValue: Int
+    @State private var durationUnit: ShelfLifeUnit
+    @State private var note: String
+    @State private var keepOriginalDate: Bool
+    @State private var originalExpiryDate: String
     @State private var showDeleteConfirm = false
+
+    init(
+        existing: ExpiryBatch?,
+        onSave: @escaping (ExpiryBatch, Bool) -> Void,
+        onDelete: @escaping (String) -> Void
+    ) {
+        self.existing = existing
+        self.onSave = onSave
+        self.onDelete = onDelete
+
+        if let b = existing {
+            _name = State(initialValue: b.name)
+            _storage = State(initialValue: b.storage)
+            _note = State(initialValue: b.note)
+            _originalExpiryDate = State(initialValue: b.expiryDate)
+            if b.expiryMode == ExpiryMode.closing.rawValue {
+                _mode = State(initialValue: .closing)
+                _durationValue = State(initialValue: 4)
+                _durationUnit = State(initialValue: .hour)
+                _keepOriginalDate = State(initialValue: false)
+            } else if b.shelfLifeValue != nil && b.shelfLifeUnit != nil {
+                _mode = State(initialValue: .duration)
+                _durationValue = State(initialValue: b.shelfLifeValue ?? 4)
+                _durationUnit = State(initialValue: ShelfLifeUnit(rawValue: b.shelfLifeUnit ?? "hour") ?? .hour)
+                _keepOriginalDate = State(initialValue: false)
+            } else {
+                _mode = State(initialValue: .duration)
+                _durationValue = State(initialValue: 4)
+                _durationUnit = State(initialValue: .hour)
+                _keepOriginalDate = State(initialValue: true)
+            }
+        } else {
+            _name = State(initialValue: "")
+            _storage = State(initialValue: "冷藏")
+            _mode = State(initialValue: .duration)
+            _durationValue = State(initialValue: 4)
+            _durationUnit = State(initialValue: .hour)
+            _note = State(initialValue: "")
+            _keepOriginalDate = State(initialValue: false)
+            _originalExpiryDate = State(initialValue: "")
+        }
+    }
 
     private var preview: (expiryDate: String, display: String, mode: String, value: Int?, unit: String?) {
         if keepOriginalDate, let b = existing {
@@ -413,26 +471,6 @@ struct ExpiryEditorSheet: View {
                 Button("删除", role: .destructive) {
                     if let existing { onDelete(existing.id) }
                     dismiss()
-                }
-            }
-            .onAppear {
-                if let b = existing {
-                    name = b.name
-                    storage = b.storage
-                    note = b.note
-                    originalExpiryDate = b.expiryDate
-                    if b.expiryMode == ExpiryMode.closing.rawValue {
-                        mode = .closing
-                        keepOriginalDate = false
-                    } else if b.shelfLifeValue != nil && b.shelfLifeUnit != nil {
-                        mode = .duration
-                        durationValue = b.shelfLifeValue ?? 4
-                        durationUnit = ShelfLifeUnit(rawValue: b.shelfLifeUnit ?? "hour") ?? .hour
-                        keepOriginalDate = false
-                    } else {
-                        mode = .duration
-                        keepOriginalDate = true
-                    }
                 }
             }
         }
