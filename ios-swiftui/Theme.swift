@@ -164,6 +164,11 @@ struct AmbientBackgroundView: View {
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
+
+                    // 背景图轻度压暗遮罩，保证卡片边缘与小标题在亮图上清晰可读
+                    Color(red: 0.047, green: 0.039, blue: 0.031)
+                        .opacity(scheme == .dark ? 0.28 : 0.22)
+                        .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -194,6 +199,7 @@ struct AmbientBackgroundView: View {
 // MARK: - HIG + Liquid Glass 分层修饰器
 
 struct GlassControlModifier<S: Shape>: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
     let shape: S
     let interactive: Bool
 
@@ -215,7 +221,13 @@ struct GlassControlModifier<S: Shape>: ViewModifier {
     private func fallbackGlass(_ content: Content) -> some View {
         content
             .background(.ultraThinMaterial, in: shape)
-            .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 3)
+            .background(
+                scheme == .dark
+                    ? Color(red: 0.137, green: 0.110, blue: 0.094).opacity(0.62) // rgba(35,28,24,0.62)
+                    : Color.clear,
+                in: shape
+            )
+            .shadow(color: .black.opacity(scheme == .dark ? 0.30 : 0.08), radius: 8, x: 0, y: 3)
     }
 }
 
@@ -229,9 +241,14 @@ struct ContentCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(
                         scheme == .dark
-                            ? Color(red: 0.14, green: 0.12, blue: 0.11).opacity(0.84)
+                            ? Color(red: 0.110, green: 0.086, blue: 0.075).opacity(0.52) // rgba(28,22,19,0.52)
                             : Color.white.opacity(0.82)
                     )
+            )
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .opacity(scheme == .dark ? 0.55 : 0)
             )
             .shadow(color: .black.opacity(scheme == .dark ? 0.22 : 0.04), radius: 6, x: 0, y: 2)
     }
