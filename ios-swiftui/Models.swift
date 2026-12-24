@@ -417,7 +417,7 @@ struct ShopState: Codable, Equatable {
     var settings: AppSettings
 
     static let storageKey = "milktea_manager_v1"
-    static let appVersion = "3.16"
+    static let appVersion = "3.17"
     static let appBuildDate = "2026-12-24"
     static let cupSizePresets = ["中杯", "大杯", "霸王杯"]
     static let storageOptions = ["冷藏", "常温", "常温保温", "冷冻", "阴凉干燥"]

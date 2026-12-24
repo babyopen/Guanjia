@@ -35,7 +35,7 @@ jobs:
         id: version
         run: |
           APP_VERSION=$(grep -oE "APP_VERSION\s*=\s*'[^']+'" js/data.js | head -n 1 | sed -E "s/.*'([^']+)'.*/\1/")
-          if [ -z "$APP_VERSION" ]; then APP_VERSION="3.16"; fi
+          if [ -z "$APP_VERSION" ]; then APP_VERSION="3.17"; fi
           BUILD_NUMBER="${{ github.run_number }}"
           echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"

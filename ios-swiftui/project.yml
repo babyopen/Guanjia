@@ -12,7 +12,7 @@ settings:
   base:
     PRODUCT_NAME: ChapuGuanjia
     PRODUCT_BUNDLE_IDENTIFIER: com.chapu.guanjia
-    MARKETING_VERSION: "3.16"
+    MARKETING_VERSION: "3.17"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1,2"

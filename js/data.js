@@ -14,7 +14,7 @@ const STORAGE_KEY = 'milktea_manager_v1';
 
 const BG_STORAGE_KEY = 'milktea_manager_bg_v1';
 
-const APP_VERSION = '3.16';
+const APP_VERSION = '3.17';
 
 const APP_BUILD_DATE = '2026-12-24';
 

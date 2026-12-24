@@ -1,6 +1,6 @@
 {
   "name": "chapu-guanjia-app",
-  "version": "3.16.0",
+  "version": "3.17.0",
   "private": true,
   "description": "茶铺管家 — Android Capacitor 打包工程",
   "scripts": {
