@@ -6,7 +6,6 @@
       const container = document.getElementById('view-profile');
       const acc = state.account || DEFAULT_STATE.account;
       const warnMins = getWarnMinutes();
-      const animOn = state.settings.ambientAnim !== false;
 
       const accountCard = acc.loggedIn
         ? `
@@ -102,20 +101,6 @@
                   { value: '1440', label: '提前 24 小时' }
                 ]
               })}
-            </div>
-
-            <div class="settings-row relative z-10">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style="background: rgba(220, 245, 232, 0.85); color: #1E7A50;">
-                  <i data-lucide="sparkles" class="w-4 h-4"></i>
-                </div>
-                <div class="min-w-0">
-                  <p class="text-[14px] font-semibold">柔光背景流动</p>
-                </div>
-              </div>
-              <button type="button" data-action="toggle-ambient" class="ios-switch ${animOn ? 'is-on' : ''}" aria-label="切换柔光背景流动">
-                <div class="ios-switch-thumb"></div>
-              </button>
             </div>
 
             <div class="settings-row relative z-10">

@@ -19,7 +19,6 @@
 
     function render() {
       applyTheme();
-      document.body.classList.toggle('no-ambient-anim', state.settings && state.settings.ambientAnim === false);
       document.getElementById('search-filter-area').classList.toggle('hidden', activeTab === 'profile' || activeTab === 'ai');
       document.getElementById('view-recipes').classList.toggle('hidden', activeTab !== 'recipes');
       document.getElementById('view-inventory').classList.toggle('hidden', activeTab !== 'inventory');
@@ -1094,11 +1093,6 @@
             showToast('已退出登录');
           }
         });
-      } else if (action === 'toggle-ambient') {
-        state.settings.ambientAnim = state.settings.ambientAnim === false;
-        saveState();
-        render();
-        showToast(state.settings.ambientAnim ? '已开启柔光流动背景' : '已切换为静止背景');
       } else if (action === 'pick-bg-image') {
         const input = document.getElementById('bg-image-file-input');
         if (input) input.click();

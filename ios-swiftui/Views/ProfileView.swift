@@ -154,15 +154,6 @@ struct ProfileView: View {
 
                     Divider().padding(.leading, 44).opacity(0.35)
 
-                    Toggle(isOn: $store.state.settings.ambientAnim) {
-                        Label("背景极光动态", systemImage: "sparkles.tv")
-                            .font(.subheadline.weight(.medium))
-                    }
-                    .tint(AppTheme.brand(for: scheme))
-                    .padding(14)
-
-                    Divider().padding(.leading, 44).opacity(0.35)
-
                     HStack(spacing: 10) {
                         PhotosPicker(selection: $pickedPhoto, matching: .images) {
                             Label("更换背景照片", systemImage: "photo")
