@@ -18,6 +18,7 @@ struct ProfileView: View {
     @State private var pendingImportData: Data?
     @State private var showResetConfirm = false
     @State private var showAbout = false
+    @State private var showUpdateSheet = false
     @State private var pickedPhoto: PhotosPickerItem?
 
     private let warnOptions: [(label: String, minutes: Int)] = [
@@ -232,6 +233,10 @@ struct ProfileView: View {
                         showResetConfirm = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
+                    menuRow(icon: "arrow.triangle.2.circlepath", color: .mint, title: "检查新版本", subtitle: "从 GitHub Release 检查最新安装包") {
+                        showUpdateSheet = true
+                    }
+                    Divider().padding(.leading, 56).opacity(0.35)
                     menuRow(icon: "info.circle", color: .gray, title: "关于茶铺管家", subtitle: "v\(ShopState.appVersion) · 原生 SwiftUI") {
                         showAbout = true
                     }
@@ -267,6 +272,10 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showExportSheet) {
             ExportBackupSheet(includePrinterSecret: $includePrinterSecret)
+                .presentationCornerRadius(32)
+        }
+        .sheet(isPresented: $showUpdateSheet) {
+            AppUpdateSheet()
                 .presentationCornerRadius(32)
         }
         .fileImporter(
@@ -756,6 +765,188 @@ struct PrinterSettingsSheet: View {
                 testResult = res
                 isTesting = false
             }
+        }
+    }
+}
+
+
+struct AppUpdateSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    private enum UpdateState {
+        case checking
+        case upToDate(remoteVersion: String, build: Int?)
+        case available(remoteVersion: String, build: Int?, notes: String, releaseURL: URL?, ipaURL: URL?)
+        case failed(String)
+    }
+
+    @State private var state: UpdateState = .checking
+    @State private var apiURLText: String = UserDefaults.standard.string(forKey: "chapu_release_api_url") ?? ""
+
+    private var currentVersion: String { ShopState.appVersion }
+    private var currentBuild: Int {
+        Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0") ?? 0
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("当前版本") {
+                    HStack {
+                        Text("茶铺管家 iOS")
+                        Spacer()
+                        Text("v\(currentVersion)\(currentBuild > 0 ? " (b\(currentBuild))" : "")")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppTheme.brand(for: scheme))
+                    }
+                }
+
+                Section("更新接口（可选自定义）") {
+                    TextField("粘贴 GitHub Releases latest API 地址", text: $apiURLText)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.caption)
+                    Button("保存并重新检查") {
+                        let cleaned = apiURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        UserDefaults.standard.set(cleaned, forKey: "chapu_release_api_url")
+                        Task { await checkForUpdate() }
+                    }
+                }
+
+                Section("检查结果") {
+                    switch state {
+                    case .checking:
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("正在检查新版本…")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    case .upToDate(let v, let b):
+                        Label("已是最新版本 v\(v)\(b.map { " (b\($0))" } ?? "")", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    case .available(let v, let b, let notes, let releaseURL, let ipaURL):
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("发现新版本 v\(v)\(b.map { " (b\($0))" } ?? "")", systemImage: "arrow.down.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppTheme.brand(for: scheme))
+                            if !notes.isEmpty {
+                                Text(notes)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(6)
+                            }
+                            if let ipaURL {
+                                Link(destination: ipaURL) {
+                                    Label("下载最新 IPA", systemImage: "arrow.down.doc")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                            } else if let releaseURL {
+                                Link(destination: releaseURL) {
+                                    Label("前往 Release 页面下载", systemImage: "safari")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                            }
+                            Text("提示：iOS 原生 SwiftUI 无法在 App 内热更新界面代码，下载 IPA 后仍需重新签名安装。")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    case .failed(let message):
+                        Label(message, systemImage: "info.circle")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("检查新版本")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+            .task {
+                await checkForUpdate()
+            }
+        }
+    }
+
+    private func compareSemver(_ a: String, _ b: String) -> Int {
+        let pa = a.trimmingCharacters(in: CharacterSet(charactersIn: "vV")).split(separator: ".").map { Int($0) ?? 0 }
+        let pb = b.trimmingCharacters(in: CharacterSet(charactersIn: "vV")).split(separator: ".").map { Int($0) ?? 0 }
+        let count = max(pa.count, pb.count)
+        for i in 0..<count {
+            let da = i < pa.count ? pa[i] : 0
+            let db = i < pb.count ? pb[i] : 0
+            if da != db { return da - db }
+        }
+        return 0
+    }
+
+    private func checkForUpdate() async {
+        let rawURL = apiURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawURL.isEmpty, let url = URL(string: rawURL), url.scheme == "https" else {
+            state = .failed("请先在上方填入仓库的 GitHub Releases latest API 地址后再检查更新。")
+            return
+        }
+
+        state = .checking
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 8
+            request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                state = .failed("更新接口返回异常状态，请稍后再试。")
+                return
+            }
+
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                state = .failed("更新信息解析失败。")
+                return
+            }
+
+            let tag = (json["tag_name"] as? String) ?? ""
+            let notes = (json["body"] as? String) ?? ""
+            let htmlURL = (json["html_url"] as? String).flatMap { URL(string: $0) }
+            let assets = (json["assets"] as? [[String: Any]]) ?? []
+
+            var latestBuild: Int? = nil
+            var ipaURL: URL? = nil
+            for asset in assets {
+                let name = (asset["name"] as? String) ?? ""
+                if name.lowercased().hasSuffix(".ipa") {
+                    if let dl = asset["browser_download_url"] as? String, let u = URL(string: dl) {
+                        ipaURL = u
+                    }
+                    if let range = name.range(of: #"-b(\d+)-"#, options: .regularExpression) {
+                        let digits = name[range].filter(\.isNumber)
+                        if let n = Int(digits) {
+                            latestBuild = max(latestBuild ?? 0, n)
+                        }
+                    }
+                }
+            }
+
+            let cleanRemote = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+            let cmp = compareSemver(cleanRemote, currentVersion)
+            let hasNew = cmp > 0 || (cmp == 0 && (latestBuild ?? 0) > currentBuild && (latestBuild ?? 0) > 0)
+
+            if hasNew {
+                state = .available(
+                    remoteVersion: cleanRemote.isEmpty ? currentVersion : cleanRemote,
+                    build: latestBuild,
+                    notes: notes,
+                    releaseURL: htmlURL,
+                    ipaURL: ipaURL
+                )
+            } else {
+                state = .upToDate(remoteVersion: cleanRemote.isEmpty ? currentVersion : cleanRemote, build: latestBuild)
+            }
+        } catch {
+            state = .failed("无法连接更新服务：\(error.localizedDescription)")
         }
     }
 }

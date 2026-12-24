@@ -18,6 +18,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-android:
     name: Build Capacitor Debug APK
@@ -91,20 +95,54 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Rename APK output
+      - name: Rename APK output & generate OTA update bundle
+        env:
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          REPO: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
         run: |
           mkdir -p artifacts
-          cp capacitor-android/app/build/outputs/apk/debug/app-debug.apk "artifacts/ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug.apk"
+          APK_NAME="ChapuGuanjia-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk"
+          cp capacitor-android/app/build/outputs/apk/debug/app-debug.apk "artifacts/${APK_NAME}"
 
-      - name: Upload Android APK artifact
+          (cd www && zip -r -y "../artifacts/www-update.zip" .)
+          ZIP_SHA256=$(sha256sum artifacts/www-update.zip | awk '{print $1}')
+          PUBLISHED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          TAG="v${APP_VERSION}"
+
+          node - << 'EOF'
+          const fs = require('node:fs');
+          const { APP_VERSION, BUILD_NUMBER, REPO, SERVER_URL } = process.env;
+          const tag = `v${APP_VERSION}`;
+          const apkName = `ChapuGuanjia-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk`;
+          const base = `${SERVER_URL}/${REPO}/releases/download/${tag}`;
+          const manifest = {
+            appVersion: APP_VERSION,
+            buildNumber: Number(BUILD_NUMBER),
+            tag,
+            apkUrl: `${base}/${apkName}`,
+            zipUrl: `${base}/www-update.zip`,
+            publishedAt: new Date().toISOString()
+          };
+          fs.writeFileSync('artifacts/update-manifest.json', JSON.stringify(manifest, null, 2));
+          console.log('Generated update-manifest.json:', manifest);
+          EOF
+
+          node -e "const fs=require('fs');const m=JSON.parse(fs.readFileSync('artifacts/update-manifest.json','utf8'));m.sha256='$ZIP_SHA256';m.publishedAt='$PUBLISHED_AT';fs.writeFileSync('artifacts/update-manifest.json',JSON.stringify(m,null,2));"
+
+      - name: Upload Android APK & OTA artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ChapuGuanjia-Android-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug-apk
-          path: artifacts/ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug.apk
+          path: |
+            artifacts/ChapuGuanjia-v${{ steps.version.outputs.app_version }}-b${{ steps.version.outputs.build_number }}-debug.apk
+            artifacts/www-update.zip
+            artifacts/update-manifest.json
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish Debug APK to GitHub Release
+      - name: Publish Debug APK & OTA bundle to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           APP_VERSION: ${{ steps.version.outputs.app_version }}
@@ -113,23 +151,27 @@ jobs:
         run: |
           TAG="v${APP_VERSION}"
           APK_PATH="artifacts/ChapuGuanjia-v${APP_VERSION}-b${BUILD_NUMBER}-debug.apk"
+          ZIP_PATH="artifacts/www-update.zip"
+          MANIFEST_PATH="artifacts/update-manifest.json"
           test -f "$APK_PATH"
+          test -f "$ZIP_PATH"
+          test -f "$MANIFEST_PATH"
 
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
               --target "$COMMIT_SHA" \
               --title "茶铺管家 ${TAG}" \
-              --notes "GitHub Actions 自动构建发布（未签名 iOS IPA + Android Debug APK）。" \
+              --notes "GitHub Actions 自动构建发布（未签名 iOS IPA + Android Debug APK + Web 热更新包）。" \
               --latest || true
           fi
 
           UPLOADED=0
           for i in 1 2 3; do
-            if gh release upload "$TAG" "$APK_PATH" --clobber; then
+            if gh release upload "$TAG" "$APK_PATH" "$ZIP_PATH" "$MANIFEST_PATH" --clobber; then
               UPLOADED=1
               break
             fi
             sleep 3
           done
           test "$UPLOADED" -eq 1
-          echo "Published ${APK_PATH} to GitHub Release ${TAG}"
+          echo "Published APK & OTA bundle to GitHub Release ${TAG}"

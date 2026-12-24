@@ -151,35 +151,45 @@ struct PrepView: View {
         let activeVariant = doc.variants.first(where: { $0.size == activePortion }) ?? doc.variants.first
 
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Text(doc.title)
-                            .font(.headline)
-                        Text(doc.category)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Color.primary.opacity(0.08), in: Capsule())
-                    }
+            // 标题与展开箭头独立作为按钮，避免与份量切换胶囊抢手势
+            Button {
+                toggleExpand(doc.id)
+            } label: {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Text(doc.title)
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            Text(doc.category)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Color.primary.opacity(0.08), in: Capsule())
+                        }
 
-                    HStack(spacing: 6) {
-                        if !doc.storage.isEmpty {
-                            metaChip(doc.storage, icon: "snowflake")
-                        }
-                        if !doc.shelfLife.isEmpty {
-                            metaChip(doc.shelfLife, icon: "clock")
+                        HStack(spacing: 6) {
+                            if !doc.storage.isEmpty {
+                                metaChip(doc.storage, icon: "snowflake")
+                            }
+                            if !doc.shelfLife.isEmpty {
+                                metaChip(doc.shelfLife, icon: "clock")
+                            }
                         }
                     }
+                    Spacer()
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 40, height: 40)
+                        .background(Color.primary.opacity(0.06), in: Circle())
+                        .contentShape(Circle())
                 }
-                Spacer()
-                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(8)
-                    .background(Color.primary.opacity(0.06), in: Circle())
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(doc.title)，点击\(isExpanded ? "收起" : "展开")详情")
 
             if !doc.variants.isEmpty {
                 HStack(spacing: 6) {
@@ -193,16 +203,18 @@ struct PrepView: View {
                             Text(v.size)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(v.size == activePortion ? .white : .primary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 6)
                                 .background(
                                     v.size == activePortion
                                         ? AppTheme.brand(for: scheme)
                                         : Color.primary.opacity(0.08),
                                     in: Capsule()
                                 )
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("切换到\(v.size)")
                     }
                 }
             }
@@ -239,19 +251,26 @@ struct PrepView: View {
                         Label("编辑", systemImage: "pencil")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AppTheme.brand(for: scheme))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
                             .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("编辑\(doc.title)")
                 }
             }
         }
         .padding(16)
         .contentCard(cornerRadius: 22)
-        .onTapGesture {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
-                if isExpanded { expandedIds.remove(doc.id) } else { expandedIds.insert(doc.id) }
+    }
+
+    private func toggleExpand(_ id: String) {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+            if expandedIds.contains(id) {
+                expandedIds.remove(id)
+            } else {
+                expandedIds.insert(id)
             }
         }
     }
