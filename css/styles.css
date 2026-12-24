@@ -1398,3 +1398,42 @@ html, body {
       opacity: 0.42;
       pointer-events: none;
     }
+
+    /* ========== 分类卡片拖拽排序样式 ========== */
+    .cat-drag-item {
+      position: relative;
+      transition: transform 0.14s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+    }
+    .cat-drag-handle {
+      width: 28px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      color: var(--muted);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .cat-drag-handle:active {
+      cursor: grabbing;
+      color: var(--accent-deep);
+    }
+    .cat-drag-item.is-dragging {
+      z-index: 20;
+      opacity: 0.94;
+      cursor: grabbing;
+      transition: none;
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 14px 28px -8px rgba(84, 50, 26, 0.24);
+    }
+    html[data-theme="dark"] .cat-drag-item.is-dragging {
+      background: rgba(58, 46, 38, 0.86);
+      box-shadow: 0 16px 32px -8px rgba(0, 0, 0, 0.62);
+    }
+    body.cat-dragging-lock {
+      user-select: none;
+      -webkit-user-select: none;
+    }

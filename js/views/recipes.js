@@ -194,16 +194,18 @@
       if (!listEl) return;
       const cats = getRecipeCategories();
       listEl.innerHTML = cats.map((cat, idx) => `
-        <div class="variant-editor-card flex items-center gap-1.5" data-cat-index="${idx}">
-          <div class="flex flex-col gap-1 shrink-0">
-            <button type="button" data-action="move-recipe-cat" data-index="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="上移" class="btn-tap glass-chip w-7 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold" style="opacity: ${idx === 0 ? '0.35' : '1'};">↑</button>
-            <button type="button" data-action="move-recipe-cat" data-index="${idx}" data-dir="1" ${idx === cats.length - 1 ? 'disabled' : ''} aria-label="下移" class="btn-tap glass-chip w-7 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold" style="opacity: ${idx === cats.length - 1 ? '0.35' : '1'};">↓</button>
-          </div>
+        <div class="variant-editor-card cat-drag-item flex items-center gap-1.5" data-cat-index="${idx}" data-drag-index="${idx}">
+          <span class="cat-drag-handle shrink-0" data-drag-handle aria-label="按住拖动排序">
+            <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+          </span>
           <input type="text" data-cat-input="${idx}" value="${escapeHtml(cat)}" class="glass-input flex-1 min-w-0 px-3 py-2 rounded-xl text-[13.5px] font-medium" />
           <button type="button" data-action="rename-recipe-cat" data-index="${idx}" class="btn-tap glass-chip px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0" style="color: var(--accent-deep);">保存</button>
-          ${cats.length > 1 ? `<button type="button" data-action="delete-recipe-cat" data-index="${idx}" class="btn-tap px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0" style="color: #C81E1E; background: rgba(254, 226, 226, 0.72);">删除</button>` : ''}
+          ${cats.length > 1 ? `<button type="button" data-action="delete-recipe-cat" data-index="${idx}" class="btn-tap btn-danger-soft px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0">删除</button>` : ''}
         </div>
       `).join('');
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
     }
 
     function openRecipeSettingsModal() {
@@ -215,7 +217,7 @@
       delete form.dataset.editId;
       title.textContent = '配方设置 · 分类管理';
       form.innerHTML = `
-        <p class="text-[12.5px] leading-relaxed" style="color: var(--muted);">点 ↑ / ↓ 可调整显示顺序；默认和自定义分类都可改名，改名后已有配方会自动同步。</p>
+        <p class="text-[12.5px] leading-relaxed" style="color: var(--muted);">按住卡片或左侧手柄上下拖动可调整顺序；默认和自定义分类都可改名，改名后已有配方会自动同步。</p>
         <div class="flex gap-2">
           <input id="new-recipe-cat-input" type="text" placeholder="输入新分类名称（如 特调气泡）" class="glass-input flex-1 min-w-0 px-3 py-2.5 rounded-xl text-[13.5px]" />
           <button type="button" data-action="add-recipe-cat" class="btn-tap glass-pill-btn px-3.5 py-2.5 rounded-xl text-[13px] font-semibold text-white shrink-0">+ 添加</button>

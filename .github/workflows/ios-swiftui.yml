@@ -1,0 +1,67 @@
+name: iOS SwiftUI Build (XcodeGen)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "ios-swiftui/**"
+      - ".github/workflows/ios-swiftui.yml"
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build Unsigned iOS App & IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode & macOS version
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        working-directory: ios-swiftui
+        run: xcodegen generate
+
+      - name: Build unsigned iOS device app (.app)
+        working-directory: ios-swiftui
+        run: |
+          xcodebuild clean build \
+            -project ChapuGuanjia.xcodeproj \
+            -scheme ChapuGuanjia \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package unsigned IPA
+        working-directory: ios-swiftui
+        run: |
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$APP_PATH"
+          echo "Found app bundle: $APP_PATH"
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build
+          zip -r -y ChapuGuanjia-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChapuGuanjia-iOS-unsigned-ipa
+          path: ios-swiftui/build/ChapuGuanjia-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

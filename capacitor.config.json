@@ -1,0 +1,11 @@
+{
+  "appId": "com.chapu.guanjia",
+  "appName": "茶铺管家",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "path": "capacitor-android",
+    "allowMixedContent": false,
+    "backgroundColor": "#F4EDE6"
+  }
+}

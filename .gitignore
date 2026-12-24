@@ -31,6 +31,11 @@ npm-debug.log*
 node_modules/
 dist/
 build/
+www/
+capacitor-android/
+artifacts/
+ios-swiftui/build/
+ios-swiftui/ChapuGuanjia.xcodeproj/
 
 # 环境与密钥
 .env
