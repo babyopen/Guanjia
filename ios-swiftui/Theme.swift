@@ -30,7 +30,7 @@ enum AppTheme {
 
     static func canvasBase(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.071, green: 0.055, blue: 0.047) // #120E0C
+            ? Color(red: 0.0, green: 0.0, blue: 0.0) // #000000（iOS 27 纯黑风格）
             : Color(red: 0.957, green: 0.929, blue: 0.902) // #F4EDE6
     }
 
@@ -166,8 +166,8 @@ struct AmbientBackgroundView: View {
                         .clipped()
 
                     // 背景图轻度压暗遮罩，保证卡片边缘与小标题在亮图上清晰可读
-                    Color(red: 0.047, green: 0.039, blue: 0.031)
-                        .opacity(scheme == .dark ? 0.28 : 0.22)
+                    Color(red: 0.02, green: 0.02, blue: 0.02)
+                        .opacity(scheme == .dark ? 0.30 : 0.22)
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
@@ -223,11 +223,11 @@ struct GlassControlModifier<S: Shape>: ViewModifier {
             .background(.ultraThinMaterial, in: shape)
             .background(
                 scheme == .dark
-                    ? Color(red: 0.137, green: 0.110, blue: 0.094).opacity(0.62) // rgba(35,28,24,0.62)
+                    ? Color(red: 0.118, green: 0.118, blue: 0.125).opacity(0.65) // rgba(30,30,32,0.65)
                     : Color.clear,
                 in: shape
             )
-            .shadow(color: .black.opacity(scheme == .dark ? 0.30 : 0.08), radius: 8, x: 0, y: 3)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.34 : 0.08), radius: 8, x: 0, y: 3)
     }
 }
 
@@ -241,7 +241,7 @@ struct ContentCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(
                         scheme == .dark
-                            ? Color(red: 0.110, green: 0.086, blue: 0.075).opacity(0.52) // rgba(28,22,19,0.52)
+                            ? Color(red: 0.086, green: 0.086, blue: 0.094).opacity(0.55) // rgba(22,22,24,0.55)
                             : Color.white.opacity(0.82)
                     )
             )
@@ -250,7 +250,7 @@ struct ContentCardModifier: ViewModifier {
                     .fill(.ultraThinMaterial)
                     .opacity(scheme == .dark ? 0.55 : 0)
             )
-            .shadow(color: .black.opacity(scheme == .dark ? 0.22 : 0.04), radius: 6, x: 0, y: 2)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.26 : 0.04), radius: 6, x: 0, y: 2)
     }
 }
 
