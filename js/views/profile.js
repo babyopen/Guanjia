@@ -64,7 +64,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">外观主题</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">${getThemeMode() === 'auto' ? '自适应系统浅色 / 深色' : (getThemeMode() === 'dark' ? '已固定为深色液态玻璃' : '已固定为浅色液态玻璃')}</p>
                 </div>
               </div>
               ${renderSelectShell({
@@ -86,7 +85,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">临期提醒阈值</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">到期前 ${escapeHtml(formatWarnThreshold(warnMins))} 标为临期并亮角标</p>
                 </div>
               </div>
               ${renderSelectShell({
@@ -113,7 +111,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">柔光背景流动</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">关闭后背景静止，更加省电</p>
                 </div>
               </div>
               <button type="button" data-action="toggle-ambient" class="ios-switch ${animOn ? 'is-on' : ''}" aria-label="切换柔光背景流动">
@@ -128,7 +125,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">自定义背景图</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">${sanitizeAvatarUrl(state.settings && state.settings.customBg) ? '已启用本地背景图（原图直出）' : '上传图片作为全局液态玻璃背景'}</p>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -151,7 +147,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">配方设置</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">自定义配方分类与默认分类名称（共 ${getRecipeCategories().length} 个）</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -164,7 +159,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">仓库设置</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">自定义原料分类与默认分类名称（共 ${getInventoryCategories().length} 个）</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -177,7 +171,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">备料设置</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">自定义备料分类与默认分类名称（共 ${getPrepCategories().length} 个）</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -188,9 +181,6 @@
 
       const printerCfg = getPrinterSettings();
       const printerReady = Boolean(printerCfg.user && printerCfg.ukey && printerCfg.sn);
-      const printerSubtitle = printerReady
-        ? `SN ${escapeHtml(printerCfg.sn)} · ${escapeHtml(printerCfg.paperWidth)}×${escapeHtml(printerCfg.paperHeight)}mm · 默认 ${escapeHtml(printerCfg.copies)} 份`
-        : '未配置飞鹅云标签打印机，点击绑定 USER / UKEY / SN';
 
       const printerGroup = `
         <div class="profile-group-printer space-y-1.5">
@@ -203,7 +193,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">飞鹅标签打印机</p>
-                  <p class="text-[11.5px] truncate" style="color: var(--muted);">${printerSubtitle}</p>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -226,7 +215,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">导出数据备份</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">下载 JSON 文件保存到设备</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -239,7 +227,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">增量导入数据</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">保留现有内容，仅合并新增配方/原料/批次</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -252,7 +239,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">恢复数据备份（覆盖）</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">选择之前导出的 JSON 文件并覆盖当前数据</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -265,7 +251,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold" style="color: #C81E1E;">重置为示例数据</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">清空当前改动并恢复初始演示内容</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -285,7 +270,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">茶铺管家</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">本地优先 · Liquid Glass 界面</p>
                 </div>
               </div>
               <span class="glass-chip shrink-0 px-2.5 py-1 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">v${escapeHtml(APP_VERSION)}</span>
@@ -298,7 +282,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">检查更新</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">当前版本 v${escapeHtml(APP_VERSION)}（更新于 ${escapeHtml(APP_BUILD_DATE)}）</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -318,7 +301,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">备料</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">茶汤奶底、小料奶盖、备料表、现炸小食与糖机标准（共 ${getSopDocs().length} 项）</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>
@@ -331,7 +313,6 @@
                 </div>
                 <div class="min-w-0">
                   <p class="text-[14px] font-semibold">AI 门店助手</p>
-                  <p class="text-[11.5px]" style="color: var(--muted);">随时查询配方、缺货清单、临期批次与备料</p>
                 </div>
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--muted);"></i>

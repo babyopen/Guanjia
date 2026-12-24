@@ -125,11 +125,11 @@ struct ProfileView: View {
 
                 // 门店工具
                 VStack(spacing: 0) {
-                    menuRow(icon: "list.clipboard", color: .orange, title: "备料", subtitle: "茶汤奶底、小料与糖机标准（共 \(store.state.sopDocs.count) 项）") {
+                    menuRow(icon: "list.clipboard", color: .orange, title: "备料") {
                         showPrep = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "sparkles", color: .purple, title: "AI 门店助手", subtitle: "查询配方、缺货清单、临期批次与备料") {
+                    menuRow(icon: "sparkles", color: .purple, title: "AI 门店助手") {
                         showAI = true
                     }
                 }
@@ -202,15 +202,15 @@ struct ProfileView: View {
 
                 // 分类设置（支持原生拖拽排序）
                 VStack(spacing: 0) {
-                    menuRow(icon: "book.closed", color: .brown, title: "配方设置 · 分类管理", subtitle: "\(store.state.settings.recipeCategories.count) 个分类（支持排序与编辑）") {
+                    menuRow(icon: "book.closed", color: .brown, title: "配方设置 · 分类管理") {
                         activeCategoryDomain = CategoryDomainSheet(domain: .recipe, title: "配方分类管理")
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "shippingbox", color: .teal, title: "仓库设置 · 分类管理", subtitle: "\(store.state.settings.inventoryCategories.count) 个分类（支持排序与编辑）") {
+                    menuRow(icon: "shippingbox", color: .teal, title: "仓库设置 · 分类管理") {
                         activeCategoryDomain = CategoryDomainSheet(domain: .inventory, title: "仓库分类管理")
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "tray.full", color: .indigo, title: "备料设置 · 分类管理", subtitle: "\(store.state.settings.prepCategories.count) 个分类（支持排序与编辑）") {
+                    menuRow(icon: "tray.full", color: .indigo, title: "备料设置 · 分类管理") {
                         activeCategoryDomain = CategoryDomainSheet(domain: .prep, title: "备料分类管理")
                     }
                 }
@@ -218,39 +218,34 @@ struct ProfileView: View {
 
                 // 打印与数据备份
                 VStack(spacing: 0) {
-                    menuRow(
-                        icon: "printer",
-                        color: .blue,
-                        title: "飞鹅云标签打印",
-                        subtitle: store.state.settings.printer.isConfigured ? "已配置 · \(store.state.settings.printer.paperWidth)×\(store.state.settings.printer.paperHeight)mm" : "未配置"
-                    ) {
+                    menuRow(icon: "printer", color: .blue, title: "飞鹅云标签打印") {
                         showPrinterSheet = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "square.and.arrow.up", color: .green, title: "导出 JSON 备份", subtitle: "支持脱敏分享 .json 文件") {
+                    menuRow(icon: "square.and.arrow.up", color: .green, title: "导出 JSON 备份") {
                         includePrinterSecret = false
                         showExportSheet = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "doc.badge.plus", color: .green, title: "增量导入数据", subtitle: "保留现有内容，仅合并新增配方/原料/批次/备料") {
+                    menuRow(icon: "doc.badge.plus", color: .green, title: "增量导入数据") {
                         importMode = .merge
                         showImporter = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "square.and.arrow.down", color: .purple, title: "恢复数据备份（覆盖）", subtitle: "选择之前导出的 JSON 文件并覆盖当前数据") {
+                    menuRow(icon: "square.and.arrow.down", color: .purple, title: "恢复数据备份（覆盖）") {
                         importMode = .replace
                         showImporter = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "arrow.counterclockwise", color: .red, title: "重置为默认示范数据", subtitle: "保留飞鹅云打印机配置") {
+                    menuRow(icon: "arrow.counterclockwise", color: .red, title: "重置为默认示范数据") {
                         showResetConfirm = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "arrow.triangle.2.circlepath", color: .mint, title: "检查新版本", subtitle: "从 GitHub Release 检查最新安装包") {
+                    menuRow(icon: "arrow.triangle.2.circlepath", color: .mint, title: "检查新版本") {
                         showUpdateSheet = true
                     }
                     Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "info.circle", color: .gray, title: "关于茶铺管家", subtitle: "v\(ShopState.appVersion) · 原生 SwiftUI") {
+                    menuRow(icon: "info.circle", color: .gray, title: "关于茶铺管家") {
                         showAbout = true
                     }
                 }
@@ -369,7 +364,7 @@ struct ProfileView: View {
         .contentCard(cornerRadius: 18)
     }
 
-    private func menuRow(icon: String, color: Color, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
+    private func menuRow(icon: String, color: Color, title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
@@ -377,15 +372,9 @@ struct ProfileView: View {
                     .foregroundStyle(color)
                     .frame(width: 34, height: 34)
                     .background(color.opacity(0.14), in: Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
