@@ -7,6 +7,94 @@
     let showCustomSizeRow = false;
     let snippetInputTarget = null; // 'ingredient' | 'step' | null
 
+    const RECIPE_LABEL_RULES = [
+      { kw: '冰饮', cls: 'step-kw-cyan' },
+      { kw: '冰沙版', cls: 'step-kw-cyan' },
+      { kw: '冰沙', cls: 'step-kw-cyan' },
+      { kw: '去冰版', cls: 'step-kw-blue' },
+      { kw: '去冰', cls: 'step-kw-blue' },
+      { kw: '少冰', cls: 'step-kw-blue' },
+      { kw: '常温版', cls: 'step-kw-cyan' },
+      { kw: '常温', cls: 'step-kw-cyan' },
+      { kw: '热饮版', cls: 'step-kw-orange' },
+      { kw: '热饮', cls: 'step-kw-orange' },
+      { kw: '温热', cls: 'step-kw-orange' },
+      { kw: '注意', cls: 'step-kw-amber' },
+      { kw: '备注', cls: 'step-kw-amber' },
+      { kw: '小贴士', cls: 'step-kw-green' },
+      { kw: '提示', cls: 'step-kw-green' },
+      { kw: '加料', cls: 'step-kw-purple' },
+      { kw: '配料', cls: 'step-kw-purple' },
+      { kw: '小料', cls: 'step-kw-purple' },
+      { kw: '顶料', cls: 'step-kw-purple' },
+      { kw: '冰糖', cls: 'step-kw-pink' },
+      { kw: '糖度', cls: 'step-kw-pink' },
+      { kw: '甜度', cls: 'step-kw-pink' },
+      { kw: '糖浆', cls: 'step-kw-pink' },
+      { kw: '茶汤', cls: 'step-kw-cyan' },
+      { kw: '茶底', cls: 'step-kw-cyan' },
+      { kw: '奶底', cls: 'step-kw-cyan' },
+      { kw: '基底', cls: 'step-kw-cyan' },
+      { kw: '餐具', cls: 'step-kw-green' },
+      { kw: '包材', cls: 'step-kw-green' },
+      { kw: '吸管', cls: 'step-kw-green' },
+      { kw: '冰', cls: 'step-kw-cyan' },
+      { kw: '热', cls: 'step-kw-orange' },
+      { kw: '注', cls: 'step-kw-amber' }
+    ];
+
+    function classifyRecipeLabelClass(key) {
+      const k = String(key || '').trim();
+      for (let i = 0; i < RECIPE_LABEL_RULES.length; i += 1) {
+        const { kw, cls } = RECIPE_LABEL_RULES[i];
+        if (k === kw || k.startsWith(kw)) return cls;
+      }
+      return '';
+    }
+
+    function splitRecipeKeyValue(line) {
+      const s = String(line || '').trim();
+      const m = s.match(/^([^：:]{1,10})([：:])\s*(.+)$/);
+      if (!m) return null;
+      return { key: m[1].trim(), sep: m[2], value: m[3].trim() };
+    }
+
+    function renderStructuredIngredientsHtml(rawText) {
+      const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+      if (!text) return '<div class="text-[13px]" style="color: var(--muted);">暂未填写</div>';
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const hasAnyKv = lines.some(l => Boolean(splitRecipeKeyValue(l)));
+      if (!hasAnyKv) {
+        return `<div class="whitespace-pre-line">${escapeHtml(text)}</div>`;
+      }
+      return `<div class="recipe-ing-list">${lines.map(line => {
+        const kv = splitRecipeKeyValue(line);
+        if (kv) {
+          return `<div class="recipe-ing-row"><span class="recipe-ing-key">${escapeHtml(kv.key)}</span><span class="recipe-ing-val">${escapeHtml(kv.value)}</span></div>`;
+        }
+        return `<div class="recipe-ing-plain">${escapeHtml(line)}</div>`;
+      }).join('')}</div>`;
+    }
+
+    function renderHighlightedStepsHtml(rawSteps) {
+      const text = String(rawSteps || '');
+      if (!text) return '';
+      return text.split('\n').map(line => {
+        const leadingMatch = line.match(/^(\s*)/);
+        const leading = leadingMatch ? leadingMatch[1] : '';
+        const rest = line.slice(leading.length);
+        for (let i = 0; i < RECIPE_LABEL_RULES.length; i += 1) {
+          const { kw, cls } = RECIPE_LABEL_RULES[i];
+          if (rest.startsWith(kw + '：') || rest.startsWith(kw + ':')) {
+            const sep = rest.charAt(kw.length);
+            const after = rest.slice(kw.length + 1);
+            return `${escapeHtml(leading)}<span class="step-kw ${cls}">${escapeHtml(kw)}${escapeHtml(sep)}</span>${escapeHtml(after)}`;
+          }
+        }
+        return escapeHtml(line);
+      }).join('\n');
+    }
+
     function renderRecipes() {
       const container = document.getElementById('view-recipes');
       if (state.recipes.length === 0) {
@@ -62,13 +150,16 @@
               <div class="px-4 pb-4 pt-3 border-t space-y-3 relative z-10" style="border-color: var(--divider);">
                 <div>
                   <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">原料配比（${escapeHtml(activeVar.size)}）</p>
-                  <div class="recipe-ingredients-box text-[13.5px] leading-relaxed whitespace-pre-line rounded-[18px] p-3.5">${escapeHtml(activeVar.ingredients)}</div>
+                  <div class="recipe-ingredients-box text-[13.5px] leading-relaxed rounded-[18px] p-3.5">${renderStructuredIngredientsHtml(activeVar.ingredients)}</div>
                 </div>
                 <div>
                   <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">制作步骤</p>
-                  <div class="text-[13.5px] leading-relaxed whitespace-pre-line px-1">${escapeHtml(activeVar.steps)}</div>
+                  <div class="text-[13.5px] leading-relaxed whitespace-pre-line px-1">${renderHighlightedStepsHtml(activeVar.steps)}</div>
                 </div>
-                <div class="flex justify-end gap-2 pt-1">
+                <div class="flex justify-end gap-2 pt-1 flex-wrap">
+                  <button type="button" data-action="recipe-history" data-id="${escapeHtml(r.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: var(--muted);">
+                    <i data-lucide="history" class="w-3.5 h-3.5"></i> v${getItemVersion(r)} · 历史${Array.isArray(r.revisions) && r.revisions.length > 0 ? ` (${r.revisions.length})` : ''}
+                  </button>
                   <button type="button" data-action="edit-recipe" data-id="${escapeHtml(r.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full" style="color: var(--accent-deep);">
                     <i data-lucide="pencil" class="w-3.5 h-3.5"></i> 编辑配方
                   </button>
@@ -241,11 +332,96 @@
 
         <div class="space-y-2 pt-1">
           <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存修改' : '保存配方'}</button>
-          ${isEdit ? `<button type="button" data-action="delete-recipe-modal" data-id="${escapeHtml(recipe.id)}" class="btn-tap btn-danger-soft w-full py-2.5 rounded-full text-[13px] font-semibold">删除配方</button>` : ''}
+          ${isEdit ? `
+            <div class="variant-editor-card space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[12px] font-semibold" style="color: var(--muted);">版本留档（当前 v${getItemVersion(recipe)}）</span>
+                <span class="text-[11px]" style="color: var(--muted);">存后变为 v${getItemVersion(recipe) + 1}</span>
+              </div>
+              <input id="recipe-version-note-input" type="text" placeholder="修改备注（选填，如：冰糖减 5ml）" class="glass-input w-full px-3 py-2 rounded-xl text-[12.5px]" />
+              <button type="button" data-action="save-recipe-new-version" data-id="${escapeHtml(recipe.id)}" class="btn-tap glass-chip w-full py-2.5 rounded-full text-[13px] font-semibold" style="color: var(--accent-deep);">保存为新版本</button>
+            </div>
+            <button type="button" data-action="delete-recipe-modal" data-id="${escapeHtml(recipe.id)}" class="btn-tap btn-danger-soft w-full py-2.5 rounded-full text-[13px] font-semibold">删除配方</button>
+          ` : ''}
         </div>
       `;
 
       renderVariantEditorList();
+      showModal();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function openRecipeHistoryModal(id) {
+      const recipe = state.recipes.find(r => r.id === id);
+      if (!recipe) return;
+      const title = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      if (!title || !form) return;
+
+      const curVer = getItemVersion(recipe);
+      const revisions = Array.isArray(recipe.revisions) ? recipe.revisions : [];
+      form.dataset.mode = 'recipe-history';
+      delete form.dataset.editId;
+      title.textContent = `版本历史 · ${recipe.name}`;
+
+      const listHtml = revisions.length === 0
+        ? `<div class="variant-editor-card text-center py-6 text-[13px]" style="color: var(--muted);">暂无历史版本，在「编辑配方」里点击「保存为新版本」即可留档。</div>`
+        : revisions.map(rev => {
+            const previewVars = (Array.isArray(rev.variants) && rev.variants.length > 0)
+              ? rev.variants
+              : [{ size: rev.size || '中杯', ingredients: rev.ingredients || '', steps: rev.steps || '' }];
+            const previewHtml = previewVars.map(v => `
+              <div class="space-y-1">
+                <p class="text-[11px] font-bold" style="color: var(--accent-deep);">【${escapeHtml(v.size)}】原料配比</p>
+                <div class="recipe-ingredients-box text-[12.5px] rounded-xl p-2.5 whitespace-pre-line">${escapeHtml(v.ingredients || '暂未填写')}</div>
+                ${String(v.steps || '').trim() ? `
+                  <p class="text-[11px] font-bold pt-1" style="color: var(--accent-deep);">【${escapeHtml(v.size)}】制作步骤</p>
+                  <div class="recipe-ingredients-box text-[12.5px] rounded-xl p-2.5 whitespace-pre-line">${escapeHtml(v.steps)}</div>
+                ` : ''}
+              </div>
+            `).join('');
+            return `
+              <div class="variant-editor-card space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[14px] font-bold">v${rev.version}</span>
+                      <span class="glass-chip text-[10.5px] px-2 py-0.5 rounded-full" style="color: var(--muted);">${rev.source === 'restore' ? '回滚备份' : '手动保存'}</span>
+                    </div>
+                    ${rev.note ? `<p class="text-[12.5px] mt-1">${escapeHtml(rev.note)}</p>` : ''}
+                    <p class="text-[11px] mt-0.5" style="color: var(--muted);">${escapeHtml(rev.savedAt || '')}</p>
+                  </div>
+                  <button type="button" data-action="toggle-rev-preview" data-rev="${escapeHtml(rev.id)}" class="btn-tap glass-chip px-2.5 py-1 rounded-full text-[11.5px] font-semibold shrink-0" style="color: var(--muted);">查看</button>
+                </div>
+                <div id="rev-preview-${escapeHtml(rev.id)}" class="hidden pt-2 border-t space-y-2" style="border-color: var(--divider);">
+                  ${previewHtml}
+                  <div class="flex justify-end pt-1">
+                    <button type="button" data-action="restore-recipe-rev" data-id="${escapeHtml(recipe.id)}" data-rev="${escapeHtml(rev.id)}" class="btn-tap glass-chip inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">
+                      <i data-lucide="undo-2" class="w-3.5 h-3.5"></i> 恢复此版本
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      form.innerHTML = `
+        <div class="variant-editor-card flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[15px] font-bold">v${curVer}</span>
+              <span class="glass-chip text-[10.5px] px-2 py-0.5 rounded-full font-semibold" style="color: var(--accent-deep);">使用中</span>
+            </div>
+            <p class="text-[12px] mt-0.5" style="color: var(--muted);">${escapeHtml(recipe.category)} · ${getRecipeVariants(recipe).length} 种杯型</p>
+          </div>
+          <span class="text-[11.5px]" style="color: var(--muted);">共 ${revisions.length} 条快照</span>
+        </div>
+        <div class="space-y-2">${listHtml}</div>
+        <button type="button" data-action="close-modal-btn" class="btn-tap glass-chip w-full py-2.5 rounded-full text-[13.5px] font-semibold">完成</button>
+      `;
+
       showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();

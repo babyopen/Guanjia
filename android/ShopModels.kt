@@ -98,7 +98,10 @@ data class AppSettings(
     val printer: PrinterSettings? = null, // 飞鹅云标签打印机配置，兼容旧版备份
     val recipeCategories: List<String>? = null, // 自定义配方分类（默认分类也可改名）
     val inventoryCategories: List<String>? = null, // 自定义仓库原料分类（默认分类也可改名）
-    val prepCategories: List<String>? = null // 自定义备料分类（默认分类也可改名）
+    val prepCategories: List<String>? = null, // 自定义备料分类（默认分类也可改名）
+    val ingredientSnippets: List<String>? = null, // 配方用料快捷前缀，兼容旧版备份
+    val stepSnippets: List<String>? = null, // 配方步骤快捷前缀，兼容旧版备份
+    val ai: AISettings? = null // AI 助手配置，兼容旧版备份
 ) {
     val resolvedRecipeCategories: List<String>
         get() = if (!recipeCategories.isNullOrEmpty()) {
@@ -120,6 +123,20 @@ data class AppSettings(
         } else {
             listOf("茶汤与奶底", "小料与奶盖", "备料制作表", "现炸小食与小串", "注意事项与糖机")
         }
+
+    val resolvedIngredientSnippets: List<String>
+        get() = if (!ingredientSnippets.isNullOrEmpty()) {
+            ingredientSnippets
+        } else {
+            listOf("冰沙版：", "去冰版：", "常温版：", "热饮版：")
+        }
+
+    val resolvedStepSnippets: List<String>
+        get() = if (!stepSnippets.isNullOrEmpty()) {
+            stepSnippets
+        } else {
+            listOf("冰饮：", "去冰：", "常温：", "热饮：", "注：")
+        }
 }
 
 /** 飞鹅云标签打印机配置 */
@@ -134,3 +151,15 @@ data class PrinterSettings(
     val direction: Int,
     val copies: Int
 )
+
+/** AI 助手配置 */
+data class AISettings(
+    val enabled: Boolean = false,
+    val provider: String = "gemini", // "gemini" | "openai"
+    val apiUrl: String = "https://generativelanguage.googleapis.com/v1beta/models",
+    val apiKey: String = "",
+    val model: String = "gemini-2.5-flash"
+) {
+    val isConfigured: Boolean
+        get() = enabled && apiKey.isNotBlank()
+}

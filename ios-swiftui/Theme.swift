@@ -320,9 +320,26 @@ struct FilterChipModifier: ViewModifier {
     }
 }
 
+struct ConditionalGlassPill: ViewModifier {
+    let enabled: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content.glassControl(in: Capsule(), interactive: true)
+        } else {
+            content
+        }
+    }
+}
+
 extension View {
     func glassControl<S: Shape>(in shape: S = Capsule(), interactive: Bool = false) -> some View {
         modifier(GlassControlModifier(shape: shape, interactive: interactive))
+    }
+
+    func conditionalGlassPill(_ enabled: Bool) -> some View {
+        modifier(ConditionalGlassPill(enabled: enabled))
     }
 
     func contentCard(cornerRadius: CGFloat = 16) -> some View {

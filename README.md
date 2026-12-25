@@ -58,4 +58,4 @@ cd capacitor-android && ./gradlew assembleDebug
 - **Android Capacitor Build** → 产物 `TeaSpace-Android-debug-apk`（`TeaSpace-debug.apk`）
 
 ## 数据兼容说明
-- Web 端与 SwiftUI 端共用同一数据键 `milktea_manager_v1` 与 JSON 备份字段（支持小数库存、效期 `分钟/小时/天` 与 `当天打烊`、`expiryWarningMinutes`、`prepCategories`），旧版备份文件可直接导入并兼容兜底。
+- Web 端与 SwiftUI 端共用主键 `teaspace_manager_v1`（旧版 `milktea_manager_v1` 仅作一次性迁移读取）与 JSON 备份字段（支持小数库存、效期 `分钟/小时/天` 与 `当天打烊`、`expiryWarningMinutes`、`prepCategories`、`ingredientSnippets`、`stepSnippets`、`ai`），旧版备份文件可直接导入并兼容兜底。

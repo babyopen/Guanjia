@@ -9,6 +9,46 @@ struct CupVariant: Identifiable, Codable, Equatable, Hashable {
     var steps: String
 }
 
+struct RecipeRevision: Identifiable, Codable, Equatable {
+    var id: String
+    var version: Int
+    var savedAt: String
+    var note: String
+    var source: String?
+    var name: String
+    var category: String
+    var size: String
+    var ingredients: String
+    var steps: String
+    var variants: [CupVariant]
+
+    init(
+        id: String = "rv_\(UUID().uuidString.prefix(8))",
+        version: Int,
+        savedAt: String = DateHelper.formatDateTime(Date()),
+        note: String = "",
+        source: String? = "manual",
+        name: String,
+        category: String,
+        size: String,
+        ingredients: String,
+        steps: String,
+        variants: [CupVariant]
+    ) {
+        self.id = id
+        self.version = version
+        self.savedAt = savedAt
+        self.note = note
+        self.source = source
+        self.name = name
+        self.category = category
+        self.size = size
+        self.ingredients = ingredients
+        self.steps = steps
+        self.variants = variants
+    }
+}
+
 struct Recipe: Identifiable, Codable, Equatable {
     var id: String
     var name: String
@@ -18,6 +58,8 @@ struct Recipe: Identifiable, Codable, Equatable {
     var ingredients: String
     var steps: String
     var variants: [CupVariant]
+    var version: Int?
+    var revisions: [RecipeRevision]?
 
     init(
         id: String = "r_\(UUID().uuidString.prefix(8))",
@@ -27,7 +69,9 @@ struct Recipe: Identifiable, Codable, Equatable {
         favorite: Bool = false,
         ingredients: String = "",
         steps: String = "",
-        variants: [CupVariant] = []
+        variants: [CupVariant] = [],
+        version: Int? = nil,
+        revisions: [RecipeRevision]? = nil
     ) {
         self.id = id
         self.name = name
@@ -37,10 +81,16 @@ struct Recipe: Identifiable, Codable, Equatable {
         self.ingredients = ingredients
         self.steps = steps
         self.variants = variants
+        self.version = version
+        self.revisions = revisions
+    }
+
+    var currentVersion: Int {
+        max(1, version ?? 1)
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, category, size, favorite, ingredients, steps, variants
+        case id, name, category, size, favorite, ingredients, steps, variants, version, revisions
     }
 
     init(from decoder: Decoder) throws {
@@ -53,6 +103,8 @@ struct Recipe: Identifiable, Codable, Equatable {
         ingredients = try c.decodeIfPresent(String.self, forKey: .ingredients) ?? ""
         steps = try c.decodeIfPresent(String.self, forKey: .steps) ?? ""
         variants = try c.decodeIfPresent([CupVariant].self, forKey: .variants) ?? []
+        version = try c.decodeIfPresent(Int.self, forKey: .version)
+        revisions = try c.decodeIfPresent([RecipeRevision].self, forKey: .revisions)
     }
 }
 
@@ -218,6 +270,61 @@ struct PrepVariant: Identifiable, Codable, Equatable, Hashable {
     }
 }
 
+struct SopRevision: Identifiable, Codable, Equatable {
+    var id: String
+    var version: Int
+    var savedAt: String
+    var note: String
+    var source: String?
+    var title: String
+    var category: String
+    var storage: String
+    var shelfLife: String
+    var vessel: String
+    var utensils: String
+    var summary: String
+    var content: String
+    var tips: String
+    var yieldInfo: String
+    var variants: [PrepVariant]
+
+    init(
+        id: String = "sv_\(UUID().uuidString.prefix(8))",
+        version: Int,
+        savedAt: String = DateHelper.formatDateTime(Date()),
+        note: String = "",
+        source: String? = "manual",
+        title: String,
+        category: String,
+        storage: String,
+        shelfLife: String,
+        vessel: String,
+        utensils: String,
+        summary: String,
+        content: String,
+        tips: String,
+        yieldInfo: String,
+        variants: [PrepVariant]
+    ) {
+        self.id = id
+        self.version = version
+        self.savedAt = savedAt
+        self.note = note
+        self.source = source
+        self.title = title
+        self.category = category
+        self.storage = storage
+        self.shelfLife = shelfLife
+        self.vessel = vessel
+        self.utensils = utensils
+        self.summary = summary
+        self.content = content
+        self.tips = tips
+        self.yieldInfo = yieldInfo
+        self.variants = variants
+    }
+}
+
 struct SopDoc: Identifiable, Codable, Equatable {
     var id: String
     var title: String
@@ -232,6 +339,8 @@ struct SopDoc: Identifiable, Codable, Equatable {
     var yieldInfo: String
     var variants: [PrepVariant]
     var updatedAt: String
+    var version: Int?
+    var revisions: [SopRevision]?
 
     init(
         id: String = "bl_\(UUID().uuidString.prefix(8))",
@@ -246,7 +355,9 @@ struct SopDoc: Identifiable, Codable, Equatable {
         tips: String = "",
         yieldInfo: String = "",
         variants: [PrepVariant] = [],
-        updatedAt: String = DateHelper.offsetDate(0)
+        updatedAt: String = DateHelper.offsetDate(0),
+        version: Int? = nil,
+        revisions: [SopRevision]? = nil
     ) {
         self.id = id
         self.title = title
@@ -261,11 +372,17 @@ struct SopDoc: Identifiable, Codable, Equatable {
         self.yieldInfo = yieldInfo
         self.variants = variants
         self.updatedAt = updatedAt
+        self.version = version
+        self.revisions = revisions
+    }
+
+    var currentVersion: Int {
+        max(1, version ?? 1)
     }
 
     enum CodingKeys: String, CodingKey {
         case id, title, category, storage, shelfLife, vessel, utensils
-        case summary, content, tips, yieldInfo, variants, updatedAt
+        case summary, content, tips, yieldInfo, variants, updatedAt, version, revisions
     }
 
     init(from decoder: Decoder) throws {
@@ -283,6 +400,8 @@ struct SopDoc: Identifiable, Codable, Equatable {
         yieldInfo = try c.decodeIfPresent(String.self, forKey: .yieldInfo) ?? ""
         variants = try c.decodeIfPresent([PrepVariant].self, forKey: .variants) ?? []
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt) ?? DateHelper.offsetDate(0)
+        version = try c.decodeIfPresent(Int.self, forKey: .version)
+        revisions = try c.decodeIfPresent([SopRevision].self, forKey: .revisions)
     }
 }
 

@@ -36,6 +36,7 @@ struct ContentView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.colorScheme) private var scheme
     @State private var selectedTab: MainTab = .recipes
+    @State private var lastMainTab: MainTab = .recipes
     @State private var dragX: CGFloat? = nil
     @State private var showPrep = false
 
@@ -74,10 +75,18 @@ struct ContentView: View {
         .tint(AppTheme.brand(for: scheme))
         .toolbarColorScheme(adaptiveStatusBarScheme, for: .navigationBar)
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .sheet(isPresented: $showPrep) {
-            PrepView()
-                .glassSheetStyle()
-                .tint(AppTheme.brand(for: scheme))
+        .onChange(of: selectedTab) { oldValue, newValue in
+            if oldValue != .ai && newValue == .ai {
+                lastMainTab = oldValue
+            } else if newValue != .ai {
+                lastMainTab = newValue
+            }
+        }
+    }
+
+    private func returnFromAI() {
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+            selectedTab = lastMainTab
         }
     }
 
@@ -119,7 +128,7 @@ struct ContentView: View {
             }
 
             Tab(value: MainTab.ai, role: .search) {
-                AIAssistantView()
+                AIAssistantView(returnTab: lastMainTab, onReturn: returnFromAI)
             } label: {
                 Label(MainTab.ai.title, systemImage: MainTab.ai.systemImage)
             }
@@ -144,43 +153,42 @@ struct ContentView: View {
                 case .profile:
                     ProfileView()
                 case .ai:
-                    AIAssistantView()
+                    AIAssistantView(returnTab: lastMainTab, onReturn: returnFromAI)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            HStack(spacing: 12) {
-                SlidingGlassTabBar(
-                    selectedTab: $selectedTab,
-                    dragX: $dragX,
-                    badgeForTab: badgeCount(for:)
-                )
+            if selectedTab != .ai {
+                HStack(spacing: 12) {
+                    SlidingGlassTabBar(
+                        selectedTab: $selectedTab,
+                        dragX: $dragX,
+                        badgeForTab: badgeCount(for:)
+                    )
 
-                Button {
-                    withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
-                        selectedTab = .ai
+                    Button {
+                        withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                            selectedTab = .ai
+                        }
+                    } label: {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(AppTheme.brand(for: scheme))
+                            .frame(width: 56, height: 56)
+                            .background(Color(.secondarySystemGroupedBackground), in: Circle())
+                            .contentShape(Circle())
                     }
-                } label: {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(selectedTab == .ai ? AppTheme.onBrand(for: scheme) : AppTheme.brand(for: scheme))
-                        .frame(width: 56, height: 56)
-                        .background(
-                            selectedTab == .ai
-                                ? AnyShapeStyle(AppTheme.brand(for: scheme))
-                                : AnyShapeStyle(Color(.secondarySystemGroupedBackground)),
-                            in: Circle()
-                        )
-                        .contentShape(Circle())
+                    .buttonStyle(.plain)
+                    .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+                    .accessibilityLabel("AI 门店助手")
                 }
-                .buttonStyle(.plain)
-                .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
-                .accessibilityLabel("AI 门店助手")
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 10)
-            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
+        .animation(.spring(response: 0.30, dampingFraction: 0.84), value: selectedTab == .ai)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

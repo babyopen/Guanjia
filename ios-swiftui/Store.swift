@@ -30,6 +30,7 @@ struct AIChatCard: Identifiable, Codable, Equatable {
     var opLabel: String?
     // recipeDraft
     var category: String?
+    var categoryNeedsPick: Bool?
     var variants: [CupVariant]?
     var done: Bool
 
@@ -56,6 +57,7 @@ struct AIChatCard: Identifiable, Codable, Equatable {
         nextQty: Double? = nil,
         opLabel: String? = nil,
         category: String? = nil,
+        categoryNeedsPick: Bool? = nil,
         variants: [CupVariant]? = nil,
         done: Bool = false
     ) {
@@ -81,6 +83,7 @@ struct AIChatCard: Identifiable, Codable, Equatable {
         self.nextQty = nextQty
         self.opLabel = opLabel
         self.category = category
+        self.categoryNeedsPick = categoryNeedsPick
         self.variants = variants
         self.done = done
     }
@@ -454,14 +457,88 @@ final class ShopStore: ObservableObject {
 
     // MARK: - 配方 CRUD
 
+    static let maxRevisions = 20
+
     func upsertRecipe(_ recipe: Recipe) {
         if let idx = state.recipes.firstIndex(where: { $0.id == recipe.id }) {
-            state.recipes[idx] = recipe
-            showToast("已更新配方「\(recipe.name)」")
+            var copy = recipe
+            if copy.version == nil { copy.version = state.recipes[idx].version }
+            if copy.revisions == nil { copy.revisions = state.recipes[idx].revisions }
+            state.recipes[idx] = copy
+            showToast("已更新配方「\(copy.name)」")
         } else {
             state.recipes.insert(recipe, at: 0)
             showToast("已添加配方「\(recipe.name)」")
         }
+    }
+
+    func saveRecipeNewVersion(_ updated: Recipe, note: String) {
+        guard let idx = state.recipes.firstIndex(where: { $0.id == updated.id }) else {
+            var fresh = updated
+            fresh.version = 1
+            upsertRecipe(fresh)
+            return
+        }
+        let current = state.recipes[idx]
+        let curVer = current.currentVersion
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let snap = RecipeRevision(
+            version: curVer,
+            savedAt: DateHelper.formatDateTime(Date()),
+            note: trimmedNote.isEmpty ? "保存 v\(curVer + 1) 前快照" : trimmedNote,
+            source: "manual",
+            name: current.name,
+            category: current.category,
+            size: current.size,
+            ingredients: current.ingredients,
+            steps: current.steps,
+            variants: current.variants
+        )
+        var history = current.revisions ?? []
+        history.insert(snap, at: 0)
+        if history.count > Self.maxRevisions {
+            history = Array(history.prefix(Self.maxRevisions))
+        }
+        var next = updated
+        next.version = curVer + 1
+        next.revisions = history
+        state.recipes[idx] = next
+        showToast("已保存新版本 v\(curVer + 1)")
+    }
+
+    func restoreRecipeRevision(recipeId: String, revisionId: String) {
+        guard let idx = state.recipes.firstIndex(where: { $0.id == recipeId }) else { return }
+        let current = state.recipes[idx]
+        guard let rev = (current.revisions ?? []).first(where: { $0.id == revisionId }) else { return }
+        let curVer = current.currentVersion
+        let backup = RecipeRevision(
+            version: curVer,
+            savedAt: DateHelper.formatDateTime(Date()),
+            note: "回滚至 v\(rev.version) 前备份",
+            source: "restore",
+            name: current.name,
+            category: current.category,
+            size: current.size,
+            ingredients: current.ingredients,
+            steps: current.steps,
+            variants: current.variants
+        )
+        var history = current.revisions ?? []
+        history.insert(backup, at: 0)
+        if history.count > Self.maxRevisions {
+            history = Array(history.prefix(Self.maxRevisions))
+        }
+        var next = current
+        next.name = rev.name
+        next.category = rev.category
+        next.size = rev.size
+        next.ingredients = rev.ingredients
+        next.steps = rev.steps
+        next.variants = rev.variants
+        next.version = curVer + 1
+        next.revisions = history
+        state.recipes[idx] = next
+        showToast("已回滚至 v\(rev.version)（当前 v\(curVer + 1)）")
     }
 
     func deleteRecipe(_ id: String) {
@@ -506,6 +583,37 @@ final class ShopStore: ObservableObject {
             state.settings.stepSnippets.removeAll { $0 == tag }
         }
         showToast("已删除标签「\(tag)」")
+    }
+
+    func renameSnippet(from oldTag: String, to rawNew: String, isIngredient: Bool) {
+        var trimmed = rawNew.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            showToast("标签名称不能为空", isError: true)
+            return
+        }
+        if !trimmed.hasSuffix("：") && !trimmed.hasSuffix(":") {
+            trimmed += "："
+        }
+        if trimmed == oldTag { return }
+        if isIngredient {
+            guard !state.settings.ingredientSnippets.contains(trimmed) else {
+                showToast("标签「\(trimmed)」已存在", isError: true)
+                return
+            }
+            if let idx = state.settings.ingredientSnippets.firstIndex(of: oldTag) {
+                state.settings.ingredientSnippets[idx] = trimmed
+                showToast("已将「\(oldTag)」修改为「\(trimmed)」")
+            }
+        } else {
+            guard !state.settings.stepSnippets.contains(trimmed) else {
+                showToast("标签「\(trimmed)」已存在", isError: true)
+                return
+            }
+            if let idx = state.settings.stepSnippets.firstIndex(of: oldTag) {
+                state.settings.stepSnippets[idx] = trimmed
+                showToast("已将「\(oldTag)」修改为「\(trimmed)」")
+            }
+        }
     }
 
     // MARK: - 仓库 CRUD
@@ -561,12 +669,100 @@ final class ShopStore: ObservableObject {
         var copy = doc
         copy.updatedAt = DateHelper.offsetDate(0)
         if let idx = state.sopDocs.firstIndex(where: { $0.id == copy.id }) {
+            if copy.version == nil { copy.version = state.sopDocs[idx].version }
+            if copy.revisions == nil { copy.revisions = state.sopDocs[idx].revisions }
             state.sopDocs[idx] = copy
             showToast("已更新备料「\(copy.title)」")
         } else {
             state.sopDocs.insert(copy, at: 0)
             showToast("已新增备料「\(copy.title)」")
         }
+    }
+
+    func saveSopNewVersion(_ updated: SopDoc, note: String) {
+        guard let idx = state.sopDocs.firstIndex(where: { $0.id == updated.id }) else {
+            var fresh = updated
+            fresh.version = 1
+            upsertSop(fresh)
+            return
+        }
+        let current = state.sopDocs[idx]
+        let curVer = current.currentVersion
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let snap = SopRevision(
+            version: curVer,
+            savedAt: DateHelper.formatDateTime(Date()),
+            note: trimmedNote.isEmpty ? "保存 v\(curVer + 1) 前快照" : trimmedNote,
+            source: "manual",
+            title: current.title,
+            category: current.category,
+            storage: current.storage,
+            shelfLife: current.shelfLife,
+            vessel: current.vessel,
+            utensils: current.utensils,
+            summary: current.summary,
+            content: current.content,
+            tips: current.tips,
+            yieldInfo: current.yieldInfo,
+            variants: current.variants
+        )
+        var history = current.revisions ?? []
+        history.insert(snap, at: 0)
+        if history.count > Self.maxRevisions {
+            history = Array(history.prefix(Self.maxRevisions))
+        }
+        var next = updated
+        next.updatedAt = DateHelper.offsetDate(0)
+        next.version = curVer + 1
+        next.revisions = history
+        state.sopDocs[idx] = next
+        showToast("已保存备料新版本 v\(curVer + 1)")
+    }
+
+    func restoreSopRevision(docId: String, revisionId: String) {
+        guard let idx = state.sopDocs.firstIndex(where: { $0.id == docId }) else { return }
+        let current = state.sopDocs[idx]
+        guard let rev = (current.revisions ?? []).first(where: { $0.id == revisionId }) else { return }
+        let curVer = current.currentVersion
+        let backup = SopRevision(
+            version: curVer,
+            savedAt: DateHelper.formatDateTime(Date()),
+            note: "回滚至 v\(rev.version) 前备份",
+            source: "restore",
+            title: current.title,
+            category: current.category,
+            storage: current.storage,
+            shelfLife: current.shelfLife,
+            vessel: current.vessel,
+            utensils: current.utensils,
+            summary: current.summary,
+            content: current.content,
+            tips: current.tips,
+            yieldInfo: current.yieldInfo,
+            variants: current.variants
+        )
+        var history = current.revisions ?? []
+        history.insert(backup, at: 0)
+        if history.count > Self.maxRevisions {
+            history = Array(history.prefix(Self.maxRevisions))
+        }
+        var next = current
+        next.title = rev.title
+        next.category = rev.category
+        next.storage = rev.storage
+        next.shelfLife = rev.shelfLife
+        next.vessel = rev.vessel
+        next.utensils = rev.utensils
+        next.summary = rev.summary
+        next.content = rev.content
+        next.tips = rev.tips
+        next.yieldInfo = rev.yieldInfo
+        next.variants = rev.variants
+        next.updatedAt = DateHelper.offsetDate(0)
+        next.version = curVer + 1
+        next.revisions = history
+        state.sopDocs[idx] = next
+        showToast("已回滚至 v\(rev.version)（当前 v\(curVer + 1)）")
     }
 
     func deleteSop(_ id: String) {
@@ -1105,7 +1301,7 @@ final class ShopStore: ObservableObject {
         saveAIMessages()
     }
 
-    func confirmRecipeDraft(messageId: UUID, cardId: UUID) {
+    func confirmRecipeDraft(messageId: UUID, cardId: UUID, categoryOverride: String? = nil) {
         guard let mIdx = messages.firstIndex(where: { $0.id == messageId }),
               let cIdx = messages[mIdx].cards.firstIndex(where: { $0.id == cardId }) else { return }
         let card = messages[mIdx].cards[cIdx]
@@ -1116,8 +1312,9 @@ final class ShopStore: ObservableObject {
             showToast("配方草稿缺少名称或杯型规格", isError: true)
             return
         }
+        let chosen = (categoryOverride ?? card.category ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let defaultCat = state.settings.recipeCategories.first ?? "经典奶茶"
-        let category = (card.category ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? defaultCat : card.category!.trimmingCharacters(in: .whitespacesAndNewlines)
+        let category = chosen.isEmpty ? defaultCat : chosen
         if !state.settings.recipeCategories.contains(category) {
             state.settings.recipeCategories.append(category)
         }
@@ -1134,6 +1331,8 @@ final class ShopStore: ObservableObject {
         )
         upsertRecipe(recipe)
         messages[mIdx].cards[cIdx].done = true
+        messages[mIdx].cards[cIdx].category = category
+        messages[mIdx].cards[cIdx].categoryNeedsPick = false
         messages[mIdx].cards[cIdx].recipeId = recipe.id
         saveAIMessages()
     }
@@ -1144,9 +1343,36 @@ final class ShopStore: ObservableObject {
         var cards: [AIChatCard] = []
         var textParts: [String] = []
 
-        // A. 自然语言录入
-        if let recipeDraft = parseNaturalRecipeDraft(q) {
-            return ("已为你解析出饮品配方草稿，确认无误后点击「确认添加配方」入库：", [recipeDraft], true)
+        // A. 自然语言录入（支持一次粘贴多条文本配方）
+        let recipeDrafts = parseNaturalRecipeDrafts(q)
+        if !recipeDrafts.isEmpty {
+            var outCards: [AIChatCard] = []
+            var newNames: [String] = []
+            var existingNames: [String] = []
+            for draft in recipeDrafts {
+                let draftName = (draft.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if !draftName.isEmpty,
+                   let existing = state.recipes.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == draftName }) {
+                    let variants = resolvedVariants(for: existing)
+                    let chosen = variants.first { $0.size == draft.size }?.size ?? activeVariant(for: existing).size
+                    aiLastRecipeId = existing.id
+                    existingNames.append(existing.name)
+                    outCards.append(AIChatCard(type: "recipe", recipeId: existing.id, size: chosen))
+                } else {
+                    newNames.append(draft.name ?? "新配方")
+                    outCards.append(draft)
+                }
+            }
+            if recipeDrafts.count == 1 {
+                if let existingName = existingNames.first {
+                    return ("配方库中已存在【\(existingName)】，为你展示当前配方（如需另存请修改名称）：", outCards, true)
+                }
+                return ("配方库暂未收录【\(newNames.first ?? "新配方")】，已解析草稿，确认无误后点击「确认添加配方」入库：", outCards, true)
+            }
+            var summaryParts: [String] = ["已识别 \(recipeDrafts.count) 款配方"]
+            if !newNames.isEmpty { summaryParts.append("可新增 \(newNames.count) 款（点击下方「确认添加配方」入库）") }
+            if !existingNames.isEmpty { summaryParts.append("库内已有 \(existingNames.count) 款（\(existingNames.joined(separator: "、"))）") }
+            return (summaryParts.joined(separator: "，") + "：", outCards, true)
         }
         if let expDraft = parseNaturalExpiryDraft(q) {
             return ("已为你解析效期记录，确认无误后点击下方按钮写入：", [expDraft], true)
@@ -1231,7 +1457,49 @@ final class ShopStore: ObservableObject {
             return (textParts.joined(separator: "\n\n"), cards, true)
         }
 
-        // D. 加权搜索配方
+        // D. 加权搜索配方（名称包含关键词时返回全部匹配项）
+        let cleanedQuery = q.replacingOccurrences(
+            of: #"(怎么做|怎么|配方|配比|制作|步骤|做法|有哪些|有没有|帮我|请问|搜索|查一下|看看|一下|查|找|的|了|吗|呢|\s+)"#,
+            with: "",
+            options: .regularExpression
+        )
+        let nameKey = (cleanedQuery.isEmpty ? q : cleanedQuery).lowercased()
+
+        let exactMatch = state.recipes.first {
+            $0.name.lowercased().trimmingCharacters(in: .whitespaces) == low
+            || (!nameKey.isEmpty && $0.name.lowercased().trimmingCharacters(in: .whitespaces) == nameKey)
+        }
+        if let exact = exactMatch {
+            let variants = resolvedVariants(for: exact)
+            let chosen = variants.first { q.contains($0.size) }?.size ?? activeVariant(for: exact).size
+            aiLastRecipeId = exact.id
+            return (
+                "找到配方【\(exact.name)】· \(exact.category)（可继续问“大杯呢？”切换规格）：",
+                [AIChatCard(type: "recipe", recipeId: exact.id, size: chosen)],
+                true
+            )
+        }
+
+        let nameMatches = state.recipes.filter {
+            !nameKey.isEmpty && $0.name.lowercased().contains(nameKey)
+        }
+        if nameMatches.count == 1, let single = nameMatches.first {
+            let variants = resolvedVariants(for: single)
+            let chosen = variants.first { q.contains($0.size) }?.size ?? activeVariant(for: single).size
+            aiLastRecipeId = single.id
+            return (
+                "找到配方【\(single.name)】· \(single.category)（可继续问“大杯呢？”切换规格）：",
+                [AIChatCard(type: "recipe", recipeId: single.id, size: chosen)],
+                true
+            )
+        } else if nameMatches.count > 1 {
+            return (
+                "找到 \(nameMatches.count) 款名称包含「\(cleanedQuery.isEmpty ? q : cleanedQuery)」的配方：",
+                [AIChatCard(type: "recipeList", title: "匹配配方（\(nameMatches.count)）", recipeIds: nameMatches.map(\.id))],
+                true
+            )
+        }
+
         let scoredRecipes: [(recipe: Recipe, score: Double)] = state.recipes.compactMap { r in
             let vs = resolvedVariants(for: r)
             let best = max(
@@ -1243,7 +1511,7 @@ final class ShopStore: ObservableObject {
             return best >= 24 ? (r, best) : nil
         }.sorted { $0.score > $1.score }
 
-        if let top = scoredRecipes.first, top.score >= 55 {
+        if let top = scoredRecipes.first, top.score >= 55, scoredRecipes.count == 1 {
             let variants = resolvedVariants(for: top.recipe)
             let chosen = variants.first { q.contains($0.size) }?.size ?? activeVariant(for: top.recipe).size
             aiLastRecipeId = top.recipe.id
@@ -1265,7 +1533,7 @@ final class ShopStore: ObservableObject {
             return best >= 30 ? (doc, best) : nil
         }.sorted { $0.score > $1.score }
 
-        if let hitDoc = scoredDocs.first?.doc {
+        if let hitDoc = scoredDocs.first?.doc, scoredRecipes.isEmpty {
             var parts: [String] = ["【备料 · \(hitDoc.category)】\(hitDoc.title)"]
             let meta = [hitDoc.storage, hitDoc.shelfLife.isEmpty ? "" : "保质期：\(hitDoc.shelfLife)"].filter { !$0.isEmpty }.joined(separator: " · ")
             if !meta.isEmpty { parts.append(meta) }
@@ -1282,7 +1550,7 @@ final class ShopStore: ObservableObject {
         if !scoredRecipes.isEmpty {
             return (
                 "找到 \(scoredRecipes.count) 款相关配方：",
-                [AIChatCard(type: "recipeList", title: "相关配方", recipeIds: scoredRecipes.prefix(6).map(\.recipe.id))],
+                [AIChatCard(type: "recipeList", title: "相关配方（\(scoredRecipes.count)）", recipeIds: scoredRecipes.map(\.recipe.id))],
                 true
             )
         }
@@ -1294,9 +1562,101 @@ final class ShopStore: ObservableObject {
         )
     }
 
+    private func splitGluedTitleLine(_ line: String) -> (String, String)? {
+        let s = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty, s.contains("：") || s.contains(":") else { return nil }
+        let patterns = [
+            #"^(.+[：:].*?)\s+([^\s：:→。；;（(]{2,24}[（(][^）)]+[）)])\s*$"#,
+            #"^(.+[：:].*?)\s+([^\s：:→。；;｜|]{2,20}\s*[｜|]\s*[^\s：:→。；;]{1,10})\s*$"#,
+            #"^(.+[：:].*?)\s+([^\s：:→。；;]{2,20})\s*$"#
+        ]
+        for pat in patterns {
+            if let rx = try? NSRegularExpression(pattern: pat),
+               let m = rx.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+               let r1 = Range(m.range(at: 1), in: s),
+               let r2 = Range(m.range(at: 2), in: s) {
+                let left = String(s[r1]).trimmingCharacters(in: .whitespacesAndNewlines)
+                let right = String(s[r2]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !left.isEmpty && !right.isEmpty {
+                    return (left, right)
+                }
+            }
+        }
+        return nil
+    }
+
+    private func normalizeSingleLineRecipeText(_ raw: String) -> String {
+        var text = raw.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        let existingLines = text
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        if existingLines.count >= 3 { return text }
+        let hasCue = matches(text, anyOf: ["原料配比", "原料", "配料", "配比", "用料", "食材", "制作步骤", "步骤", "做法"])
+        let hasColon = text.contains("：") || text.contains(":")
+        guard hasCue && hasColon else { return text }
+        if let rx1 = try? NSRegularExpression(pattern: #"\s+(原料配比|制作步骤|原料|配料|配比|用料|食材|步骤|做法)([：:]?)\s+"#) {
+            text = rx1.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "\n$1$2\n")
+        }
+        if let rx2 = try? NSRegularExpression(pattern: #"\s+([^\s：:]{1,12}[：:])"#) {
+            text = rx2.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "\n$1")
+        }
+        return text
+    }
+
+    private func parseNaturalRecipeDrafts(_ raw: String) -> [AIChatCard] {
+        let normalized = normalizeSingleLineRecipeText(raw)
+        let rawLines = normalized
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard rawLines.count >= 2 else { return [] }
+
+        let headerPattern = #"^(原料|配料|配比|原料配比|用料|食材)[：:]?$"#
+        var lines: [String] = []
+        for i in 0..<rawLines.count {
+            let cur = rawLines[i]
+            let next = (i + 1 < rawLines.count) ? rawLines[i + 1] : ""
+            if !next.isEmpty,
+               next.range(of: headerPattern, options: .regularExpression) != nil,
+               cur.contains("：") || cur.contains(":"),
+               let split = splitGluedTitleLine(cur) {
+                lines.append(split.0)
+                lines.append(split.1)
+                continue
+            }
+            lines.append(cur)
+        }
+
+        let headerIndices = lines.indices.filter {
+            lines[$0].range(of: headerPattern, options: .regularExpression) != nil
+        }
+        var starts: [Int] = []
+        for idx in headerIndices where idx > 0 {
+            let prev = lines[idx - 1]
+            let looksLikeStep = prev.range(of: #"^\d+[\.、\)）]"#, options: .regularExpression) != nil
+            if !looksLikeStep && prev.count <= 36 && !prev.contains("：") && !prev.contains(":") {
+                starts.append(idx - 1)
+            }
+        }
+        if starts.count >= 2 {
+            var cards: [AIChatCard] = []
+            for i in 0..<starts.count {
+                let s = starts[i]
+                let e = (i + 1 < starts.count) ? starts[i + 1] : lines.count
+                let chunk = lines[s..<e].joined(separator: "\n")
+                if let draft = parseNaturalRecipeDraft(chunk) {
+                    cards.append(draft)
+                }
+            }
+            if !cards.isEmpty { return cards }
+        }
+        return parseNaturalRecipeDraft(lines.joined(separator: "\n")).map { [$0] } ?? []
+    }
+
     private func parseNaturalRecipeDraft(_ raw: String) -> AIChatCard? {
-        let lines = raw
-            .replacingOccurrences(of: "\r\n", with: "\n")
+        let normalized = normalizeSingleLineRecipeText(raw)
+        let lines = normalized
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
@@ -1309,8 +1669,13 @@ final class ShopStore: ObservableObject {
         guard hasRecipeCue || unitMatches >= 2 else { return nil }
 
         var name = ""
-        var category = state.settings.recipeCategories.first ?? "经典奶茶"
-        var size = "大杯"
+        var category = ""
+        var categoryMatched = false
+        if let hitCat = state.settings.recipeCategories.first(where: { full.contains($0) }) {
+            category = hitCat
+            categoryMatched = true
+        }
+        var size = "中杯"
         var ingredients: [String] = []
         var steps: [String] = []
         var mode = "ing"
@@ -1326,34 +1691,49 @@ final class ShopStore: ObservableObject {
         }
 
         for (idx, line) in lines.enumerated() {
-            if matches(line, anyOf: ["分类：", "分类:", "系列：", "系列:", "类别：", "类别:"]) {
+            if line.range(of: #"^(分类|系列|类别)\s*[:：]"#, options: .regularExpression) != nil {
                 let c = stripRegex(stripCatRegex, line).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !c.isEmpty { category = c }
+                if !c.isEmpty {
+                    category = c
+                    categoryMatched = true
+                }
                 continue
             }
-            if matches(line, anyOf: ["杯型：", "杯型:", "规格：", "规格:"]) {
+            if line.range(of: #"^(杯型|规格)\s*[:：]"#, options: .regularExpression) != nil {
                 let sz = stripRegex(stripSizeRegex, line).trimmingCharacters(in: .whitespacesAndNewlines)
                 if !sz.isEmpty { size = sz }
                 continue
             }
-            if matches(line, anyOf: ["原料", "配料", "配比"]) && line.count <= 14 {
+            if line.range(of: #"^(原料|配料|配比|原料配比|用料|食材)[：:]?$"#, options: .regularExpression) != nil {
                 mode = "ing"
                 continue
             }
-            if matches(line, anyOf: ["步骤", "做法", "制作"]) && line.count <= 14 {
+            if line.range(of: #"^(步骤|制作步骤|做法|制作|操作)[：:]?$"#, options: .regularExpression) != nil {
                 mode = "step"
                 continue
             }
             if idx == 0 && name.isEmpty {
-                var candidate = stripRegex(stripHeaderRegex, line).trimmingCharacters(in: .whitespacesAndNewlines)
+                var candidate = stripRegex(stripHeaderRegex, line)
+                    .replacingOccurrences(of: "【", with: "")
+                    .replacingOccurrences(of: "】", with: "")
+                    .replacingOccurrences(of: "《", with: "")
+                    .replacingOccurrences(of: "》", with: "")
+                    .replacingOccurrences(of: "「", with: "")
+                    .replacingOccurrences(of: "」", with: "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
                 if let m = sizeHintRegex?.firstMatch(in: candidate, range: NSRange(candidate.startIndex..., in: candidate)),
                    let r = Range(m.range(at: 1), in: candidate) {
                     size = String(candidate[r])
                     candidate = candidate.replacingOccurrences(of: String(candidate[r]), with: "")
                 }
-                candidate = candidate.trimmingCharacters(in: CharacterSet(charactersIn: " ()（）[]【】·-—"))
+                candidate = candidate.trimmingCharacters(in: CharacterSet(charactersIn: " ·-—｜|/:："))
+                if candidate.hasPrefix("(") && candidate.hasSuffix(")") {
+                    candidate = String(candidate.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+                } else if candidate.hasPrefix("（") && candidate.hasSuffix("）") {
+                    candidate = String(candidate.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+                }
                 let looksLikeIng = (unitRegex?.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil) && line.count < 24
-                if !candidate.isEmpty && candidate.count <= 24 && !looksLikeIng {
+                if !candidate.isEmpty && candidate.count <= 32 && !looksLikeIng {
                     name = candidate
                     continue
                 }
@@ -1381,7 +1761,8 @@ final class ShopStore: ObservableObject {
             type: "recipeDraft",
             size: variant.size,
             name: name,
-            category: category,
+            category: categoryMatched ? category : "",
+            categoryNeedsPick: !categoryMatched,
             variants: [variant],
             done: false
         )

@@ -260,24 +260,36 @@ struct ExpiryView: View {
                 } label: {
                     Label("打印", systemImage: "printer")
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.brand(for: scheme))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .glassControl(in: Capsule(), interactive: true)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
 
                 Button {
                     editorTarget = .edit(batch)
                 } label: {
                     Label("编辑", systemImage: "pencil")
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.brand(for: scheme))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .glassControl(in: Capsule(), interactive: true)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
 
                 Button {
                     store.deleteBatch(batch.id)
                 } label: {
                     Label("已消耗", systemImage: "checkmark")
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.brand(for: scheme))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .glassControl(in: Capsule(), interactive: true)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
             }
             .padding(.top, 2)
         }

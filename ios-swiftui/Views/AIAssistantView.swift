@@ -6,12 +6,20 @@ struct AIAssistantView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.colorScheme) private var scheme
 
+    var returnTab: MainTab = .recipes
+    var onReturn: (() -> Void)? = nil
+
     @State private var inputText = ""
     @State private var showAISettings = false
+    @State private var categoryPickerTarget: RecipeCategoryPickerTarget?
     @State private var pendingAttachment: AIAttachment?
     @State private var showPhotoPicker = false
     @State private var photoItem: PhotosPickerItem?
     @State private var showFileImporter = false
+
+    private var canSend: Bool {
+        !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pendingAttachment != nil
+    }
 
     private var dynamicPrompts: [(label: String, query: String, tint: Color)] {
         let counts = store.expiryAlertCounts
@@ -54,6 +62,7 @@ struct AIAssistantView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: store.messages.count) { _, _ in
                     if let last = store.messages.last {
                         withAnimation {
@@ -63,122 +72,14 @@ struct AIAssistantView: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 8) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(dynamicPrompts, id: \.label) { item in
-                                Button {
-                                    store.sendAIMessage(item.query)
-                                } label: {
-                                    Text(item.label)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(item.tint)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
-                                        .background(
-                                            scheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.60),
-                                            in: Capsule()
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                    }
-
-                    if let att = pendingAttachment {
-                        HStack(spacing: 8) {
-                            if let img = att.previewImage {
-                                Image(uiImage: img)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: 28, height: 28)
-                                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            } else {
-                                Image(systemName: att.isPdf ? "doc.richtext" : "doc.text")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(AppTheme.brand(for: scheme))
-                                    .frame(width: 28, height: 28)
-                                    .background(Color.primary.opacity(scheme == .dark ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            }
-                            Text(att.name)
-                                .font(.caption.weight(.medium))
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                            Spacer(minLength: 4)
-                            Button {
-                                pendingAttachment = nil
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(
-                            scheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.62),
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        )
-                        .padding(.horizontal, 16)
-                    }
-
-                    HStack(spacing: 8) {
-                        Menu {
-                            Button {
-                                showPhotoPicker = true
-                            } label: {
-                                Label("选择配方图片", systemImage: "photo")
-                            }
-                            Button {
-                                showFileImporter = true
-                            } label: {
-                                Label("选择配方文档 / PDF", systemImage: "doc")
-                            }
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 40, height: 40)
-                                .background(
-                                    scheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.62),
-                                    in: Circle()
-                                )
-                        }
-                        .accessibilityLabel("添加图片或文档")
-
-                        TextField("输入配方、缺货或上传图片自动识别...", text: $inputText)
-                            .font(.body)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .background(
-                                scheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.62),
-                                in: Capsule()
-                            )
-                            .onSubmit(send)
-
-                        Button(action: send) {
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(AppTheme.onBrand(for: scheme))
-                                .frame(width: 40, height: 40)
-                                .background(AppTheme.brand(for: scheme), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(inputText.trimmingCharacters(in: .whitespaces).isEmpty && pendingAttachment == nil)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 10)
-                }
-                .padding(.top, 8)
-                .background(.ultraThinMaterial)
+                aiBottomDock
             }
             .background {
                 AmbientBackgroundView()
             }
             .navigationTitle("AI 门店助手")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -200,6 +101,20 @@ struct AIAssistantView: View {
                     .glassSheetStyle()
                     .tint(AppTheme.brand(for: scheme))
             }
+            .sheet(item: $categoryPickerTarget) { target in
+                AIRecipeCategoryPickerSheet(
+                    recipeName: target.recipeName,
+                    categories: store.state.settings.recipeCategories
+                ) { chosenCategory in
+                    store.confirmRecipeDraft(
+                        messageId: target.messageId,
+                        cardId: target.cardId,
+                        categoryOverride: chosenCategory
+                    )
+                }
+                .glassSheetStyle()
+                .tint(AppTheme.brand(for: scheme))
+            }
             .photosPicker(isPresented: $showPhotoPicker, selection: $photoItem, matching: .images)
             .onChange(of: photoItem) { _, newItem in
                 guard let newItem else { return }
@@ -216,6 +131,151 @@ struct AIAssistantView: View {
                 handleImportedFile(result)
             }
         }
+    }
+
+    private var aiBottomDock: some View {
+        VStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(dynamicPrompts, id: \.label) { item in
+                        Button {
+                            store.sendAIMessage(item.query)
+                        } label: {
+                            Text(item.label)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(item.tint)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .glassControl(in: Capsule(), interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Button {
+                        inputText = """
+品名：
+分类：
+规格：中杯
+原料配比：
+
+制作步骤：
+
+"""
+                    } label: {
+                        Label("导入模板", systemImage: "doc.badge.plus")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.brand(for: scheme))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .glassControl(in: Capsule(), interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("插入配方导入模板")
+                }
+                .padding(.horizontal, 16)
+            }
+
+            if let att = pendingAttachment {
+                HStack(spacing: 8) {
+                    if let img = att.previewImage {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 28, height: 28)
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    } else {
+                        Image(systemName: att.isPdf ? "doc.richtext" : "doc.text")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.brand(for: scheme))
+                            .frame(width: 28, height: 28)
+                            .background(Color.primary.opacity(scheme == .dark ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    Text(att.name)
+                        .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 4)
+                    Button {
+                        pendingAttachment = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .glassControl(in: RoundedRectangle(cornerRadius: 14, style: .continuous), interactive: false)
+                .padding(.horizontal, 16)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    onReturn?()
+                } label: {
+                    Image(systemName: returnTab.systemImage)
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 52, height: 52)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .glassControl(in: Circle(), interactive: true)
+                .accessibilityLabel("返回\(returnTab.title)")
+
+                HStack(alignment: .bottom, spacing: 6) {
+                    Menu {
+                        Button {
+                            showPhotoPicker = true
+                        } label: {
+                            Label("选择配方图片", systemImage: "photo")
+                        }
+                        Button {
+                            showFileImporter = true
+                        } label: {
+                            Label("选择配方文档 / PDF", systemImage: "doc")
+                        }
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(AppTheme.brand(for: scheme))
+                            .frame(width: 34, height: 38)
+                            .contentShape(Circle())
+                    }
+                    .accessibilityLabel("添加图片或文档")
+
+                    TextField("提问，或点 + 上传图片/文档...", text: $inputText, axis: .vertical)
+                        .font(.body)
+                        .textFieldStyle(.plain)
+                        .lineLimit(1...5)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 38)
+
+                    Button(action: send) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppTheme.onBrand(for: scheme))
+                            .frame(width: 38, height: 38)
+                            .background(
+                                AppTheme.brand(for: scheme).opacity(canSend ? 1 : 0.42),
+                                in: Circle()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSend)
+                    .accessibilityLabel("发送问题")
+                }
+                .padding(.leading, 8)
+                .padding(.trailing, 7)
+                .padding(.vertical, 7)
+                .frame(minHeight: 52)
+                .glassControl(in: RoundedRectangle(cornerRadius: 26, style: .continuous), interactive: true)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+        }
+        .padding(.top, 6)
     }
 
     private var welcomeCard: some View {
@@ -434,15 +494,21 @@ struct AIAssistantView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             ForEach(variants, id: \.size) { v in
+                                let isActive = v.size == activeVar.size
                                 Button {
                                     store.switchAICardRecipeSize(messageId: messageId, cardId: card.id, recipeId: recipe.id, size: v.size)
                                 } label: {
                                     Text(v.size)
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(v.size == activeVar.size ? AppTheme.onBrand(for: scheme) : .primary)
+                                        .foregroundStyle(isActive ? AppTheme.onBrand(for: scheme) : .primary)
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 4)
-                                        .background(v.size == activeVar.size ? AppTheme.brand(for: scheme) : Color(.tertiarySystemFill), in: Capsule())
+                                        .background {
+                                            if isActive {
+                                                Capsule().fill(AppTheme.brand(for: scheme))
+                                            }
+                                        }
+                                        .conditionalGlassPill(!isActive)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -475,7 +541,7 @@ struct AIAssistantView: View {
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
-                                    .background(Color(.tertiarySystemFill), in: Capsule())
+                                    .glassControl(in: Capsule(), interactive: true)
                             }
                             .buttonStyle(.plain)
                         }
@@ -613,32 +679,40 @@ struct AIAssistantView: View {
             let variants = card.variants ?? []
             let activeSize = card.size ?? variants.first?.size ?? "大杯"
             let activeVar = variants.first { $0.size == activeSize } ?? variants.first
+            let trimmedCat = (card.category ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let needsCategoryPick = (card.categoryNeedsPick == true) || trimmedCat.isEmpty
             VStack(alignment: .leading, spacing: 8) {
                 if card.done {
-                    Text("✓ 已添加到配方库：\(card.name ?? "")（\(card.category ?? "")）")
+                    Text("✓ 已添加到配方库：\(card.name ?? "")（\(trimmedCat.isEmpty ? (store.state.settings.recipeCategories.first ?? "经典奶茶") : trimmedCat)）")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.green)
                 } else {
                     HStack {
                         Text(card.name ?? "未命名配方").font(.subheadline.weight(.bold))
                         Spacer()
-                        Text(card.category ?? "经典奶茶")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        Text(needsCategoryPick ? "待选择分类" : trimmedCat)
+                            .font(.caption2.weight(needsCategoryPick ? .semibold : .regular))
+                            .foregroundStyle(needsCategoryPick ? Color.orange : .secondary)
                     }
                     if variants.count > 1 {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
                                 ForEach(variants, id: \.size) { v in
+                                    let isActive = v.size == activeVar?.size
                                     Button {
                                         store.switchAIDraftRecipeSize(messageId: messageId, cardId: card.id, size: v.size)
                                     } label: {
                                         Text(v.size)
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(v.size == activeVar?.size ? AppTheme.onBrand(for: scheme) : .primary)
+                                            .foregroundStyle(isActive ? AppTheme.onBrand(for: scheme) : .primary)
                                             .padding(.horizontal, 10)
                                             .padding(.vertical, 4)
-                                            .background(v.size == activeVar?.size ? AppTheme.brand(for: scheme) : Color(.tertiarySystemFill), in: Capsule())
+                                            .background {
+                                                if isActive {
+                                                    Capsule().fill(AppTheme.brand(for: scheme))
+                                                }
+                                            }
+                                            .conditionalGlassPill(!isActive)
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -661,7 +735,15 @@ struct AIAssistantView: View {
                     }
                     HStack {
                         Button("确认添加配方") {
-                            store.confirmRecipeDraft(messageId: messageId, cardId: card.id)
+                            if needsCategoryPick {
+                                categoryPickerTarget = RecipeCategoryPickerTarget(
+                                    messageId: messageId,
+                                    cardId: card.id,
+                                    recipeName: card.name ?? "未命名配方"
+                                )
+                            } else {
+                                store.confirmRecipeDraft(messageId: messageId, cardId: card.id)
+                            }
                         }
                         .font(.caption.weight(.bold))
                         .foregroundStyle(AppTheme.onBrand(for: scheme))
@@ -740,5 +822,90 @@ struct AISettingsSheet: View {
                 }
             }
         }
+    }
+}
+
+private struct RecipeCategoryPickerTarget: Identifiable {
+    let messageId: UUID
+    let cardId: UUID
+    let recipeName: String
+
+    var id: UUID { cardId }
+}
+
+private struct AIRecipeCategoryPickerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    let recipeName: String
+    let categories: [String]
+    let onSelect: (String) -> Void
+
+    @State private var customCategory = ""
+
+    private var trimmedCustom: String {
+        customCategory.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("未能自动识别「\(recipeName)」所属分类，请选择已有分类或新建分类后入库。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .glassSheetRowBackground()
+
+                if !categories.isEmpty {
+                    Section("已有分类") {
+                        ForEach(categories, id: \.self) { cat in
+                            Button {
+                                onSelect(cat)
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    Text(cat)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
+                        }
+                    }
+                    .glassSheetRowBackground()
+                }
+
+                Section("或新建分类") {
+                    TextField("输入新分类名称（如 季节限定）", text: $customCategory)
+                    Button {
+                        guard !trimmedCustom.isEmpty else { return }
+                        onSelect(trimmedCustom)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Spacer()
+                            Text("使用新分类并添加")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(trimmedCustom.isEmpty ? .secondary : AppTheme.brand(for: scheme))
+                            Spacer()
+                        }
+                    }
+                    .disabled(trimmedCustom.isEmpty)
+                }
+                .glassSheetRowBackground()
+            }
+            .scrollContentBackground(.hidden)
+            .navigationTitle("选择配方分类")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

@@ -100,10 +100,12 @@
 
       const aiCfg = getAiSettings();
       const cloudReady = aiCfg.enabled && Boolean(aiCfg.apiKey);
+      const replyMode = aiCfg.replyMode === 'local' || aiCfg.replyMode === 'cloud' ? aiCfg.replyMode : 'auto';
+      const allowCloud = cloudReady && replyMode !== 'local';
 
       // 有附件时走配方提取通道
       if (att) {
-        if (att.textContent && !cloudReady) {
+        if (att.textContent && !allowCloud) {
           const draft = parseNaturalRecipeDraft(att.textContent);
           if (draft) {
             aiMessages.push({
@@ -115,7 +117,9 @@
           } else {
             aiMessages.push({
               role: 'ai',
-              text: `离线模式暂未能从「${att.name}」提取出配方。可在「我的 → 打印与 AI → AI 助手与模型」开启云端模型以支持任意格式识别。`,
+              text: replyMode === 'local'
+                ? `当前为「本地离线」模式，暂未能从「${att.name}」提取出配方。切回「自动」或「云端」可调用大模型识别。`
+                : `离线模式暂未能从「${att.name}」提取出配方。可在「我的 → 打印与 AI → AI 助手与模型」开启云端模型以支持任意格式识别。`,
               cards: [],
               source: 'local'
             });
@@ -125,10 +129,12 @@
           setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 40);
           return;
         }
-        if (!cloudReady) {
+        if (!allowCloud) {
           aiMessages.push({
             role: 'ai',
-            text: `识别图片或 PDF 配方需要开启云端多模态模型（如 Gemini 2.5 Flash）。请点左上角「设置」开启并填入 API Key 后再试。`,
+            text: replyMode === 'local' && cloudReady
+              ? '当前为「本地离线」模式，图片/PDF 识别需切换为「自动」或「云端」模式后再试。'
+              : '识别图片或 PDF 配方需要开启云端多模态模型（如 Gemini 2.5 Flash）。请点「设置」开启并填入 API Key 后再试。',
             cards: [],
             source: 'local'
           });
@@ -173,12 +179,17 @@
         return;
       }
       const localRes = buildLocalAiResult(clean);
-      const shouldTryCloud = aiCfg.enabled && aiCfg.apiKey && (!localRes.matched || /(建议|总结|分析|采购单|话术|怎么卖|如何|推荐|规划|培训)/.test(clean));
+      const shouldTryCloud = replyMode === 'cloud'
+        ? cloudReady
+        : (replyMode === 'auto' && cloudReady && (!localRes.matched || /(建议|总结|分析|采购单|话术|怎么卖|如何|推荐|规划|培训)/.test(clean)));
 
       if (!shouldTryCloud) {
+        const missingCloudNote = replyMode === 'cloud' && !cloudReady
+          ? '\n\n（未开启云端模型或未填写 API Key，已改用本地离线回复）'
+          : '';
         aiMessages.push({
           role: 'ai',
-          text: localRes.text,
+          text: `${localRes.text}${missingCloudNote}`,
           cards: localRes.cards || [],
           source: 'local'
         });
@@ -360,12 +371,16 @@
         const sizePills = variants.map(v => `
           <button type="button" data-action="ai-draft-switch-size" data-msg="${msgIdx}" data-card="${cardIdx}" data-size="${escapeHtml(v.size)}" class="cup-size-pill ${v.size === activeVar.size ? 'is-active' : ''}">${escapeHtml(v.size)}</button>
         `).join('');
+        const needsCat = Boolean(card.categoryNeedsPick || !card.category);
+        const catSubHtml = needsCat
+          ? `<span style="color: var(--accent-deep); font-weight: 600;">待选择分类</span> · ${variants.length} 种规格`
+          : `${escapeHtml(card.category)} · ${variants.length} 种规格`;
         return `
           <div class="variant-editor-card mt-2 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <p class="text-[14px] font-bold truncate">${escapeHtml(card.name)}</p>
-                <p class="text-[11px]" style="color: var(--muted);">${escapeHtml(card.category)} · ${variants.length} 种规格</p>
+                <p class="text-[11px]" style="color: var(--muted);">${catSubHtml}</p>
               </div>
               <span class="glass-chip px-2 py-0.5 rounded-full text-[10.5px] font-semibold" style="color: var(--accent-deep);">待确认</span>
             </div>
@@ -383,19 +398,40 @@
       return '';
     }
 
+    function renderAiModeSwitchHtml(aiCfg) {
+      const mode = aiCfg.replyMode === 'local' || aiCfg.replyMode === 'cloud' ? aiCfg.replyMode : 'auto';
+      const opts = [
+        { value: 'auto', label: '自动' },
+        { value: 'local', label: '离线' },
+        { value: 'cloud', label: '云端' }
+      ];
+      return `
+        <div class="ai-mode-switch" role="group" aria-label="AI 回复模式">
+          ${opts.map(o => `<button type="button" data-action="ai-set-reply-mode" data-mode="${o.value}" aria-pressed="${mode === o.value ? 'true' : 'false'}" class="ai-mode-pill btn-tap ${mode === o.value ? 'is-active' : ''}">${o.label}</button>`).join('')}
+        </div>
+      `;
+    }
+
     function renderAi() {
       const container = document.getElementById('view-ai');
       if (!container) return;
 
       const aiCfg = getAiSettings();
       const cloudReady = aiCfg.enabled && Boolean(aiCfg.apiKey);
+      const replyMode = aiCfg.replyMode === 'local' || aiCfg.replyMode === 'cloud' ? aiCfg.replyMode : 'auto';
+      const modeHint = replyMode === 'local'
+        ? '仅本地离线：秒回门店数据，不调用云端'
+        : (replyMode === 'cloud'
+          ? (cloudReady ? '云端模型：每次交由大模型回复' : '未配置云端模型，当前回退本地离线')
+          : (cloudReady ? '自动模式：本地秒回 + 云端大模型' : '离线模式：本地秒回 + 快捷录入'));
+      const modeSwitchHtml = renderAiModeSwitchHtml(aiCfg);
       const quickList = getDynamicAiQuickPrompts();
       const quickHtml = quickList.map(item => {
         const toneStyle = item.tone === 'danger'
           ? 'style="color:#C81E1E;"'
           : (item.tone === 'warn' ? 'style="color:#D97706;"' : '');
         return `<button type="button" data-action="ai-quick" data-q="${escapeHtml(item.q)}" class="filter-pill btn-tap" ${toneStyle}>${escapeHtml(item.label)}</button>`;
-      }).join('');
+      }).join('') + `<button type="button" data-action="ai-insert-template" class="filter-pill btn-tap inline-flex items-center gap-1" style="color: var(--accent-deep);"><i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i><span>导入模板</span></button>`;
 
       const warnMins = getWarnMinutes();
       let alertCount = 0;
@@ -416,10 +452,15 @@
                 </div>
                 <div class="min-w-0">
                   <h2 class="text-[16px] font-bold">Tea Space 门店助手</h2>
-                  <p class="text-[11.5px] mt-0.5" style="color: var(--muted);">${cloudReady ? '混合模式：本地秒回 + 云端大模型' : '离线模式：本地秒回 + 快捷录入'}</p>
+                  <p class="text-[11.5px] mt-0.5" style="color: var(--muted);">${modeHint}</p>
                 </div>
               </div>
               <button type="button" data-action="open-ai-settings" class="btn-tap glass-chip px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold shrink-0" style="color: var(--accent-deep);">设置</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 relative z-10">
+              <span class="text-[11.5px] font-semibold" style="color: var(--muted);">回复模式</span>
+              ${modeSwitchHtml}
             </div>
 
             <div class="grid grid-cols-3 gap-2 relative z-10">
@@ -466,13 +507,14 @@
         const cardsHtml = Array.isArray(m.cards)
           ? m.cards.map((c, cIdx) => renderAiCardHtml(c, mIdx, cIdx)).join('')
           : '';
+        const hasCards = Boolean(cardsHtml.trim());
         return `
           <div class="ai-msg-row is-ai">
-            <div class="ai-msg-bubble is-ai" style="max-width: 92%;">
+            <div class="ai-msg-bubble is-ai${hasCards ? ' has-cards' : ''}">
               <div class="whitespace-pre-line">${escapeHtml(m.text)}</div>
               ${cardsHtml}
               ${!m.pending ? `
-                <div class="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t" style="border-color: var(--divider);">
+                <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t" style="border-color: var(--divider);">
                   <span class="text-[10.5px]" style="color: var(--muted);">${m.source === 'cloud' ? '云端模型' : '本地离线'}</span>
                   <button type="button" data-action="ai-copy-msg" data-msg="${mIdx}" class="btn-tap text-[11px] font-semibold" style="color: var(--accent-deep);">复制</button>
                 </div>
@@ -483,8 +525,8 @@
       }).join('');
 
       container.innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <div class="ai-quick-row flex-1 min-w-0">${quickHtml}</div>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          ${modeSwitchHtml}
           <div class="flex items-center gap-1 shrink-0">
             <button type="button" data-action="open-ai-settings" aria-label="AI 设置" class="btn-tap glass-chip w-8 h-8 rounded-full inline-flex items-center justify-center" style="color: var(--muted);">
               <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
@@ -494,6 +536,7 @@
             </button>
           </div>
         </div>
+        <div class="ai-quick-row">${quickHtml}</div>
         ${msgsHtml}
       `;
     }

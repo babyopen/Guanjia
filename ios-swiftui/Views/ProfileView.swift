@@ -711,52 +711,112 @@ struct CategoryManagerSheet: View {
 struct AccountEditorSheet: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @Binding var account: AccountInfo
 
     @State private var pickedAvatar: PhotosPickerItem?
     @State private var showLogoutConfirm = false
 
+    private var displayName: String {
+        let trimmed = account.userName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "店长" : trimmed
+    }
+
+    private var subtitleText: String {
+        let parts = [account.storeName, account.phone]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return parts.isEmpty ? "未绑定门店与账号" : parts.joined(separator: " · ")
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section("头像") {
-                    HStack(spacing: 14) {
-                        AccountAvatarView(
-                            avatarRaw: account.avatar,
-                            fallbackName: account.userName,
-                            size: 64
-                        )
-
-                        VStack(alignment: .leading, spacing: 8) {
-                            PhotosPicker(selection: $pickedAvatar, matching: .images) {
-                                Label("上传头像图片", systemImage: "photo.badge.plus")
-                                    .font(.subheadline.weight(.semibold))
-                            }
-                            if !account.avatar.isEmpty {
-                                Button("恢复默认文字头像", role: .destructive) {
-                                    store.clearAccountAvatar()
-                                }
-                                .font(.caption)
+                Section {
+                    VStack(spacing: 10) {
+                        PhotosPicker(selection: $pickedAvatar, matching: .images) {
+                            ZStack(alignment: .bottomTrailing) {
+                                AccountAvatarView(
+                                    avatarRaw: account.avatar,
+                                    fallbackName: account.userName,
+                                    size: 92
+                                )
+                                Image(systemName: "camera.fill")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .frame(width: 28, height: 28)
+                                    .background(.regularMaterial, in: Circle())
+                                    .overlay(
+                                        Circle()
+                                            .strokeBorder(Color.primary.opacity(scheme == .dark ? 0.2 : 0.12), lineWidth: 0.75)
+                                    )
+                                    .offset(x: 2, y: 2)
                             }
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("更换头像图片")
+
+                        VStack(spacing: 4) {
+                            Text(displayName)
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.center)
+                            Text(subtitleText)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+
+                        if !account.avatar.isEmpty {
+                            Button("恢复默认文字头像", role: .destructive) {
+                                store.clearAccountAvatar()
+                            }
+                            .font(.caption.weight(.medium))
+                            .padding(.top, 2)
+                        }
                     }
-                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 10, trailing: 16))
                 }
 
-                .glassSheetRowBackground()
-
-                Section("门店与身份") {
-                    TextField("门店名称", text: $account.storeName)
-                    TextField("店员昵称", text: $account.userName)
-                    TextField("职位/角色", text: $account.role)
-                    TextField("联系电话 / 员工账号", text: $account.phone)
+                Section {
+                    accountFieldRow(
+                        icon: "storefront.fill",
+                        title: "门店名称",
+                        placeholder: "输入门店名称",
+                        text: $account.storeName
+                    )
+                    accountFieldRow(
+                        icon: "person.text.rectangle.fill",
+                        title: "店员昵称",
+                        placeholder: "输入昵称",
+                        text: $account.userName
+                    )
+                    accountFieldRow(
+                        icon: "briefcase.fill",
+                        title: "职位/角色",
+                        placeholder: "如：店长",
+                        text: $account.role
+                    )
+                    accountFieldRow(
+                        icon: "phone.fill",
+                        title: "联系电话",
+                        placeholder: "电话 / 员工账号",
+                        text: $account.phone,
+                        keyboardType: .phonePad
+                    )
                 }
-
                 .glassSheetRowBackground()
 
                 Section {
-                    Button("退出登录", role: .destructive) {
+                    Button(role: .destructive) {
                         showLogoutConfirm = true
+                    } label: {
+                        Text("退出登录")
+                            .font(.body.weight(.medium))
+                            .frame(maxWidth: .infinity, alignment: .center)
                     }
                 }
                 .glassSheetRowBackground()
@@ -793,11 +853,38 @@ struct AccountEditorSheet: View {
             }
         }
     }
+
+    private func accountFieldRow(
+        icon: String,
+        title: String,
+        placeholder: String,
+        text: Binding<String>,
+        keyboardType: UIKeyboardType = .default
+    ) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+                .background(
+                    Color.primary.opacity(scheme == .dark ? 0.14 : 0.07),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
+            Text(title)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 12)
+            TextField(placeholder, text: text)
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(.secondary)
+                .keyboardType(keyboardType)
+        }
+    }
 }
 
 struct PrinterSettingsSheet: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @Binding var printer: PrinterSettings
     let onTestPrint: () async -> (ok: Bool, message: String)
 
@@ -813,16 +900,28 @@ struct PrinterSettingsSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     HStack(spacing: 8) {
-                        Button("国际节点") {
+                        Button {
                             printer.apiUrl = "https://api.de.feieyun.com:443/Api/Open/"
+                        } label: {
+                            Text("国际节点")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppTheme.brand(for: scheme))
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 6)
+                                .glassControl(in: Capsule(), interactive: true)
                         }
-                        .font(.caption.weight(.medium))
-                        .buttonStyle(.bordered)
-                        Button("国内节点") {
+                        .buttonStyle(.plain)
+                        Button {
                             printer.apiUrl = "https://api.feieyun.cn/Api/Open/"
+                        } label: {
+                            Text("国内节点")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppTheme.brand(for: scheme))
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 6)
+                                .glassControl(in: Capsule(), interactive: true)
                         }
-                        .font(.caption.weight(.medium))
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.plain)
                     }
                     TextField("USER（账号/邮箱）", text: $printer.user)
                         .textInputAutocapitalization(.never)

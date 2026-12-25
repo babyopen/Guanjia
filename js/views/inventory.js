@@ -12,11 +12,11 @@
       const lowCount = state.inventory.filter(i => Number(i.qty) <= Number(i.minQty)).length;
       const summaryHtml = `
         <div class="grid grid-cols-2 gap-3">
-          <div class="card glass p-4">
+          <div class="card glass p-4 text-center">
             <p class="text-[12px] font-medium" style="color: var(--muted);">原料总种类</p>
             <p class="text-[24px] font-bold tracking-tight mt-0.5">${state.inventory.length} <span class="text-[12px] font-medium" style="color: var(--muted);">种</span></p>
           </div>
-          <div class="card glass p-4">
+          <div class="card glass p-4 text-center">
             <p class="text-[12px] font-medium" style="color: var(--muted);">库存偏低</p>
             <p class="text-[24px] font-bold tracking-tight mt-0.5 ${lowCount > 0 ? 'num-danger' : 'num-ok'}">${lowCount} <span class="text-[12px] font-medium" style="color: var(--muted);">项</span></p>
           </div>

@@ -51,7 +51,7 @@ struct InventoryView: View {
                 // 概览统计与筛选
                 Section {
                     HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .center, spacing: 2) {
                             Text("原料总种类")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -63,11 +63,11 @@ struct InventoryView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
 
                         Divider()
 
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .center, spacing: 2) {
                             Text("库存偏低")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -80,7 +80,7 @@ struct InventoryView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                     }
                     .padding(.vertical, 4)
                     .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
@@ -211,7 +211,7 @@ struct InventoryView: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.primary)
                         .frame(width: 34, height: 34)
-                        .background(Color(.tertiarySystemFill), in: Circle())
+                        .glassControl(in: Circle(), interactive: true)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)

@@ -449,12 +449,12 @@ html, body {
       pointer-events: auto;
       flex: 1;
       min-width: 0;
-      height: 62px;
-      border-radius: 9999px;
+      min-height: 54px;
+      border-radius: 27px;
       display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 0 8px 0 18px;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 6px 7px 6px 12px;
       box-sizing: border-box;
     }
 
@@ -465,13 +465,24 @@ html, body {
     .ai-input-field {
       flex: 1;
       min-width: 0;
-      height: 100%;
       border: 0;
       outline: none;
       background: transparent;
       color: var(--ink);
       font-size: 15px;
-      line-height: 1.2;
+      line-height: 1.4;
+      font-family: inherit;
+    }
+
+    .ai-input-textarea {
+      resize: none;
+      overflow-y: auto;
+      max-height: 120px;
+      min-height: 22px;
+      padding: 9px 0;
+      margin: 0;
+      display: block;
+      box-sizing: border-box;
     }
 
     .ai-input-field::placeholder {
@@ -479,8 +490,8 @@ html, body {
     }
 
     .ai-send-btn {
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 40px;
       border-radius: 9999px;
       flex-shrink: 0;
       display: flex;
@@ -560,12 +571,15 @@ html, body {
     }
 
     .ios-switch {
+      display: inline-flex;
+      align-items: center;
       width: 46px;
       height: 28px;
       border-radius: 9999px;
       padding: 3px;
       position: relative;
-      transition: background 0.22s ease;
+      cursor: pointer;
+      transition: background 0.22s ease, border-color 0.22s ease;
       background: rgba(120, 100, 88, 0.24);
       border: 1px solid rgba(255, 255, 255, 0.7);
       flex-shrink: 0;
@@ -574,6 +588,7 @@ html, body {
       background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
     }
     .ios-switch-thumb {
+      display: block;
       width: 20px;
       height: 20px;
       border-radius: 9999px;
@@ -581,6 +596,7 @@ html, body {
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
       transform: translateX(0);
+      pointer-events: none;
     }
     .ios-switch.is-on .ios-switch-thumb {
       transform: translateX(18px);
@@ -778,6 +794,10 @@ html, body {
     html[data-theme="dark"] .ios-switch {
       background: rgba(255, 255, 255, 0.18);
       border-color: rgba(255, 255, 255, 0.22);
+    }
+    html[data-theme="dark"] .ios-switch.is-on {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
+      border-color: rgba(255, 255, 255, 0.36);
     }
 
     html[data-theme="dark"] .modal-backdrop {
@@ -1316,12 +1336,35 @@ html, body {
       display: flex;
       flex-direction: column;
       gap: 12px;
-      padding-bottom: 12px;
+      padding-bottom: 18px;
+    }
+    .ai-attachment-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(100% + 10px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 18px;
+      background: rgba(30, 26, 24, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-size: 12px;
+      pointer-events: auto;
+      box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.35);
+    }
+    .ai-attachment-bar.hidden {
+      display: none;
     }
     .ai-msg-row {
       display: flex;
       align-items: flex-start;
       gap: 8px;
+      width: 100%;
     }
     .ai-msg-row.is-user {
       justify-content: flex-end;
@@ -1331,11 +1374,13 @@ html, body {
       padding: 12px 15px;
       border-radius: 20px;
       font-size: 14px;
-      line-height: 1.58;
-      white-space: pre-wrap;
+      line-height: 1.56;
       word-break: break-word;
+      box-sizing: border-box;
     }
     .ai-msg-bubble.is-ai {
+      width: auto;
+      max-width: 100%;
       background: linear-gradient(145deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.36) 100%);
       backdrop-filter: blur(18px) saturate(170%);
       -webkit-backdrop-filter: blur(18px) saturate(170%);
@@ -1344,6 +1389,9 @@ html, body {
       border-top-left-radius: 8px;
       box-shadow: 0 8px 22px -10px rgba(84, 50, 26, 0.12);
     }
+    .ai-msg-bubble.is-ai.has-cards {
+      width: 100%;
+    }
     html[data-theme="dark"] body:not(.has-custom-bg) .ai-msg-bubble.is-ai {
       background: #1C1613;
       backdrop-filter: none;
@@ -1351,11 +1399,40 @@ html, body {
       border: none;
     }
     .ai-msg-bubble.is-user {
+      white-space: pre-wrap;
       background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
       border: 1px solid rgba(255, 255, 255, 0.42);
       color: var(--accent-ink);
       border-top-right-radius: 8px;
       box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    .ai-mode-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 9999px;
+      background: rgba(120, 120, 128, 0.14);
+      flex-shrink: 0;
+    }
+    .ai-mode-pill {
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+    }
+    .ai-mode-pill.is-active {
+      color: var(--accent-ink);
+      background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
+      box-shadow: 0 3px 8px -3px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    html[data-theme="dark"] .ai-mode-switch {
+      background: rgba(255, 255, 255, 0.10);
     }
     .ai-quick-row {
       display: flex;
@@ -1538,4 +1615,225 @@ html, body {
     body.cat-dragging-lock {
       user-select: none;
       -webkit-user-select: none;
+    }
+
+    /* ========== 制作步骤行首关键字高亮（与 iOS RecipesView 对齐） ========== */
+    .step-kw {
+      font-weight: 700;
+    }
+    .step-kw-cyan { color: #0891B2; }
+    .step-kw-blue { color: #2563EB; }
+    .step-kw-orange { color: #EA580C; }
+    .step-kw-amber { color: #D97706; }
+    .step-kw-green { color: #16A34A; }
+    .step-kw-purple { color: #7C3AED; }
+    .step-kw-pink { color: #DB2777; }
+
+    html[data-theme="dark"] .step-kw-cyan { color: #22D3EE; }
+    html[data-theme="dark"] .step-kw-blue { color: #60A5FA; }
+    html[data-theme="dark"] .step-kw-orange { color: #FB923C; }
+    html[data-theme="dark"] .step-kw-amber { color: #FBBF24; }
+    html[data-theme="dark"] .step-kw-green { color: #4ADE80; }
+    html[data-theme="dark"] .step-kw-purple { color: #C084FC; }
+    html[data-theme="dark"] .step-kw-pink { color: #F472B6; }
+
+    /* 原料配比双列对齐（对齐 iOS） */
+    .recipe-ing-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .recipe-ing-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .recipe-ing-key {
+      min-width: 52px;
+      flex-shrink: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .recipe-ing-val {
+      flex: 1;
+      min-width: 0;
+      font-size: 13.5px;
+      font-weight: 500;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .recipe-ing-plain {
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    /* ========== 备料卡片详情排版（与配方页对齐） ========== */
+    .prep-section-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      margin-bottom: 6px;
+      color: var(--accent-deep);
+    }
+    .prep-kv-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .prep-kv-key {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      min-width: 72px;
+      flex-shrink: 0;
+    }
+    .prep-kv-val {
+      font-size: 13.5px;
+      color: var(--ink);
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+    }
+    .prep-kv-plain {
+      font-size: 13.5px;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    /* ========== 门店与账号弹窗（Apple Account 风格） ========== */
+    .account-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 6px 0 8px;
+    }
+    .account-avatar-btn {
+      position: relative;
+      width: 92px;
+      height: 92px;
+      border-radius: 9999px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    .account-avatar-lg {
+      width: 92px;
+      height: 92px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      font-weight: 700;
+      color: var(--accent-ink);
+      overflow: hidden;
+      box-shadow: 0 12px 26px -10px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    .account-avatar-cam-badge {
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, var(--accent) 0%, var(--accent-deep) 100%);
+      color: var(--accent-ink);
+      border: 2px solid var(--bg-base);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+    .account-group-card {
+      border-radius: 20px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.42);
+      border: 1px solid rgba(92, 56, 30, 0.08);
+    }
+    html[data-theme="dark"] .account-group-card {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.09);
+    }
+    .account-group-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      min-height: 52px;
+    }
+    .account-group-row + .account-group-row {
+      border-top: 1px solid var(--divider);
+    }
+    .account-row-label-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .account-row-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      flex-shrink: 0;
+    }
+    .account-row-input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      text-align: right;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 6px 0;
+    }
+    .account-row-input::placeholder {
+      color: var(--muted);
+    }
+    .account-row-select-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .account-row-select-wrap .select-shell {
+      width: auto;
+      min-width: 110px;
+      height: 36px;
+      min-height: 36px;
+      padding: 0 8px 0 10px;
+      border-radius: 12px;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+    .account-row-select-wrap .select-shell-label {
+      text-align: right;
+      font-weight: 500;
+    }
+    .account-logout-link {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 9999px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #DC2626;
+      background: transparent;
+      border: none;
+      text-align: center;
+    }
+    html[data-theme="dark"] .account-logout-link {
+      color: #F87171;
     }

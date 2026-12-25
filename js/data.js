@@ -359,6 +359,7 @@ const DEFAULT_STATE = {
     },
     ai: {
       enabled: false,
+      replyMode: 'auto',
       provider: 'gemini',
       apiUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
       apiKey: '',

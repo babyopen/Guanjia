@@ -422,52 +422,79 @@
 
     function openAccountModal(mode) {
       const isEdit = mode !== 'login';
-      const modal = document.getElementById('modal');
       const title = document.getElementById('modal-title');
       const form = document.getElementById('modal-form');
       const acc = state.account || DEFAULT_STATE.account;
 
       draftAvatar = sanitizeAvatarUrl(acc.avatar);
       form.dataset.mode = 'account';
-      title.textContent = isEdit ? '编辑资料' : '登录 / 绑定门店';
+      title.textContent = isEdit ? '门店与账号' : '登录 / 绑定门店';
+      const subtitleText = `${acc.storeName || '未绑定门店'} · ${acc.phone || '未绑定账号'}`;
       form.innerHTML = `
-        <div class="account-avatar-card flex items-center gap-3.5 p-3 rounded-2xl">
-          <div id="account-avatar-preview" class="glass-icon-badge w-16 h-16 rounded-full flex items-center justify-center text-white text-2xl font-bold shrink-0 overflow-hidden">${renderAvatarContent({ userName: acc.userName, avatar: draftAvatar })}</div>
-          <div class="flex-1 min-w-0 space-y-1.5">
-            <p class="text-[13px] font-semibold">自定义头像</p>
-            <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" data-action="pick-avatar" class="btn-tap glass-chip px-3 py-1.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">选择图片</button>
-              <button id="clear-avatar-btn" type="button" data-action="clear-avatar" class="btn-tap glass-chip px-3 py-1.5 rounded-full text-[12px] font-semibold ${draftAvatar ? '' : 'hidden'}" style="color: var(--muted);">恢复默认</button>
+        <div class="account-hero">
+          <button type="button" data-action="pick-avatar" class="account-avatar-btn btn-tap" aria-label="更换头像">
+            <div id="account-avatar-preview" class="account-avatar-lg glass-icon-badge">${renderAvatarContent({ userName: acc.userName, avatar: draftAvatar })}</div>
+            <span class="account-avatar-cam-badge">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+            </span>
+          </button>
+          <input id="avatar-file-input" type="file" accept="image/*" class="hidden" />
+          <h3 id="account-hero-name" class="text-[20px] font-bold tracking-tight mt-3">${escapeHtml(acc.userName || '未设置昵称')}</h3>
+          <p id="account-hero-subtitle" class="text-[13px] mt-0.5 truncate max-w-full" style="color: var(--muted);">${escapeHtml(subtitleText)}</p>
+          <button id="clear-avatar-btn" type="button" data-action="clear-avatar" class="btn-tap glass-chip px-3 py-1 rounded-full text-[11.5px] font-semibold mt-2 ${draftAvatar ? '' : 'hidden'}" style="color: var(--muted);">恢复默认头像</button>
+        </div>
+
+        <div class="account-group-card">
+          <div class="account-group-row">
+            <div class="account-row-label-wrap">
+              <span class="account-row-icon" style="background: #3B82F6;">
+                <i data-lucide="store" class="w-4 h-4"></i>
+              </span>
+              <span class="text-[14px] font-semibold">门店名称</span>
             </div>
-            <input id="avatar-file-input" type="file" accept="image/*" class="hidden" />
+            <input id="account-store-input" name="storeName" required value="${escapeHtml(acc.storeName || '')}" placeholder="例如：南岸奶茶铺" class="account-row-input" />
+          </div>
+
+          <div class="account-group-row">
+            <div class="account-row-label-wrap">
+              <span class="account-row-icon" style="background: #10B981;">
+                <i data-lucide="user-round" class="w-4 h-4"></i>
+              </span>
+              <span class="text-[14px] font-semibold">员工昵称</span>
+            </div>
+            <input id="account-username-input" name="userName" required value="${escapeHtml(acc.userName || '')}" placeholder="例如：小茶" class="account-row-input" />
+          </div>
+
+          <div class="account-group-row">
+            <div class="account-row-label-wrap">
+              <span class="account-row-icon" style="background: #8B5CF6;">
+                <i data-lucide="badge-check" class="w-4 h-4"></i>
+              </span>
+              <span class="text-[14px] font-semibold">岗位角色</span>
+            </div>
+            <div class="account-row-select-wrap">
+              ${renderSelectShell({
+                name: 'role',
+                compact: true,
+                selected: acc.role,
+                options: ['店长', '调茶师', '仓管员', '兼职']
+              })}
+            </div>
+          </div>
+
+          <div class="account-group-row">
+            <div class="account-row-label-wrap">
+              <span class="account-row-icon" style="background: #F59E0B;">
+                <i data-lucide="phone" class="w-4 h-4"></i>
+              </span>
+              <span class="text-[14px] font-semibold">手机号</span>
+            </div>
+            <input id="account-phone-input" name="phone" value="${escapeHtml(acc.phone || '')}" placeholder="例如：138****6620" class="account-row-input" />
           </div>
         </div>
-        <div>
-          <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">门店名称 *</label>
-          <input name="storeName" required value="${escapeHtml(acc.storeName || '')}" placeholder="例如：南岸奶茶铺" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="field-label">员工昵称 *</label>
-            <input id="account-username-input" name="userName" required value="${escapeHtml(acc.userName || '')}" placeholder="例如：小茶" class="glass-input w-full" />
-          </div>
-          <div>
-            <label class="field-label">角色</label>
-            ${renderSelectShell({
-              name: 'role',
-              selected: acc.role,
-              options: ['店长', '调茶师', '仓管员', '兼职']
-            })}
-          </div>
-        </div>
-        <div>
-          <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">手机号 / 员工账号</label>
-          <input name="phone" value="${escapeHtml(acc.phone || '')}" placeholder="例如：138****6620" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
-        </div>
-        <div class="${isEdit ? 'grid grid-cols-3 gap-2.5 pt-1' : ''}">
-          ${isEdit ? `<button type="button" data-action="logout-modal" class="btn-tap btn-danger-soft py-3 rounded-full text-[13.5px] font-semibold flex items-center justify-center gap-1">退出登录</button>` : ''}
-          <button type="submit" class="btn-tap glass-pill-btn ${isEdit ? 'col-span-2' : 'w-full'} py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存资料' : '确认登录'}</button>
-        </div>
+
+        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存资料' : '确认登录'}</button>
+        ${isEdit ? `<button type="button" data-action="logout-modal" class="btn-tap account-logout-link">退出登录</button>` : ''}
       `;
 
       const fileInput = document.getElementById('avatar-file-input');
@@ -506,13 +533,28 @@
       }
 
       const nameInput = document.getElementById('account-username-input');
+      const storeInput = document.getElementById('account-store-input');
+      const phoneInput = document.getElementById('account-phone-input');
+      const heroName = document.getElementById('account-hero-name');
+      const heroSub = document.getElementById('account-hero-subtitle');
+      const syncHero = () => {
+        if (heroName) heroName.textContent = (nameInput && nameInput.value.trim()) || '未设置昵称';
+        if (heroSub) {
+          const st = (storeInput && storeInput.value.trim()) || '未绑定门店';
+          const ph = (phoneInput && phoneInput.value.trim()) || '未绑定账号';
+          heroSub.textContent = `${st} · ${ph}`;
+        }
+      };
       if (nameInput) {
         nameInput.addEventListener('input', () => {
+          syncHero();
           if (!sanitizeAvatarUrl(draftAvatar)) {
             updateAvatarPreview(nameInput.value);
           }
         });
       }
+      if (storeInput) storeInput.addEventListener('input', syncHero);
+      if (phoneInput) phoneInput.addEventListener('input', syncHero);
 
       showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -696,6 +738,18 @@
           <button type="button" role="switch" aria-checked="${cfg.enabled ? 'true' : 'false'}" data-action="toggle-ai-enabled" class="ios-switch ${cfg.enabled ? 'is-on' : ''}">
             <span class="ios-switch-thumb"></span>
           </button>
+        </div>
+        <div>
+          <label class="field-label">回复模式</label>
+          ${renderSelectShell({
+            name: 'replyMode',
+            selected: cfg.replyMode,
+            options: [
+              { value: 'auto', label: '自动模式（默认）' },
+              { value: 'local', label: '仅本地离线' },
+              { value: 'cloud', label: '优先云端模型' }
+            ]
+          })}
         </div>
         <div>
           <label class="field-label">接口协议</label>

@@ -23,12 +23,21 @@
 
   const mockStorage = new Map();
   const g = typeof globalThis !== 'undefined' ? globalThis : this;
-  if (!g.localStorage) {
-    g.localStorage = {
+  if (!g.localStorage || typeof g.localStorage.getItem !== 'function') {
+    const stubStorage = {
       getItem: (k) => (mockStorage.has(k) ? mockStorage.get(k) : null),
       setItem: (k, v) => mockStorage.set(k, String(v)),
       removeItem: (k) => mockStorage.delete(k)
     };
+    try {
+      Object.defineProperty(g, 'localStorage', {
+        value: stubStorage,
+        configurable: true,
+        writable: true
+      });
+    } catch (_) {
+      g.localStorage = stubStorage;
+    }
   }
   if (!g.window) g.window = g;
   if (!g.console) g.console = { log: print, warn: print, error: print };
@@ -37,6 +46,8 @@
   const combinedSource = [
     loadSource('js/beiliao-data.js'),
     loadSource('js/data.js'),
+    loadSource('js/printer.js'),
+    loadSource('js/ai-core.js'),
     loadSource('js/store.js'),
     `
     let passed = 0;
