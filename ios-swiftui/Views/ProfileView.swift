@@ -866,6 +866,11 @@ struct AppUpdateSheet: View {
                         .font(.caption)
                     Button("保存并重新检查") {
                         let cleaned = apiURLText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !cleaned.isEmpty,
+                           (URL(string: cleaned)?.scheme?.lowercased() != "https" || (URL(string: cleaned)?.host ?? "").isEmpty) {
+                            state = .failed("更新接口必须为有效的 https:// 地址")
+                            return
+                        }
                         UserDefaults.standard.set(cleaned, forKey: "teaspace_release_api_url")
                         Task { await checkForUpdate() }
                     }

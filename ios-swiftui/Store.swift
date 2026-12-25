@@ -21,19 +21,22 @@ struct ToastMessage: Identifiable, Equatable {
 private enum KeychainHelper {
     private static let service = "com.teaspace.app.secrets"
 
-    static func save(_ value: String, account: String) {
+    @discardableResult
+    static func save(_ value: String, account: String) -> Bool {
         let data = Data(value.utf8)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        SecItemDelete(query as CFDictionary)
-        guard !value.isEmpty else { return }
+        let deleteStatus = SecItemDelete(query as CFDictionary)
+        if value.isEmpty {
+            return deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound
+        }
         var addQuery = query
         addQuery[kSecValueData as String] = data
         addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        SecItemAdd(addQuery as CFDictionary, nil)
+        return SecItemAdd(addQuery as CFDictionary, nil) == errSecSuccess
     }
 
     static func read(account: String) -> String? {
@@ -76,6 +79,7 @@ final class ShopStore: ObservableObject {
     private var lastSavedUKey: String = ""
     private var lastSavedBg: String = ""
     private var isBootstrapping = true
+    private let persistenceQueue = DispatchQueue(label: "com.teaspace.app.persistence", qos: .utility)
     private var saveTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
 
@@ -159,8 +163,11 @@ final class ShopStore: ObservableObject {
 
         let currentUKey = state.settings.printer.ukey
         if currentUKey != lastSavedUKey {
-            KeychainHelper.save(currentUKey, account: printerUKeyAccount)
-            lastSavedUKey = currentUKey
+            if KeychainHelper.save(currentUKey, account: printerUKeyAccount) {
+                lastSavedUKey = currentUKey
+            } else {
+                showToast("打印机密钥保存到 Keychain 失败，请重试", isError: true)
+            }
         }
 
         let currentBg = state.settings.customBg
@@ -178,7 +185,7 @@ final class ShopStore: ObservableObject {
         sanitized.settings.customBg = ""
         let payload = sanitized
         let storageKey = ShopState.storageKey
-        Task.detached(priority: .utility) {
+        persistenceQueue.async {
             if let data = try? JSONEncoder().encode(payload) {
                 UserDefaults.standard.set(data, forKey: storageKey)
             }
@@ -460,10 +467,13 @@ final class ShopStore: ObservableObject {
 
     // MARK: - 备份导出 / 导入 / 合并 / 重置
 
-    func exportJSONString(includePrinterSecret: Bool = false) -> String? {
+    func exportJSONString(includePrinterSecret: Bool = false, includeCustomBg: Bool = true) -> String? {
         var exportState = state
         if !includePrinterSecret {
             exportState.settings.printer.ukey = ""
+        }
+        if !includeCustomBg {
+            exportState.settings.customBg = ""
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -472,9 +482,25 @@ final class ShopStore: ObservableObject {
     }
 
     func importJSON(_ data: Data, merge: Bool) -> Bool {
+        let maxImportBytes = 15 * 1024 * 1024
+        guard data.count <= maxImportBytes else {
+            showToast("备份文件过大（超过 15MB），请检查后重试", isError: true)
+            return false
+        }
         guard var incoming = try? JSONDecoder().decode(ShopState.self, from: data) else {
             showToast("备份文件格式无效", isError: true)
             return false
+        }
+        // 安全清洗：仅允许 HTTPS 打印机接口与合法 data:image 背景图
+        let trimmedApiUrl = incoming.settings.printer.apiUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedApiUrl.isEmpty,
+           let parsedUrl = URL(string: trimmedApiUrl),
+           parsedUrl.scheme?.lowercased() != "https" || (parsedUrl.host ?? "").isEmpty {
+            incoming.settings.printer.apiUrl = "https://api.de.feieyun.com:443/Api/Open/"
+        }
+        let trimmedBg = incoming.settings.customBg.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedBg.isEmpty && !trimmedBg.hasPrefix("data:image/") {
+            incoming.settings.customBg = ""
         }
         if incoming.settings.printer.ukey.isEmpty {
             incoming.settings.printer.ukey = state.settings.printer.ukey
@@ -617,8 +643,10 @@ final class ShopStore: ObservableObject {
         times: Int?,
         printer: PrinterSettings
     ) async -> (ok: Bool, message: String) {
-        guard let url = URL(string: printer.apiUrl) else {
-            return (false, "打印机 API 地址无效：\(printer.apiUrl)")
+        guard let url = URL(string: printer.apiUrl.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme?.lowercased() == "https",
+              !(url.host ?? "").isEmpty else {
+            return (false, "打印机 API 地址必须为有效的 https:// 地址")
         }
         let stime = String(Int(Date().timeIntervalSince1970))
         let rawSig = printer.user + printer.ukey + stime
