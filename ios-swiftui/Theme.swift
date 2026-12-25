@@ -195,9 +195,9 @@ struct AmbientBackgroundView: View {
                         .clipped()
 
                     if scheme == .dark {
-                        Color.black.opacity(cachedIsBright ? 0.44 : 0.28)
+                        Color.black.opacity(cachedIsBright ? 0.36 : 0.22)
                     } else {
-                        Color.white.opacity(cachedIsBright ? 0.14 : 0.22)
+                        Color.white.opacity(cachedIsBright ? 0.06 : 0.12)
                     }
                 }
             }
@@ -328,7 +328,27 @@ struct AdaptiveRowBackground: View {
 
     var body: some View {
         if hasCustomBg {
-            Rectangle().fill(.regularMaterial)
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+
+                LinearGradient(
+                    colors: scheme == .dark
+                        ? [Color.white.opacity(0.08), Color.black.opacity(0.24)]
+                        : [Color.white.opacity(0.36), Color.white.opacity(0.14)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+
+                VStack {
+                    Rectangle()
+                        .fill(Color.white.opacity(scheme == .dark ? 0.16 : 0.58))
+                        .frame(height: 0.75)
+                    Spacer(minLength: 0)
+                    Rectangle()
+                        .fill(Color.white.opacity(scheme == .dark ? 0.06 : 0.26))
+                        .frame(height: 0.5)
+                }
+            }
         } else {
             AppTheme.surfaceCard(for: scheme)
         }
