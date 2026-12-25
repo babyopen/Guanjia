@@ -1,6 +1,6 @@
 {
   "name": "teaspace-app",
-  "version": "3.18.0",
+  "version": "3.19.0",
   "private": true,
   "description": "Tea Space — Android Capacitor 打包工程",
   "scripts": {
