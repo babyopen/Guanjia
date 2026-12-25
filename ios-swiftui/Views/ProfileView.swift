@@ -119,6 +119,7 @@ struct ProfileView: View {
                         .padding(.vertical, 8)
                     }
                 }
+                .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
 
                 // 门店数据概览
                 Section {
@@ -131,6 +132,7 @@ struct ProfileView: View {
                     }
                     .padding(.vertical, 4)
                 }
+                .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
 
                 // 常规与外观
                 Section("常规与外观") {
@@ -226,6 +228,7 @@ struct ProfileView: View {
                     }
                     .padding(.vertical, 2)
                 }
+                .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
 
                 // 分类设置
                 Section("分类设置") {
@@ -239,6 +242,7 @@ struct ProfileView: View {
                         activeCategoryDomain = CategoryDomainSheet(domain: .prep, title: "备料分类管理")
                     }
                 }
+                .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
 
                 // 打印与设备
                 Section("打印与设备") {
@@ -246,6 +250,7 @@ struct ProfileView: View {
                         showPrinterSheet = true
                     }
                 }
+                .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
 
                 // 数据管理
                 Section("数据管理") {
@@ -265,6 +270,7 @@ struct ProfileView: View {
                         showResetConfirm = true
                     }
                 }
+                .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
 
                 // 关于
                 Section("关于") {
@@ -275,6 +281,7 @@ struct ProfileView: View {
                         showAbout = true
                     }
                 }
+                .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
             }
             .listStyle(.insetGrouped)
             .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)

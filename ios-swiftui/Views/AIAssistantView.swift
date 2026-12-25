@@ -114,8 +114,10 @@ struct AIAssistantView: View {
                 .padding(.vertical, 10)
                 .background(
                     msg.isUser
-                        ? AppTheme.brand(for: scheme)
-                        : Color(.secondarySystemGroupedBackground),
+                        ? AnyShapeStyle(AppTheme.brand(for: scheme))
+                        : (!store.state.settings.customBg.isEmpty
+                            ? AnyShapeStyle(.regularMaterial)
+                            : AnyShapeStyle(Color(.secondarySystemGroupedBackground))),
                     in: RoundedRectangle(cornerRadius: 18, style: .continuous)
                 )
             if !msg.isUser { Spacer(minLength: 48) }

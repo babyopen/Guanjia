@@ -299,6 +299,51 @@ function escapeHtml(str) {
         bgLayer.style.backgroundImage = safeBg ? `url("${safeBg}")` : '';
       }
       document.body.classList.toggle('has-custom-bg', Boolean(safeBg));
+      updateCustomBgTone(safeBg);
+    }
+
+    let __bgToneCacheKey = '';
+    let __bgToneCacheValue = '';
+
+    function updateCustomBgTone(safeBg) {
+      if (!safeBg) {
+        __bgToneCacheKey = '';
+        __bgToneCacheValue = '';
+        delete document.body.dataset.bgTone;
+        return;
+      }
+      const cacheKey = `${safeBg.length}:${safeBg.slice(-24)}`;
+      if (cacheKey === __bgToneCacheKey && __bgToneCacheValue) {
+        document.body.dataset.bgTone = __bgToneCacheValue;
+        return;
+      }
+      __bgToneCacheKey = cacheKey;
+      const img = new Image();
+      img.onload = () => {
+        if (__bgToneCacheKey !== cacheKey) return;
+        try {
+          const canvas = document.createElement('canvas');
+          const size = 24;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          ctx.drawImage(img, 0, 0, size, size);
+          const data = ctx.getImageData(0, 0, size, size).data;
+          let sum = 0;
+          const pixels = size * size;
+          for (let i = 0; i < data.length; i += 4) {
+            sum += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+          }
+          const avgLum = sum / pixels;
+          const tone = avgLum > 0.56 ? 'light' : 'dark';
+          __bgToneCacheValue = tone;
+          document.body.dataset.bgTone = tone;
+        } catch (_) {
+          // 忽略画布读取异常，保持默认遮罩
+        }
+      };
+      img.src = safeBg;
     }
 
     if (__systemDarkQuery) {

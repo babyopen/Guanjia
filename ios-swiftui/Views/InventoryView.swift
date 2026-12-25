@@ -83,6 +83,7 @@ struct InventoryView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.vertical, 4)
+                    .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -102,6 +103,7 @@ struct InventoryView: View {
                         }
                         .padding(.vertical, 2)
                     }
+                    .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
                 }
 
                 // 原料清单
@@ -131,6 +133,7 @@ struct InventoryView: View {
                                     }
                                     .tint(AppTheme.brand(for: scheme))
                                 }
+                                .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
                         }
                     }
                 }

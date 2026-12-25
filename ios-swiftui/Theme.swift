@@ -133,6 +133,29 @@ enum Base64ImageHelper {
         }.value
     }
 
+    static func averageLuminance(_ image: UIImage) -> Double {
+        let size = CGSize(width: 16, height: 16)
+        let bytesPerRow = 16 * 4
+        var buffer = [UInt8](repeating: 0, count: 16 * 16 * 4)
+        guard let ctx = CGContext(
+            data: &buffer,
+            width: 16,
+            height: 16,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let cgImage = image.cgImage else {
+            return 0.5
+        }
+        ctx.draw(cgImage, in: CGRect(origin: .zero, size: size))
+        var sum = 0.0
+        for i in stride(from: 0, to: buffer.count, by: 4) {
+            sum += (0.2126 * Double(buffer[i]) + 0.7152 * Double(buffer[i + 1]) + 0.0722 * Double(buffer[i + 2])) / 255.0
+        }
+        return sum / 256.0
+    }
+
     static func compressToDataURL(_ imageData: Data, maxSide: CGFloat, quality: CGFloat) -> String? {
         guard let uiImage = UIImage(data: imageData) else { return nil }
         let maxDim = max(uiImage.size.width, uiImage.size.height)
@@ -157,6 +180,7 @@ struct AmbientBackgroundView: View {
     @EnvironmentObject private var store: ShopStore
     @State private var cachedImageRaw: String = ""
     @State private var cachedImage: UIImage?
+    @State private var cachedIsBright: Bool = false
 
     var body: some View {
         GeometryReader { geo in
@@ -170,7 +194,11 @@ struct AmbientBackgroundView: View {
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
 
-                    (scheme == .dark ? Color.black.opacity(0.36) : Color.white.opacity(0.14))
+                    if scheme == .dark {
+                        Color.black.opacity(cachedIsBright ? 0.44 : 0.28)
+                    } else {
+                        Color.white.opacity(cachedIsBright ? 0.14 : 0.22)
+                    }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -189,11 +217,20 @@ struct AmbientBackgroundView: View {
         cachedImageRaw = raw
         guard !raw.isEmpty else {
             cachedImage = nil
+            cachedIsBright = false
             return
         }
-        let img = await Base64ImageHelper.decodeAsync(raw)
-        if !Task.isCancelled && raw == cachedImageRaw {
-            cachedImage = img
+        if let img = await Base64ImageHelper.decodeAsync(raw) {
+            let isBright = await Task.detached(priority: .utility) {
+                Base64ImageHelper.averageLuminance(img) > 0.56
+            }.value
+            if !Task.isCancelled && raw == cachedImageRaw {
+                cachedImage = img
+                cachedIsBright = isBright
+            }
+        } else if !Task.isCancelled && raw == cachedImageRaw {
+            cachedImage = nil
+            cachedIsBright = false
         }
     }
 }
@@ -277,6 +314,23 @@ extension View {
                 .background { AmbientBackgroundView() }
         } else {
             self
+        }
+    }
+
+    func adaptiveRowBackground(_ hasCustomBg: Bool) -> some View {
+        listRowBackground(AdaptiveRowBackground(hasCustomBg: hasCustomBg))
+    }
+}
+
+struct AdaptiveRowBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    let hasCustomBg: Bool
+
+    var body: some View {
+        if hasCustomBg {
+            Rectangle().fill(.regularMaterial)
+        } else {
+            AppTheme.surfaceCard(for: scheme)
         }
     }
 }

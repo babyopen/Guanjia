@@ -118,6 +118,7 @@ struct RecipesView: View {
                                     }
                                     .tint(.pink)
                                 }
+                                .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
                         }
                     }
                 }

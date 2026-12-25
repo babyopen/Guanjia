@@ -76,11 +76,66 @@ html, body {
     body.has-custom-bg .orb {
       opacity: 0;
     }
-    html[data-theme="dark"] .custom-bg-scrim {
-      background: rgba(12, 10, 8, 0.28);
+    html[data-theme="dark"] body.has-custom-bg .custom-bg-scrim {
+      background: rgba(10, 10, 12, 0.26);
+    }
+    html[data-theme="dark"] body.has-custom-bg[data-bg-tone="light"] .custom-bg-scrim {
+      background: rgba(12, 14, 18, 0.44);
     }
     html:not([data-theme="dark"]) body.has-custom-bg .custom-bg-scrim {
+      background: rgba(255, 252, 248, 0.14);
+    }
+    html:not([data-theme="dark"]) body.has-custom-bg[data-bg-tone="dark"] .custom-bg-scrim {
       background: rgba(12, 10, 8, 0.22);
+    }
+
+    /* 有自定义背景图时，模拟 iPhone 天气的自适应磨砂玻璃卡片与分组标题可读性 */
+    body.has-custom-bg .glass,
+    body.has-custom-bg .card.glass,
+    body.has-custom-bg .ai-msg-bubble.is-ai {
+      background: rgba(255, 255, 255, 0.56);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.48);
+    }
+    body.has-custom-bg .glass-strong {
+      background: rgba(255, 255, 255, 0.68);
+      backdrop-filter: blur(26px) saturate(175%);
+      -webkit-backdrop-filter: blur(26px) saturate(175%);
+      border: 1px solid rgba(255, 255, 255, 0.56);
+    }
+    body.has-custom-bg[data-bg-tone="dark"] .profile-section-title {
+      color: rgba(255, 252, 248, 0.90);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+    body.has-custom-bg[data-bg-tone="light"] .profile-section-title {
+      color: rgba(38, 28, 22, 0.86);
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65);
+    }
+    html[data-theme="dark"] body.has-custom-bg .glass,
+    html[data-theme="dark"] body.has-custom-bg .card.glass,
+    html[data-theme="dark"] body.has-custom-bg .ai-msg-bubble.is-ai {
+      background: rgba(24, 24, 28, 0.46);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.38);
+    }
+    html[data-theme="dark"] body.has-custom-bg[data-bg-tone="light"] .glass,
+    html[data-theme="dark"] body.has-custom-bg[data-bg-tone="light"] .card.glass,
+    html[data-theme="dark"] body.has-custom-bg[data-bg-tone="light"] .ai-msg-bubble.is-ai {
+      background: rgba(22, 24, 30, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    html[data-theme="dark"] body.has-custom-bg .glass-strong {
+      background: rgba(28, 28, 32, 0.62);
+      backdrop-filter: blur(26px) saturate(175%);
+      -webkit-backdrop-filter: blur(26px) saturate(175%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    html[data-theme="dark"] body.has-custom-bg .profile-section-title {
+      color: rgba(250, 246, 242, 0.90);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.52);
     }
     @media (prefers-reduced-transparency: reduce) {
       body.has-custom-bg .custom-bg-scrim {
@@ -645,18 +700,19 @@ html, body {
       opacity: 0;
     }
 
-    html[data-theme="dark"] .glass {
-      background: rgba(22, 22, 24, 0.55);
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
+    html[data-theme="dark"] body:not(.has-custom-bg) .glass,
+    html[data-theme="dark"] body:not(.has-custom-bg) .card.glass {
+      background: #1C1613;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
       border: none;
-      box-shadow: var(--glass-shadow);
+      box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.55);
     }
 
-    html[data-theme="dark"] .glass-strong {
-      background: rgba(30, 30, 32, 0.65);
-      backdrop-filter: blur(28px) saturate(170%);
-      -webkit-backdrop-filter: blur(28px) saturate(170%);
+    html[data-theme="dark"] body:not(.has-custom-bg) .glass-strong {
+      background: #231C18;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
       border: none;
       box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
     }
@@ -681,13 +737,7 @@ html, body {
     html[data-theme="dark"] .glass-input::placeholder {
       color: rgba(245, 236, 228, 0.58);
     }
-    html[data-theme="dark"] .card.glass {
-      background: rgba(22, 22, 24, 0.55);
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
-      border: none;
-      box-shadow: var(--glass-shadow);
-    }
+
     html[data-theme="dark"] .glass-input:focus,
     html[data-theme="dark"] .select-shell:focus-within {
       background-color: rgba(255, 255, 255, 0.14);
@@ -1294,7 +1344,7 @@ html, body {
       border-top-left-radius: 8px;
       box-shadow: 0 8px 22px -10px rgba(84, 50, 26, 0.12);
     }
-    html[data-theme="dark"] .ai-msg-bubble.is-ai {
+    html[data-theme="dark"] body:not(.has-custom-bg) .ai-msg-bubble.is-ai {
       background: #1C1613;
       backdrop-filter: none;
       -webkit-backdrop-filter: none;

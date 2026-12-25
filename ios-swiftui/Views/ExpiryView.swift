@@ -49,6 +49,7 @@ struct ExpiryView: View {
                             summaryColumn("正常", count: snapshot.okCount, color: AppTheme.statusSuccess(for: scheme))
                         }
                         .padding(.vertical, 4)
+                        .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
 
                         Picker("状态筛选", selection: $selectedFilter) {
                             ForEach(filters, id: \.self) { f in
@@ -57,6 +58,7 @@ struct ExpiryView: View {
                         }
                         .pickerStyle(.segmented)
                         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 8, trailing: 12))
+                        .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
                     }
 
                     // 批次列表
@@ -94,6 +96,7 @@ struct ExpiryView: View {
                                         }
                                         .tint(.blue)
                                     }
+                                    .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
                             }
                         }
                     }
