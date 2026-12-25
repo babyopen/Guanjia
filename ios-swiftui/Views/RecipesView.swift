@@ -162,7 +162,7 @@ struct RecipesView: View {
             } onDelete: { id in
                 store.deleteRecipe(id)
             }
-            .presentationDragIndicator(.visible)
+            .glassSheetStyle()
             .tint(AppTheme.brand(for: scheme))
         }
         .confirmationDialog(
@@ -426,6 +426,7 @@ struct RecipeEditorSheet: View {
                     }
                     Toggle("标为收藏", isOn: $favorite)
                 }
+                .glassSheetRowBackground()
 
                 Section("杯型规格") {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -506,6 +507,8 @@ struct RecipeEditorSheet: View {
                     }
                 }
 
+                .glassSheetRowBackground()
+
                 if variants.indices.contains(activeVariantIndex) {
                     Section("【\(variants[activeVariantIndex].size)】原料配比") {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -540,6 +543,8 @@ struct RecipeEditorSheet: View {
                         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
+                    .glassSheetRowBackground()
+
                     Section("【\(variants[activeVariantIndex].size)】制作步骤（留空沿用首杯型）") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
@@ -572,6 +577,7 @@ struct RecipeEditorSheet: View {
                         }
                         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
+                    .glassSheetRowBackground()
                 }
 
                 if existing != nil {
@@ -580,8 +586,10 @@ struct RecipeEditorSheet: View {
                             showDeleteConfirm = true
                         }
                     }
+                    .glassSheetRowBackground()
                 }
             }
+            .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(existing == nil ? "新增配方" : "编辑配方")
             .navigationBarTitleDisplayMode(.inline)

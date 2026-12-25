@@ -77,10 +77,13 @@ struct ContentView: View {
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .sheet(isPresented: $showAI) {
             AIAssistantView()
+                .presentationDetents([.medium, .large])
+                .glassSheetStyle()
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showPrep) {
             PrepView()
+                .glassSheetStyle()
                 .tint(AppTheme.brand(for: scheme))
         }
     }

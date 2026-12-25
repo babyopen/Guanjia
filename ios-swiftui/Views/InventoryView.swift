@@ -183,7 +183,7 @@ struct InventoryView: View {
                 store.deleteInventory(id)
             }
             .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .glassSheetStyle()
             .tint(AppTheme.brand(for: scheme))
         }
     }
@@ -370,6 +370,7 @@ struct InventoryEditorSheet: View {
                     }
                     TextField("单位（如：盒/袋/个）", text: $unit)
                 }
+                .glassSheetRowBackground()
 
                 Section("库存数量（支持小数）") {
                     HStack {
@@ -388,14 +389,18 @@ struct InventoryEditorSheet: View {
                     }
                 }
 
+                .glassSheetRowBackground()
+
                 if existing != nil {
                     Section {
                         Button("删除原料", role: .destructive) {
                             showDeleteConfirm = true
                         }
                     }
+                    .glassSheetRowBackground()
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(existing == nil ? "新增原料" : "编辑原料")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

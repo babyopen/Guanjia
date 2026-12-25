@@ -97,11 +97,13 @@ struct PrepView: View {
                                     }
                                     .tint(AppTheme.brand(for: scheme))
                                 }
+                                .glassSheetRowBackground()
                         }
                     }
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
             .contentMargins(.top, 4, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -134,7 +136,7 @@ struct PrepView: View {
                 } onDelete: { id in
                     store.deleteSop(id)
                 }
-                .presentationDragIndicator(.visible)
+                .glassSheetStyle()
                 .tint(AppTheme.brand(for: scheme))
             }
         }
@@ -379,6 +381,7 @@ struct PrepEditorSheet: View {
                     TextField("保存方式（如：冷藏保存）", text: $storage)
                     TextField("保质期（如：4小时）", text: $shelfLife)
                 }
+                .glassSheetRowBackground()
 
                 Section("多份量配比（可选）") {
                     if !variants.isEmpty {
@@ -445,21 +448,29 @@ struct PrepEditorSheet: View {
                     }
                 }
 
+                .glassSheetRowBackground()
+
                 Section("器皿与通用出杯") {
                     TextField("器皿（如：保温桶）", text: $vessel)
                     TextField("器具（如：电子秤、滤网）", text: $utensils)
                     TextField("通用参考出杯", text: $yieldInfo)
                 }
 
+                .glassSheetRowBackground()
+
                 Section("制作步骤") {
                     TextEditor(text: $content)
                         .frame(minHeight: 100)
                 }
 
+                .glassSheetRowBackground()
+
                 Section("注意事项") {
                     TextEditor(text: $tips)
                         .frame(minHeight: 68)
                 }
+
+                .glassSheetRowBackground()
 
                 if existing != nil {
                     Section {
@@ -467,8 +478,10 @@ struct PrepEditorSheet: View {
                             showDeleteConfirm = true
                         }
                     }
+                    .glassSheetRowBackground()
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(existing == nil ? "新增备料" : "编辑备料")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

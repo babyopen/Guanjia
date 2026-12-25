@@ -298,31 +298,31 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showAccountSheet) {
             AccountEditorSheet(account: $store.state.account)
-                .presentationDragIndicator(.visible)
+                .glassSheetStyle()
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showPrinterSheet) {
             PrinterSettingsSheet(printer: $store.state.settings.printer) {
                 await store.printTestLabel()
             }
-            .presentationDragIndicator(.visible)
+            .glassSheetStyle()
             .tint(AppTheme.brand(for: scheme))
         }
         .sheet(item: $activeCategoryDomain) { item in
             CategoryManagerSheet(domain: item.domain, title: item.title)
-                .presentationDragIndicator(.visible)
+                .glassSheetStyle()
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showExportSheet) {
             ExportBackupSheet(includePrinterSecret: $includePrinterSecret)
                 .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .glassSheetStyle()
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showUpdateSheet) {
             AppUpdateSheet()
                 .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .glassSheetStyle()
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showImporter, onDismiss: {
@@ -561,6 +561,7 @@ struct CategoryManagerSheet: View {
                         .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
+                .glassSheetRowBackground()
 
                 Section(editMode == .active ? "按住右侧手柄上下拖动排序" : "左滑重命名/删除，或点击右上角「排序」") {
                     ForEach(list, id: \.self) { cat in
@@ -594,7 +595,9 @@ struct CategoryManagerSheet: View {
                         }
                     }
                 }
+                .glassSheetRowBackground()
             }
+            .scrollContentBackground(.hidden)
             .environment(\.editMode, $editMode)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -662,6 +665,8 @@ struct AccountEditorSheet: View {
                     .padding(.vertical, 4)
                 }
 
+                .glassSheetRowBackground()
+
                 Section("门店与身份") {
                     TextField("门店名称", text: $account.storeName)
                     TextField("店员昵称", text: $account.userName)
@@ -669,12 +674,16 @@ struct AccountEditorSheet: View {
                     TextField("联系电话 / 员工账号", text: $account.phone)
                 }
 
+                .glassSheetRowBackground()
+
                 Section {
                     Button("退出登录", role: .destructive) {
                         showLogoutConfirm = true
                     }
                 }
+                .glassSheetRowBackground()
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle("门店与账号")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -748,6 +757,8 @@ struct PrinterSettingsSheet: View {
                         .autocorrectionDisabled()
                 }
 
+                .glassSheetRowBackground()
+
                 Section("标签纸规格") {
                     Stepper("纸宽：\(printer.paperWidth) mm", value: $printer.paperWidth, in: 20...120, step: 5)
                     Stepper("纸高：\(printer.paperHeight) mm", value: $printer.paperHeight, in: 15...120, step: 5)
@@ -758,6 +769,8 @@ struct PrinterSettingsSheet: View {
                     }
                 }
 
+                .glassSheetRowBackground()
+
                 if let result = testResult {
                     Section("检测结果") {
                         Label(
@@ -767,6 +780,7 @@ struct PrinterSettingsSheet: View {
                         .font(.subheadline)
                         .foregroundStyle(result.ok ? .green : .red)
                     }
+                    .glassSheetRowBackground()
                 }
 
                 Section {
@@ -790,7 +804,9 @@ struct PrinterSettingsSheet: View {
                     }
                     .disabled(isTesting || !printer.isConfigured)
                 }
+                .glassSheetRowBackground()
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle("飞鹅云标签打印")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -859,6 +875,8 @@ struct AppUpdateSheet: View {
                     }
                 }
 
+                .glassSheetRowBackground()
+
                 Section("更新接口（可选自定义）") {
                     TextField("粘贴 GitHub Releases latest API 地址", text: $apiURLText)
                         .textInputAutocapitalization(.never)
@@ -875,6 +893,8 @@ struct AppUpdateSheet: View {
                         Task { await checkForUpdate() }
                     }
                 }
+
+                .glassSheetRowBackground()
 
                 Section("检查结果") {
                     switch state {
@@ -921,7 +941,9 @@ struct AppUpdateSheet: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .glassSheetRowBackground()
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle("检查新版本")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

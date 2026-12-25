@@ -134,7 +134,7 @@ struct ExpiryView: View {
                 }
             )
             .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .glassSheetStyle()
             .tint(AppTheme.brand(for: scheme))
         }
     }
@@ -348,6 +348,7 @@ struct ExpiryEditorSheet: View {
                 Section("物品/批次名称") {
                     TextField("例如：已开封椰乳（2号）", text: $name)
                 }
+                .glassSheetRowBackground()
 
                 Section("到期时间") {
                     if existing != nil && !originalExpiryDate.isEmpty {
@@ -390,6 +391,8 @@ struct ExpiryEditorSheet: View {
                     }
                 }
 
+                .glassSheetRowBackground()
+
                 Section("保存方式与备注") {
                     Picker("保存方式", selection: $storage) {
                         ForEach(ShopState.storageOptions, id: \.self) { opt in
@@ -398,6 +401,7 @@ struct ExpiryEditorSheet: View {
                     }
                     TextField("备注（例如：晚班记得检查）", text: $note)
                 }
+                .glassSheetRowBackground()
 
                 Section {
                     Button {
@@ -409,14 +413,18 @@ struct ExpiryEditorSheet: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
 
+                .glassSheetRowBackground()
+
                 if existing != nil {
                     Section {
                         Button("删除该批次", role: .destructive) {
                             showDeleteConfirm = true
                         }
                     }
+                    .glassSheetRowBackground()
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle(existing == nil ? "记录效期批次" : "编辑效期批次")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

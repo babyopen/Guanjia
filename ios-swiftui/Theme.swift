@@ -411,4 +411,23 @@ extension View {
     func topBarBackdrop() -> some View {
         modifier(TopBarBackdropModifier())
     }
+
+    func glassSheetStyle() -> some View {
+        self
+            .presentationDragIndicator(.visible)
+            .presentationBackground(.ultraThinMaterial)
+    }
+
+    func glassSheetRowBackground() -> some View {
+        listRowBackground(GlassSheetRowBackground())
+    }
+}
+
+struct GlassSheetRowBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Rectangle()
+            .fill(scheme == .dark ? Color.white.opacity(0.08) : Color.white.opacity(0.52))
+    }
 }

@@ -36,7 +36,6 @@ struct AIAssistantView: View {
                     }
                 }
             }
-            .background(Color(.systemGroupedBackground))
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 8) {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -50,7 +49,10 @@ struct AIAssistantView: View {
                                         .foregroundStyle(.primary)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 7)
-                                        .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                                        .background(
+                                            scheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.56),
+                                            in: Capsule()
+                                        )
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -63,7 +65,10 @@ struct AIAssistantView: View {
                             .font(.body)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)
-                            .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                            .background(
+                                scheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.62),
+                                in: Capsule()
+                            )
                             .onSubmit(send)
 
                         Button(action: send) {
@@ -80,7 +85,7 @@ struct AIAssistantView: View {
                     .padding(.bottom, 10)
                 }
                 .padding(.top, 8)
-                .background(.bar)
+                .background(.ultraThinMaterial)
             }
             .navigationTitle("AI 门店助手")
             .navigationBarTitleDisplayMode(.inline)
@@ -115,9 +120,7 @@ struct AIAssistantView: View {
                 .background(
                     msg.isUser
                         ? AnyShapeStyle(AppTheme.brand(for: scheme))
-                        : (!store.state.settings.customBg.isEmpty
-                            ? AnyShapeStyle(.regularMaterial)
-                            : AnyShapeStyle(Color(.secondarySystemGroupedBackground))),
+                        : AnyShapeStyle(scheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.56)),
                     in: RoundedRectangle(cornerRadius: 18, style: .continuous)
                 )
             if !msg.isUser { Spacer(minLength: 48) }
