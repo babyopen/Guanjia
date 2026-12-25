@@ -1139,6 +1139,21 @@ final class ShopStore: ObservableObject {
         showToast("已清空对话记录")
     }
 
+    /// 点击候选配方按钮时直接按配方 ID 展示详情卡片，避免再次走模糊搜索陷入循环
+    func showRecipeInAI(_ recipe: Recipe) {
+        let current = state.recipes.first(where: { $0.id == recipe.id }) ?? recipe
+        let chosen = activeVariant(for: current).size
+        aiLastRecipeId = current.id
+        messages.append(ChatMessage(isUser: true, text: "\(current.name)怎么做？"))
+        messages.append(ChatMessage(
+            isUser: false,
+            text: "找到配方【\(current.name)】· \(current.category)（可继续问“大杯呢？”切换规格）：",
+            cards: [AIChatCard(type: "recipe", recipeId: current.id, size: chosen)],
+            source: "local"
+        ))
+        saveAIMessages()
+    }
+
     func sendAIMessage(_ query: String, attachment: AIAttachment? = nil) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || attachment != nil else { return }
@@ -1459,7 +1474,7 @@ final class ShopStore: ObservableObject {
 
         // D. 加权搜索配方（名称包含关键词时返回全部匹配项）
         let cleanedQuery = q.replacingOccurrences(
-            of: #"(怎么做|怎么|配方|配比|制作|步骤|做法|有哪些|有没有|帮我|请问|搜索|查一下|看看|一下|查|找|的|了|吗|呢|\s+)"#,
+            of: #"(怎么做|怎么|配方|配比|制作|步骤|做法|有哪些|有没有|帮我|请问|搜索|查一下|看看|一下|查|找|的|了|吗|呢|[?？!！。，,、；;]+|\s+)"#,
             with: "",
             options: .regularExpression
         )

@@ -476,6 +476,22 @@
         }
       } else if (action === 'open-ai') {
         enterAiMode();
+      } else if (action === 'ai-open-recipe') {
+        const recipe = state.recipes.find(r => r.id === id);
+        if (recipe) {
+          const chosenSize = getActiveVariant(recipe).size;
+          aiLastRecipeId = recipe.id;
+          aiMessages.push({ role: 'user', text: `${recipe.name}怎么做？` });
+          aiMessages.push({
+            role: 'ai',
+            text: `找到配方【${recipe.name}】· ${recipe.category}（你可以继续问“大杯呢？”切换规格）：`,
+            cards: [{ type: 'recipe', recipeId: recipe.id, size: chosenSize }],
+            source: 'local'
+          });
+          saveAiMessages();
+          render();
+          setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 40);
+        }
       } else if (action === 'ai-quick') {
         const promptText = btn.dataset.q || '';
         if (promptText) {

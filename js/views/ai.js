@@ -270,7 +270,7 @@
           <div class="variant-editor-card space-y-1.5 mt-2">
             <p class="text-[11.5px] font-semibold" style="color: var(--muted);">${escapeHtml(card.title || '配方列表')}</p>
             <div class="flex flex-wrap gap-1.5">
-              ${list.map(r => `<button type="button" data-action="ai-quick" data-q="${escapeHtml(r.name)}怎么做？" class="cup-size-pill">${escapeHtml(r.name)}</button>`).join('')}
+              ${list.map(r => `<button type="button" data-action="ai-open-recipe" data-id="${escapeHtml(r.id)}" class="cup-size-pill">${escapeHtml(r.name)}</button>`).join('')}
             </div>
           </div>
         `;

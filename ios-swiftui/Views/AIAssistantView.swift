@@ -535,7 +535,7 @@ struct AIAssistantView: View {
                     HStack(spacing: 6) {
                         ForEach(list) { r in
                             Button {
-                                store.sendAIMessage("\(r.name)怎么做？")
+                                store.showRecipeInAI(r)
                             } label: {
                                 Text(r.name)
                                     .font(.caption.weight(.semibold))

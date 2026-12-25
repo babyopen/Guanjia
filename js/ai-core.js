@@ -177,7 +177,7 @@ function scoreMatch(q, target) {
   if (lowQ.includes(lowT) && lowT.length >= 2) return 65;
   // 双字切分模糊匹配
   let score = 0;
-  const cleaned = lowQ.replace(/(怎么做|怎么|配方|配比|制作|步骤|做法|的|了|吗|呢|一下|查|看看|帮我|请问|一下|\s+)/g, '');
+  const cleaned = lowQ.replace(/(怎么做|怎么|配方|配比|制作|步骤|做法|的|了|吗|呢|一下|查|看看|帮我|请问|[?？!！。，,、；;]+|\s+)/g, '');
   if (cleaned.length >= 2 && lowT.includes(cleaned)) return 60;
   for (let i = 0; i < cleaned.length - 1; i++) {
     const bg = cleaned.slice(i, i + 2);
@@ -367,7 +367,7 @@ function buildLocalAiResult(rawQuestion) {
   }
 
   // D. 加权搜索配方（名称包含关键词时返回全部匹配项）
-  const cleanedQ = q.replace(/(怎么做|怎么|配方|配比|制作|步骤|做法|有哪些|有没有|帮我|请问|搜索|查一下|看看|一下|查|找|的|了|吗|呢|\s+)/g, '');
+  const cleanedQ = q.replace(/(怎么做|怎么|配方|配比|制作|步骤|做法|有哪些|有没有|帮我|请问|搜索|查一下|看看|一下|查|找|的|了|吗|呢|[?？!！。，,、；;]+|\s+)/g, '');
   const nameKey = (cleanedQ || q).toLowerCase();
 
   const exactMatch = state.recipes.find(r => {
