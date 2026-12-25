@@ -153,23 +153,25 @@ struct RecipesView: View {
             } onDelete: { id in
                 store.deleteRecipe(id)
             }
+            .presentationDragIndicator(.visible)
             .tint(AppTheme.brand(for: scheme))
         }
-        .alert(
+        .confirmationDialog(
             "确认删除「\(pendingDeleteRecipe?.name ?? "")」？",
             isPresented: Binding(
                 get: { pendingDeleteRecipe != nil },
                 set: { if !$0 { pendingDeleteRecipe = nil } }
-            )
+            ),
+            titleVisibility: .visible
         ) {
-            Button("取消", role: .cancel) {
-                pendingDeleteRecipe = nil
-            }
             Button("删除配方", role: .destructive) {
                 if let r = pendingDeleteRecipe {
                     store.deleteRecipe(r.id)
                     expandedIds.remove(r.id)
                 }
+                pendingDeleteRecipe = nil
+            }
+            Button("取消", role: .cancel) {
                 pendingDeleteRecipe = nil
             }
         } message: {
@@ -202,7 +204,7 @@ struct RecipesView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Text(recipe.name)
-                                .font(.headline)
+                                .font(.title3.weight(.bold))
                                 .foregroundStyle(.primary)
                             Text(recipe.category)
                                 .font(.caption2.weight(.semibold))
@@ -271,26 +273,34 @@ struct RecipesView: View {
 
             if isExpanded {
                 Divider()
+                    .padding(.vertical, 2)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("原料配比（\(activeSize)）")
-                        .font(.caption.weight(.semibold))
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("原料配比（\(activeSize)）", systemImage: "leaf.fill")
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    Text(ingredients.isEmpty ? "暂未填写" : ingredients)
-                        .font(.subheadline)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if ingredients.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("暂未填写")
+                            .font(.body)
+                            .foregroundStyle(.tertiary)
+                    } else {
+                        StructuredRecipeIngredientsView(rawText: ingredients)
+                    }
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("制作步骤")
-                        .font(.caption.weight(.semibold))
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("制作步骤", systemImage: "list.number")
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    Text(steps.isEmpty ? "暂未填写" : steps)
-                        .font(.subheadline)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if steps.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("暂未填写")
+                            .font(.body)
+                            .foregroundStyle(.tertiary)
+                    } else {
+                        StructuredRecipeStepsView(rawText: steps)
+                    }
                 }
+                .padding(.top, 4)
 
                 HStack(spacing: 10) {
                     Spacer()
@@ -298,7 +308,7 @@ struct RecipesView: View {
                         editorTarget = .edit(recipe)
                     } label: {
                         Label("编辑", systemImage: "pencil")
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                     }
                     .buttonStyle(.bordered)
 
@@ -306,11 +316,11 @@ struct RecipesView: View {
                         pendingDeleteRecipe = recipe
                     } label: {
                         Label("删除", systemImage: "trash")
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
                     }
                     .buttonStyle(.bordered)
                 }
-                .padding(.top, 2)
+                .padding(.top, 4)
             }
         }
         .padding(.vertical, 4)
@@ -335,6 +345,20 @@ struct RecipeEditorSheet: View {
     @State private var activeVariantIndex = 0
     @State private var customSizeName = ""
     @State private var showDeleteConfirm = false
+
+    private var isDirty: Bool {
+        if let existing {
+            let origVariants = existing.variants.isEmpty
+                ? [CupVariant(size: existing.size, ingredients: existing.ingredients, steps: existing.steps)]
+                : existing.variants
+            return name != existing.name
+                || category != existing.category
+                || favorite != existing.favorite
+                || variants != origVariants
+        }
+        return !name.trimmingCharacters(in: .whitespaces).isEmpty
+            || variants.contains { !$0.ingredients.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.steps.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
 
     private var displayCategories: [String] {
         if let existing, !existing.category.isEmpty, !categories.contains(existing.category) {
@@ -494,16 +518,17 @@ struct RecipeEditorSheet: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .alert("确认删除配方？", isPresented: $showDeleteConfirm) {
-                Button("取消", role: .cancel) {}
-                Button("删除", role: .destructive) {
+            .confirmationDialog("确认删除配方？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("删除配方", role: .destructive) {
                     if let existing { onDelete(existing.id) }
                     dismiss()
                 }
+                Button("取消", role: .cancel) {}
             } message: {
                 Text("删除后将无法撤销，建议先备份数据。")
             }
         }
+        .interactiveDismissDisabled(isDirty)
     }
 
     private func addVariant(_ rawName: String) {
@@ -542,5 +567,257 @@ struct RecipeEditorSheet: View {
         )
         onSave(recipe)
         dismiss()
+    }
+}
+
+
+// MARK: - 配方内容智能分组与可读排版（零数据结构改动，直接解析多版本与步骤）
+
+private enum RecipeBlockStyle {
+    case slush    // 冰沙 / 冰饮 / 冷饮
+    case noIce    // 去冰 / 常温
+    case hot      // 热饮 / 温热
+    case note     // 备注 / 提示
+    case neutral
+
+    var tint: Color {
+        switch self {
+        case .slush: return .cyan
+        case .noIce: return .blue
+        case .hot: return .orange
+        case .note: return .yellow
+        case .neutral: return .secondary
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .slush: return "snowflake"
+        case .noIce: return "drop.fill"
+        case .hot: return "flame.fill"
+        case .note: return "info.circle.fill"
+        case .neutral: return "tag.fill"
+        }
+    }
+
+    static func classify(_ title: String) -> RecipeBlockStyle {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.hasPrefix("注") || t.hasPrefix("备注") || t.hasPrefix("提示") || t.hasPrefix("小贴士") {
+            return .note
+        }
+        if t.contains("去冰") || t.contains("少冰") || t.contains("常温") {
+            return .noIce
+        }
+        if t.contains("冰沙") || t.contains("冰饮") || t.contains("冷") || t.contains("正常冰") {
+            return .slush
+        }
+        if t.contains("热") || t.contains("温") {
+            return .hot
+        }
+        return .neutral
+    }
+}
+
+private struct ParsedBlock: Identifiable {
+    let id = UUID()
+    let title: String?
+    let style: RecipeBlockStyle
+    let lines: [String]
+}
+
+private func parseRecipeBlocks(_ raw: String) -> [ParsedBlock] {
+    let normalized = raw
+        .replacingOccurrences(of: "\r\n", with: "\n")
+        .replacingOccurrences(of: "\r", with: "\n")
+    let rawGroups = normalized
+        .components(separatedBy: "\n\n")
+        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty }
+
+    return rawGroups.map { group in
+        let lines = group
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard let first = lines.first else {
+            return ParsedBlock(title: nil, style: .neutral, lines: [])
+        }
+        if (first.hasSuffix("：") || first.hasSuffix(":")) && lines.count > 1 {
+            let cleanTitle = String(first.dropLast()).trimmingCharacters(in: .whitespaces)
+            return ParsedBlock(
+                title: cleanTitle,
+                style: RecipeBlockStyle.classify(cleanTitle),
+                lines: Array(lines.dropFirst())
+            )
+        }
+        if let split = splitKeyValue(first) {
+            let style = RecipeBlockStyle.classify(split.key)
+            if style != .neutral && lines.count == 1 {
+                return ParsedBlock(title: split.key, style: style, lines: [split.value])
+            }
+        }
+        return ParsedBlock(title: nil, style: .neutral, lines: lines)
+    }
+}
+
+private func splitKeyValue(_ line: String) -> (key: String, value: String)? {
+    if let range = line.range(of: "：") {
+        let k = String(line[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
+        let v = String(line[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+        if !k.isEmpty && !v.isEmpty && k.count <= 8 {
+            return (k, v)
+        }
+    }
+    if let range = line.range(of: ":") {
+        let k = String(line[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
+        let v = String(line[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+        if !k.isEmpty && !v.isEmpty && k.count <= 8 {
+            return (k, v)
+        }
+    }
+    return nil
+}
+
+private struct StructuredRecipeIngredientsView: View {
+    @Environment(\.colorScheme) private var scheme
+    let rawText: String
+
+    var body: some View {
+        let blocks = parseRecipeBlocks(rawText)
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(blocks) { block in
+                VStack(alignment: .leading, spacing: 8) {
+                    if let title = block.title {
+                        HStack(spacing: 5) {
+                            Image(systemName: block.style.icon)
+                                .font(.caption.weight(.semibold))
+                            Text(title)
+                                .font(.subheadline.weight(.bold))
+                        }
+                        .foregroundStyle(block.style == .neutral ? AppTheme.brand(for: scheme) : block.style.tint)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(
+                            (block.style == .neutral ? AppTheme.brand(for: scheme) : block.style.tint).opacity(scheme == .dark ? 0.22 : 0.14),
+                            in: Capsule()
+                        )
+                    }
+
+                    VStack(alignment: .leading, spacing: 7) {
+                        ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
+                            if line.hasPrefix("（") || line.hasPrefix("(") {
+                                HStack(alignment: .top, spacing: 6) {
+                                    Image(systemName: "lightbulb.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .padding(.top, 3)
+                                    Text(line)
+                                        .font(.callout)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .padding(.top, 2)
+                            } else if let kv = splitKeyValue(line) {
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text(kv.key)
+                                        .font(.callout.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                        .frame(minWidth: 52, alignment: .leading)
+                                    Text(kv.value)
+                                        .font(.body.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
+                                }
+                            } else {
+                                Text(line)
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
+                                    .lineSpacing(4)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    (block.style == .neutral ? Color(.tertiarySystemFill) : block.style.tint.opacity(scheme == .dark ? 0.12 : 0.08)),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                )
+            }
+        }
+    }
+}
+
+private struct StructuredRecipeStepsView: View {
+    @Environment(\.colorScheme) private var scheme
+    let rawText: String
+
+    var body: some View {
+        let blocks = parseRecipeBlocks(rawText)
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(blocks) { block in
+                let isNote = block.style == .note
+                let accentColor = block.style == .neutral ? AppTheme.brand(for: scheme) : (isNote ? .orange : block.style.tint)
+
+                VStack(alignment: .leading, spacing: 9) {
+                    if let title = block.title {
+                        HStack(spacing: 5) {
+                            Image(systemName: block.style.icon)
+                                .font(.caption.weight(.semibold))
+                            Text(title)
+                                .font(.subheadline.weight(.bold))
+                        }
+                        .foregroundStyle(accentColor)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(
+                            accentColor.opacity(scheme == .dark ? 0.22 : 0.14),
+                            in: Capsule()
+                        )
+                    }
+
+                    ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
+                        let segments = line
+                            .replacingOccurrences(of: "->", with: "→")
+                            .components(separatedBy: "→")
+                            .map { $0.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "，,、。"))) }
+                            .filter { !$0.isEmpty }
+
+                        if !isNote && segments.count >= 2 {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(Array(segments.enumerated()), id: \.offset) { idx, seg in
+                                    HStack(alignment: .top, spacing: 9) {
+                                        Text("\(idx + 1)")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(accentColor)
+                                            .frame(width: 22, height: 22)
+                                            .background(accentColor.opacity(scheme == .dark ? 0.24 : 0.14), in: Circle())
+                                        Text(seg)
+                                            .font(.body)
+                                            .foregroundStyle(.primary)
+                                            .lineSpacing(3)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(line)
+                                .font(.body)
+                                .foregroundStyle(isNote ? .primary : .primary)
+                                .lineSpacing(4)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    (isNote ? Color.orange.opacity(scheme == .dark ? 0.16 : 0.10) : (block.style == .neutral ? Color(.tertiarySystemFill) : block.style.tint.opacity(scheme == .dark ? 0.12 : 0.08))),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                )
+            }
+        }
     }
 }

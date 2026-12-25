@@ -176,6 +176,8 @@ struct InventoryView: View {
             } onDelete: { id in
                 store.deleteInventory(id)
             }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
             .tint(AppTheme.brand(for: scheme))
         }
     }
@@ -306,6 +308,17 @@ struct InventoryEditorSheet: View {
     @State private var minQtyText: String
     @State private var showDeleteConfirm = false
 
+    private var isDirty: Bool {
+        if let existing {
+            return name != existing.name
+                || category != existing.category
+                || qtyText != existing.formattedQty
+                || unit != existing.unit
+                || minQtyText != existing.formattedMinQty
+        }
+        return !name.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
     private var displayCategories: [String] {
         if let existing, !existing.category.isEmpty, !categories.contains(existing.category) {
             return [existing.category] + categories
@@ -402,13 +415,14 @@ struct InventoryEditorSheet: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .alert("确认删除原料？", isPresented: $showDeleteConfirm) {
-                Button("取消", role: .cancel) {}
-                Button("删除", role: .destructive) {
+            .confirmationDialog("确认删除原料？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("删除原料", role: .destructive) {
                     if let existing { onDelete(existing.id) }
                     dismiss()
                 }
+                Button("取消", role: .cancel) {}
             }
         }
+        .interactiveDismissDisabled(isDirty)
     }
 }

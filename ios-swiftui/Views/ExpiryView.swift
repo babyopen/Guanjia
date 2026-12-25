@@ -129,6 +129,8 @@ struct ExpiryView: View {
                     store.deleteBatch(id)
                 }
             )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
             .tint(AppTheme.brand(for: scheme))
         }
     }
@@ -270,6 +272,17 @@ struct ExpiryEditorSheet: View {
     @State private var originalExpiryDate: String
     @State private var showDeleteConfirm = false
 
+    private var isDirty: Bool {
+        if let existing {
+            return name != existing.name
+                || storage != existing.storage
+                || note != existing.note
+                || (!keepOriginalDate && preview.expiryDate != existing.expiryDate)
+        }
+        return !name.trimmingCharacters(in: .whitespaces).isEmpty
+            || !note.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
     init(
         existing: ExpiryBatch?,
         onSave: @escaping (ExpiryBatch, Bool) -> Void,
@@ -383,35 +396,13 @@ struct ExpiryEditorSheet: View {
                 }
 
                 Section {
-                    HStack(spacing: 12) {
-                        Button {
-                            submit(shouldPrint: false)
-                        } label: {
-                            Text(existing == nil ? "保存记录" : "保存修改")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(AppTheme.onBrand(for: scheme))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(AppTheme.brand(for: scheme), in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-
-                        Button {
-                            submit(shouldPrint: true)
-                        } label: {
-                            Label("打印", systemImage: "printer")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(AppTheme.brand(for: scheme))
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 12)
-                                .background(AppTheme.brand(for: scheme).opacity(0.14), in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button {
+                        submit(shouldPrint: true)
+                    } label: {
+                        Label("保存并打印标签", systemImage: "printer")
+                            .frame(maxWidth: .infinity)
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
 
                 if existing != nil {
@@ -428,15 +419,23 @@ struct ExpiryEditorSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
                 }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(existing == nil ? "保存" : "保存修改") {
+                        submit(shouldPrint: false)
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
             }
-            .alert("确认删除该效期批次？", isPresented: $showDeleteConfirm) {
-                Button("取消", role: .cancel) {}
-                Button("删除", role: .destructive) {
+            .confirmationDialog("确认删除该效期批次？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("删除批次", role: .destructive) {
                     if let existing { onDelete(existing.id) }
                     dismiss()
                 }
+                Button("取消", role: .cancel) {}
             }
         }
+        .interactiveDismissDisabled(isDirty)
     }
 
     private func submit(shouldPrint: Bool) {

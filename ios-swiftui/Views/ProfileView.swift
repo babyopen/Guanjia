@@ -298,24 +298,31 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showAccountSheet) {
             AccountEditorSheet(account: $store.state.account)
+                .presentationDragIndicator(.visible)
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showPrinterSheet) {
             PrinterSettingsSheet(printer: $store.state.settings.printer) {
                 await store.printTestLabel()
             }
+            .presentationDragIndicator(.visible)
             .tint(AppTheme.brand(for: scheme))
         }
         .sheet(item: $activeCategoryDomain) { item in
             CategoryManagerSheet(domain: item.domain, title: item.title)
+                .presentationDragIndicator(.visible)
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showExportSheet) {
             ExportBackupSheet(includePrinterSecret: $includePrinterSecret)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showUpdateSheet) {
             AppUpdateSheet()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showImporter, onDismiss: {
@@ -369,11 +376,13 @@ struct ProfileView: View {
                 Text("已读取「\(file.name)」（\(file.formattedSize)）。将用备份文件内容覆盖当前数据，未导出的改动会被替换。")
             }
         }
-        .alert("确定重置为默认示范数据？", isPresented: $showResetConfirm) {
-            Button("取消", role: .cancel) {}
-            Button("重置", role: .destructive) {
+        .confirmationDialog("确定重置为默认示范数据？", isPresented: $showResetConfirm, titleVisibility: .visible) {
+            Button("重置为示范数据", role: .destructive) {
                 store.resetDemoData()
             }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("当前自定义配方、库存与效期记录将被示范数据覆盖。")
         }
         .alert("茶铺管家", isPresented: $showAbout) {
             Button("知道了", role: .cancel) {}
@@ -685,13 +694,13 @@ struct AccountEditorSheet: View {
                     pickedAvatar = nil
                 }
             }
-            .alert("确定退出当前门店账号？", isPresented: $showLogoutConfirm) {
-                Button("取消", role: .cancel) {}
+            .confirmationDialog("确定退出当前门店账号？", isPresented: $showLogoutConfirm, titleVisibility: .visible) {
                 Button("退出登录", role: .destructive) {
                     account.loggedIn = false
                     store.saveNow()
                     dismiss()
                 }
+                Button("取消", role: .cancel) {}
             } message: {
                 Text("本机保存的配方、仓库与效期数据不会被删除。")
             }

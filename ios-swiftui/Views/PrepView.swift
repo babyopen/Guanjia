@@ -126,6 +126,7 @@ struct PrepView: View {
                 } onDelete: { id in
                     store.deleteSop(id)
                 }
+                .presentationDragIndicator(.visible)
                 .tint(AppTheme.brand(for: scheme))
             }
         }
@@ -263,14 +264,18 @@ struct PrepView: View {
     }
 
     private func detailBlock(_ title: String, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             Text(text)
-                .font(.subheadline)
+                .font(.body)
+                .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -296,6 +301,19 @@ struct PrepEditorSheet: View {
     @State private var activeVariantIndex = 0
     @State private var newPortionName = ""
     @State private var showDeleteConfirm = false
+
+    private var isDirty: Bool {
+        if let existing {
+            return title != existing.title
+                || category != existing.category
+                || content != existing.content
+                || tips != existing.tips
+                || vessel != existing.vessel
+                || utensils != existing.utensils
+        }
+        return !title.trimmingCharacters(in: .whitespaces).isEmpty
+            || !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     private var displayCategories: [String] {
         if let existing, !existing.category.isEmpty, !categories.contains(existing.category) {
@@ -472,13 +490,14 @@ struct PrepEditorSheet: View {
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .alert("确认删除该备料？", isPresented: $showDeleteConfirm) {
-                Button("取消", role: .cancel) {}
-                Button("删除", role: .destructive) {
+            .confirmationDialog("确认删除该备料？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("删除备料", role: .destructive) {
                     if let existing { onDelete(existing.id) }
                     dismiss()
                 }
+                Button("取消", role: .cancel) {}
             }
         }
+        .interactiveDismissDisabled(isDirty)
     }
 }
