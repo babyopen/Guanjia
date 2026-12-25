@@ -2,6 +2,7 @@ import Foundation
 import CryptoKit
 import Security
 import SwiftUI
+import UIKit
 
 struct ChatMessage: Identifiable, Equatable {
     let id = UUID()
@@ -73,11 +74,15 @@ final class ShopStore: ObservableObject {
         )
     ]
 
+    @Published var customBgImage: UIImage?
+    @Published var customBgIsBright: Bool = false
+
     private let defaults = UserDefaults.standard
     private let bgStorageKey = ShopState.bgStorageKey
     private let printerUKeyAccount = "feieyun_ukey"
     private var lastSavedUKey: String = ""
     private var lastSavedBg: String = ""
+    private var bgDecodeGeneration: Int = 0
     private var isBootstrapping = true
     private let persistenceQueue = DispatchQueue(label: "com.teaspace.app.persistence", qos: .utility)
     private var saveTask: Task<Void, Never>?
@@ -115,6 +120,7 @@ final class ShopStore: ObservableObject {
             self.state = ShopState.defaultState
         }
         self.isBootstrapping = false
+        refreshCustomBgImage(from: self.state.settings.customBg)
     }
 
     /// 读取主状态：新键优先，其次旧版键（迁移一次后写入新键，旧键保留作兜底）
@@ -192,6 +198,26 @@ final class ShopStore: ObservableObject {
         }
     }
 
+    func refreshCustomBgImage(from raw: String) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        bgDecodeGeneration += 1
+        let generation = bgDecodeGeneration
+        guard !trimmed.isEmpty else {
+            customBgImage = nil
+            customBgIsBright = false
+            return
+        }
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let decoded = Base64ImageHelper.decode(trimmed)
+            let isBright = decoded.map { Base64ImageHelper.averageLuminance($0) > 0.56 } ?? false
+            await MainActor.run { [weak self] in
+                guard let self, self.bgDecodeGeneration == generation else { return }
+                self.customBgImage = decoded
+                self.customBgIsBright = isBright
+            }
+        }
+    }
+
     func setCustomBackground(_ imageData: Data) {
         Task.detached(priority: .userInitiated) { [weak self] in
             let dataUrl = Base64ImageHelper.compressToDataURL(imageData, maxSide: 1280, quality: 0.76)
@@ -202,14 +228,17 @@ final class ShopStore: ObservableObject {
     private func applyCustomBackground(_ dataUrl: String?) {
         if let dataUrl {
             state.settings.customBg = dataUrl
+            refreshCustomBgImage(from: dataUrl)
             saveNow()
             showToast("已更换自定义背景")
         } else {
             showToast("背景图片读取失败", isError: true)
         }
     }
+
     func clearCustomBackground() {
         state.settings.customBg = ""
+        refreshCustomBgImage(from: "")
         saveNow()
         showToast("已恢复默认氛围背景")
     }
@@ -507,6 +536,7 @@ final class ShopStore: ObservableObject {
         }
         if !merge {
             state = incoming
+            refreshCustomBgImage(from: incoming.settings.customBg)
             saveNow()
             showToast("已覆盖恢复备份数据")
             return true
@@ -541,6 +571,7 @@ final class ShopStore: ObservableObject {
         var next = ShopState.defaultState
         next.settings.printer = state.settings.printer
         state = next
+        refreshCustomBgImage(from: next.settings.customBg)
         saveNow()
         showToast("已重置为默认示范数据（保留打印机配置）")
     }

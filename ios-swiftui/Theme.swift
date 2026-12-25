@@ -178,16 +178,13 @@ enum Base64ImageHelper {
 struct AmbientBackgroundView: View {
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var store: ShopStore
-    @State private var cachedImageRaw: String = ""
-    @State private var cachedImage: UIImage?
-    @State private var cachedIsBright: Bool = false
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 AppTheme.canvasBase(for: scheme)
 
-                if let uiImage = cachedImage {
+                if let uiImage = store.customBgImage {
                     Image(uiImage: uiImage)
                         .resizable()
                         .scaledToFill()
@@ -195,9 +192,9 @@ struct AmbientBackgroundView: View {
                         .clipped()
 
                     if scheme == .dark {
-                        Color.black.opacity(cachedIsBright ? 0.36 : 0.22)
+                        Color.black.opacity(store.customBgIsBright ? 0.36 : 0.22)
                     } else {
-                        Color.white.opacity(cachedIsBright ? 0.06 : 0.12)
+                        Color.white.opacity(store.customBgIsBright ? 0.06 : 0.12)
                     }
                 }
             }
@@ -206,32 +203,6 @@ struct AmbientBackgroundView: View {
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
-        .task(id: store.state.settings.customBg) {
-            await refreshCachedImage()
-        }
-    }
-
-    private func refreshCachedImage() async {
-        let raw = store.state.settings.customBg.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard raw != cachedImageRaw else { return }
-        cachedImageRaw = raw
-        guard !raw.isEmpty else {
-            cachedImage = nil
-            cachedIsBright = false
-            return
-        }
-        if let img = await Base64ImageHelper.decodeAsync(raw) {
-            let isBright = await Task.detached(priority: .utility) {
-                Base64ImageHelper.averageLuminance(img) > 0.56
-            }.value
-            if !Task.isCancelled && raw == cachedImageRaw {
-                cachedImage = img
-                cachedIsBright = isBright
-            }
-        } else if !Task.isCancelled && raw == cachedImageRaw {
-            cachedImage = nil
-            cachedIsBright = false
-        }
     }
 }
 
@@ -306,15 +277,10 @@ extension View {
         modifier(FilterChipModifier(selected: selected))
     }
 
-    @ViewBuilder
     func customBackgroundIfNeeded(_ hasCustomBg: Bool) -> some View {
-        if hasCustomBg {
-            self
-                .scrollContentBackground(.hidden)
-                .background { AmbientBackgroundView() }
-        } else {
-            self
-        }
+        self
+            .scrollContentBackground(hasCustomBg ? .hidden : .visible)
+            .background { AmbientBackgroundView() }
     }
 
     func adaptiveRowBackground(_ hasCustomBg: Bool) -> some View {
