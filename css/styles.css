@@ -1099,10 +1099,11 @@ html, body {
         column-span: all;
       }
 
-      /* 「我的」页面与顶栏同宽自适应 */
+      /* 「我的」页面居中收敛，避免小平板单列过宽 */
       #view-profile {
-        max-width: none;
+        max-width: 640px;
         width: 100%;
+        margin: 0 auto;
       }
 
       .bottom-nav-default,
@@ -1113,6 +1114,97 @@ html, body {
 
       #modal > div {
         max-width: 540px !important;
+      }
+    }
+
+    /* 平板竖屏/横屏及以上（>= 768px）：「我的」页面采用等高对称双栏网格 */
+    @media (min-width: 768px) {
+      #view-profile:not(.hidden) {
+        max-width: 820px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 18px;
+        align-items: stretch;
+      }
+
+      #view-profile > :nth-child(1) {
+        grid-column: 1;
+        grid-row: 1;
+        height: 100%;
+      }
+
+      #view-profile > :nth-child(2) {
+        grid-column: 2;
+        grid-row: 1;
+        height: 100%;
+      }
+
+      #view-profile > :nth-child(2) > .card {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      #view-profile > .profile-group-general,
+      #view-profile > .profile-group-data,
+      #view-profile > .profile-group-printer,
+      #view-profile > .profile-group-about {
+        display: flex;
+        flex-direction: column;
+      }
+
+      #view-profile > .profile-group-general > .card,
+      #view-profile > .profile-group-data > .card,
+      #view-profile > .profile-group-printer > .card,
+      #view-profile > .profile-group-about > .card {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      /* 第二行：4 行 vs 4 行，等高对齐 */
+      #view-profile > .profile-group-general {
+        grid-column: 1;
+        grid-row: 2;
+      }
+
+      #view-profile > .profile-group-data {
+        grid-column: 2;
+        grid-row: 2;
+      }
+
+      /* 第三行：分类设置横向三等分，消除右侧留白 */
+      #view-profile > .profile-group-category {
+        grid-column: 1 / -1;
+        grid-row: 3;
+      }
+
+      #view-profile > .profile-group-category > .card {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      #view-profile > .profile-group-category .settings-row {
+        padding: 15px 18px;
+      }
+
+      #view-profile > .profile-group-category .settings-row + .settings-row {
+        border-top: none;
+        border-left: 1px solid var(--divider);
+      }
+
+      /* 第四行：2 行 vs 2 行，等高对齐 */
+      #view-profile > .profile-group-printer {
+        grid-column: 1;
+        grid-row: 4;
+      }
+
+      #view-profile > .profile-group-about {
+        grid-column: 2;
+        grid-row: 4;
       }
     }
 
@@ -1153,48 +1245,10 @@ html, body {
         gap: 16px;
       }
 
-      /* 桌面双栏均衡排布：左列（账号+统计+分类设置），右列（常规与外观+数据管理），底部提示居中跨列 */
+      /* 桌面端收敛最大宽度并微调间距，保持等高对称双栏 */
       #view-profile:not(.hidden) {
-        max-width: none;
-        display: grid;
-        grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
-        gap: 18px 20px;
-        align-items: start;
-      }
-
-      #view-profile > :nth-child(1) {
-        grid-column: 1;
-        grid-row: 1;
-      }
-
-      #view-profile > :nth-child(2) {
-        grid-column: 1;
-        grid-row: 2;
-      }
-
-      #view-profile > .profile-group-category {
-        grid-column: 1;
-        grid-row: 3;
-      }
-
-      #view-profile > .profile-group-general {
-        grid-column: 2;
-        grid-row: 1 / span 2;
-      }
-
-      #view-profile > .profile-group-data {
-        grid-column: 2;
-        grid-row: 3;
-      }
-
-      #view-profile > .profile-group-printer {
-        grid-column: 1 / -1;
-        grid-row: 4;
-      }
-
-      #view-profile > .profile-group-about {
-        grid-column: 1 / -1;
-        grid-row: 5;
+        max-width: 1020px;
+        gap: 20px 22px;
       }
 
       .bottom-nav-default,
