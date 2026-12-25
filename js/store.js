@@ -719,7 +719,6 @@ function buildExpiryLabelContent(batch, printerInput) {
   const nowStr = escapeFeieXml(formatDateTime(new Date()));
 
   const lines = [
-    `<SIZE>${cfg.paperWidth},${cfg.paperHeight}</SIZE>`,
     `<DIRECTION>${cfg.direction}</DIRECTION>`,
     `<TEXT x="16" y="16" font="12" w="1" h="1" r="0">${name}</TEXT>`,
     `<TEXT x="16" y="56" font="12" w="1" h="1" r="0">保存：${storage}</TEXT>`,

@@ -3,7 +3,21 @@ import SwiftUI
 // MARK: - 主题色板与设计令牌（严格遵循 Apple HIG 语义色与 Liquid Glass 分层规范）
 
 enum AppTheme {
-    static var customAccentHex: String = ""
+    static var customAccentHex: String = "" {
+        didSet {
+            if oldValue != customAccentHex {
+                cachedBrandLight = nil
+                cachedBrandDark = nil
+                cachedOnBrandLight = nil
+                cachedOnBrandDark = nil
+            }
+        }
+    }
+
+    private static var cachedBrandLight: Color?
+    private static var cachedBrandDark: Color?
+    private static var cachedOnBrandLight: Color?
+    private static var cachedOnBrandDark: Color?
 
     static func sanitizeHex(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -14,18 +28,36 @@ enum AppTheme {
     }
 
     static func brand(for scheme: ColorScheme) -> Color {
+        if scheme == .dark, let cached = cachedBrandDark { return cached }
+        if scheme != .dark, let cached = cachedBrandLight { return cached }
         let clean = sanitizeHex(customAccentHex)
+        let resolved: Color
         if !clean.isEmpty, let custom = Color(hex: clean, scheme: scheme) {
-            return custom
+            resolved = custom
+        } else {
+            resolved = scheme == .dark
+                ? Color(red: 0.878, green: 0.541, blue: 0.282) // #E08A48
+                : Color(red: 0.784, green: 0.427, blue: 0.176) // #C86D2D
         }
-        return scheme == .dark
-            ? Color(red: 0.878, green: 0.541, blue: 0.282) // #E08A48
-            : Color(red: 0.784, green: 0.427, blue: 0.176) // #C86D2D
+        if scheme == .dark {
+            cachedBrandDark = resolved
+        } else {
+            cachedBrandLight = resolved
+        }
+        return resolved
     }
 
     static func onBrand(for scheme: ColorScheme) -> Color {
+        if scheme == .dark, let cached = cachedOnBrandDark { return cached }
+        if scheme != .dark, let cached = cachedOnBrandLight { return cached }
         let color = brand(for: scheme)
-        return color.relativeLuminance > 0.48 ? Color(red: 0.118, green: 0.090, blue: 0.075) : .white
+        let resolved = color.relativeLuminance > 0.48 ? Color(red: 0.118, green: 0.090, blue: 0.075) : .white
+        if scheme == .dark {
+            cachedOnBrandDark = resolved
+        } else {
+            cachedOnBrandLight = resolved
+        }
+        return resolved
     }
 
     static func canvasBase(for scheme: ColorScheme) -> Color {
@@ -180,17 +212,16 @@ struct AmbientBackgroundView: View {
     @EnvironmentObject private var store: ShopStore
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                AppTheme.canvasBase(for: scheme)
-
+        AppTheme.canvasBase(for: scheme)
+            .overlay {
                 if let uiImage = store.customBgImage {
                     Image(uiImage: uiImage)
                         .resizable()
                         .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .clipped()
-
+                }
+            }
+            .overlay {
+                if store.customBgImage != nil {
                     if scheme == .dark {
                         Color.black.opacity(store.customBgIsBright ? 0.36 : 0.22)
                     } else {
@@ -198,11 +229,9 @@ struct AmbientBackgroundView: View {
                     }
                 }
             }
-            .frame(width: geo.size.width, height: geo.size.height)
             .clipped()
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
     }
 }
 
@@ -309,15 +338,14 @@ struct AdaptiveRowBackground: View {
                     endPoint: .bottomTrailing
                 )
 
-                VStack {
-                    Rectangle()
-                        .fill(Color.white.opacity(scheme == .dark ? 0.16 : 0.58))
-                        .frame(height: 0.75)
-                    Spacer(minLength: 0)
-                    Rectangle()
-                        .fill(Color.white.opacity(scheme == .dark ? 0.06 : 0.26))
-                        .frame(height: 0.5)
-                }
+                Rectangle()
+                    .fill(Color.white.opacity(scheme == .dark ? 0.16 : 0.58))
+                    .frame(height: 0.75)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                Rectangle()
+                    .fill(Color.white.opacity(scheme == .dark ? 0.06 : 0.26))
+                    .frame(height: 0.5)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
         } else {
             AppTheme.surfaceCard(for: scheme)

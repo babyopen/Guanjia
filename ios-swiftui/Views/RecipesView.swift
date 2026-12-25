@@ -278,26 +278,6 @@ struct RecipesView: View {
                     }
                 }
                 .padding(.top, 4)
-
-                HStack(spacing: 10) {
-                    Spacer()
-                    Button {
-                        editorTarget = .edit(recipe)
-                    } label: {
-                        Label("编辑", systemImage: "pencil")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button(role: .destructive) {
-                        pendingDeleteRecipe = recipe
-                    } label: {
-                        Label("删除", systemImage: "trash")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .padding(.top, 4)
             }
         }
         .padding(.vertical, 4)
@@ -305,6 +285,7 @@ struct RecipesView: View {
 }
 
 struct RecipeEditorSheet: View {
+    @EnvironmentObject private var store: ShopStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 
@@ -321,15 +302,19 @@ struct RecipeEditorSheet: View {
     @State private var variants: [CupVariant]
     @State private var activeVariantIndex = 0
     @State private var customSizeName = ""
+    @State private var showAddCustomSize = false
+    @State private var newSnippetName = ""
+    @State private var snippetAlertTarget: SnippetTarget?
     @State private var showDeleteConfirm = false
     @FocusState private var focusedField: EditorFocus?
 
     private enum EditorFocus: Hashable {
-        case name, customSize, variantName, ingredients, steps
+        case name, variantName, ingredients, steps
     }
 
-    private let ingredientSnippets = ["冰沙版：", "去冰版：", "常温版：", "热饮版："]
-    private let stepSnippets = ["冰饮：", "去冰：", "常温：", "热饮：", "注："]
+    private enum SnippetTarget {
+        case ingredient, step
+    }
 
     private var isDirty: Bool {
         if let existing {
@@ -421,37 +406,43 @@ struct RecipeEditorSheet: View {
                         .padding(.vertical, 2)
                     }
 
-                    HStack(spacing: 8) {
-                        ForEach(presetSizes, id: \.self) { preset in
-                            let exists = variants.contains(where: { $0.size == preset })
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(presetSizes, id: \.self) { preset in
+                                let exists = variants.contains(where: { $0.size == preset })
+                                Button {
+                                    addVariant(preset)
+                                } label: {
+                                    Text("+ \(preset)")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(exists ? .secondary : AppTheme.brand(for: scheme))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(
+                                            exists ? Color(.tertiarySystemFill) : AppTheme.brand(for: scheme).opacity(0.14),
+                                            in: Capsule()
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(exists)
+                            }
+
                             Button {
-                                addVariant(preset)
+                                customSizeName = ""
+                                showAddCustomSize = true
                             } label: {
-                                Text("+ \(preset)")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(exists ? .secondary : AppTheme.brand(for: scheme))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
+                                Image(systemName: "plus")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(AppTheme.brand(for: scheme))
+                                    .frame(width: 28, height: 26)
                                     .background(
-                                        exists ? Color(.tertiarySystemFill) : AppTheme.brand(for: scheme).opacity(0.14),
+                                        AppTheme.brand(for: scheme).opacity(0.14),
                                         in: Capsule()
                                     )
                             }
                             .buttonStyle(.plain)
-                            .disabled(exists)
+                            .accessibilityLabel("添加自定义杯型")
                         }
-                    }
-
-                    HStack {
-                        TextField("自定义杯型（如：分享桶 1.5L）", text: $customSizeName)
-                            .focused($focusedField, equals: .customSize)
-                        Button("添加") {
-                            addVariant(customSizeName)
-                            customSizeName = ""
-                            focusedField = nil
-                        }
-                        .fontWeight(.semibold)
-                        .disabled(customSizeName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
 
                     if variants.indices.contains(activeVariantIndex) {
@@ -481,14 +472,30 @@ struct RecipeEditorSheet: View {
                     Section("【\(variants[activeVariantIndex].size)】原料配比") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
-                                ForEach(ingredientSnippets, id: \.self) { tag in
+                                ForEach(store.state.settings.ingredientSnippets, id: \.self) { tag in
                                     Button("+ \(tag)") {
                                         appendSnippet(tag, toIngredients: true)
                                     }
                                     .font(.caption.weight(.semibold))
                                     .buttonStyle(.bordered)
                                     .controlSize(.small)
+                                    .contextMenu {
+                                        Button("删除标签", role: .destructive) {
+                                            store.removeSnippet(tag, isIngredient: true)
+                                        }
+                                    }
                                 }
+                                Button {
+                                    newSnippetName = ""
+                                    snippetAlertTarget = .ingredient
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.caption.weight(.bold))
+                                        .frame(width: 24, height: 24)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .accessibilityLabel("添加原料配比标签")
                             }
                         }
 
@@ -516,14 +523,30 @@ struct RecipeEditorSheet: View {
                     Section("【\(variants[activeVariantIndex].size)】制作步骤（留空沿用首杯型）") {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
-                                ForEach(stepSnippets, id: \.self) { tag in
+                                ForEach(store.state.settings.stepSnippets, id: \.self) { tag in
                                     Button("+ \(tag)") {
                                         appendSnippet(tag, toIngredients: false)
                                     }
                                     .font(.caption.weight(.semibold))
                                     .buttonStyle(.bordered)
                                     .controlSize(.small)
+                                    .contextMenu {
+                                        Button("删除标签", role: .destructive) {
+                                            store.removeSnippet(tag, isIngredient: false)
+                                        }
+                                    }
                                 }
+                                Button {
+                                    newSnippetName = ""
+                                    snippetAlertTarget = .step
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.caption.weight(.bold))
+                                        .frame(width: 24, height: 24)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .accessibilityLabel("添加制作步骤标签")
                             }
                         }
 
@@ -588,6 +611,40 @@ struct RecipeEditorSheet: View {
                 Button("取消", role: .cancel) {}
             } message: {
                 Text("删除后将无法撤销，建议先备份数据。")
+            }
+            .alert("新增自定义杯型", isPresented: $showAddCustomSize) {
+                TextField("如：分享桶 1.5L", text: $customSizeName)
+                Button("添加") {
+                    addVariant(customSizeName)
+                    customSizeName = ""
+                }
+                Button("取消", role: .cancel) {
+                    customSizeName = ""
+                }
+            } message: {
+                Text("输入杯型名称后点击添加，将自动复制当前配比。")
+            }
+            .alert(
+                snippetAlertTarget == .ingredient ? "新增原料配比标签" : "新增制作步骤标签",
+                isPresented: Binding(
+                    get: { snippetAlertTarget != nil },
+                    set: { if !$0 { snippetAlertTarget = nil } }
+                )
+            ) {
+                TextField("如：少冰版", text: $newSnippetName)
+                Button("添加") {
+                    if let target = snippetAlertTarget {
+                        store.addSnippet(newSnippetName, isIngredient: target == .ingredient)
+                    }
+                    newSnippetName = ""
+                    snippetAlertTarget = nil
+                }
+                Button("取消", role: .cancel) {
+                    newSnippetName = ""
+                    snippetAlertTarget = nil
+                }
+            } message: {
+                Text("自动在末尾补全冒号，长按任意标签可删除。")
             }
         }
         .interactiveDismissDisabled(isDirty)

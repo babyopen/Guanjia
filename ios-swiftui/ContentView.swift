@@ -36,9 +36,7 @@ struct ContentView: View {
     @EnvironmentObject private var store: ShopStore
     @Environment(\.colorScheme) private var scheme
     @State private var selectedTab: MainTab = .recipes
-    @State private var lastMainTab: MainTab = .recipes
     @State private var dragX: CGFloat? = nil
-    @State private var showAI = false
     @State private var showPrep = false
 
     @State private var recipeSearch = ""
@@ -75,12 +73,6 @@ struct ContentView: View {
         }
         .tint(AppTheme.brand(for: scheme))
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .sheet(isPresented: $showAI) {
-            AIAssistantView()
-                .presentationDetents([.medium, .large])
-                .glassSheetStyle()
-                .tint(AppTheme.brand(for: scheme))
-        }
         .sheet(isPresented: $showPrep) {
             PrepView()
                 .glassSheetStyle()
@@ -126,21 +118,13 @@ struct ContentView: View {
             }
 
             Tab(value: MainTab.ai, role: .search) {
-                Color.clear
+                AIAssistantView()
             } label: {
                 Label(MainTab.ai.title, systemImage: MainTab.ai.systemImage)
             }
         }
         .tint(AppTheme.brand(for: scheme))
         .tabBarMinimizeBehavior(.never)
-        .onChange(of: selectedTab) { _, next in
-            if next == .ai {
-                selectedTab = lastMainTab
-                showAI = true
-            } else {
-                lastMainTab = next
-            }
-        }
     }
     #endif
 
@@ -156,8 +140,10 @@ struct ContentView: View {
                     InventoryView(searchText: $inventorySearch, selectedFilter: $inventoryFilter)
                 case .expiry:
                     ExpiryView(searchText: $expirySearch, selectedFilter: $expiryFilter)
-                case .profile, .ai:
+                case .profile:
                     ProfileView()
+                case .ai:
+                    AIAssistantView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -170,13 +156,20 @@ struct ContentView: View {
                 )
 
                 Button {
-                    showAI = true
+                    withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+                        selectedTab = .ai
+                    }
                 } label: {
                     Image(systemName: "sparkles")
                         .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(AppTheme.onBrand(for: scheme))
+                        .foregroundStyle(selectedTab == .ai ? AppTheme.onBrand(for: scheme) : AppTheme.brand(for: scheme))
                         .frame(width: 56, height: 56)
-                        .background(AppTheme.brand(for: scheme), in: Circle())
+                        .background(
+                            selectedTab == .ai
+                                ? AnyShapeStyle(AppTheme.brand(for: scheme))
+                                : AnyShapeStyle(Color(.secondarySystemGroupedBackground)),
+                            in: Circle()
+                        )
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -221,6 +214,7 @@ private struct SlidingGlassTabBar: View {
                     .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.08), radius: 6, x: 0, y: 2)
                     .frame(width: slotWidth, height: barHeight - barPadding * 2)
                     .offset(x: barPadding + activeOffset)
+                    .opacity(selectedTab == .ai && dragX == nil ? 0 : 1)
                     .animation(dragX == nil ? .spring(response: 0.26, dampingFraction: 0.82) : nil, value: selectedTab)
 
                 HStack(spacing: 0) {
@@ -295,7 +289,8 @@ private struct SlidingGlassTabBar: View {
             let clamped = min(max(0, dragX - slotWidth / 2), innerWidth - slotWidth)
             return clamped
         }
-        return CGFloat(selectedTab.rawValue) * slotWidth
+        let clampedIdx = min(tabs.count - 1, max(0, selectedTab.rawValue))
+        return CGFloat(clampedIdx) * slotWidth
     }
 }
 

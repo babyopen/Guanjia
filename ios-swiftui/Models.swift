@@ -363,6 +363,8 @@ struct AppSettings: Codable, Equatable {
     var recipeCategories: [String]
     var inventoryCategories: [String]
     var prepCategories: [String]
+    var ingredientSnippets: [String]
+    var stepSnippets: [String]
     var printer: PrinterSettings
 
     init(
@@ -375,6 +377,8 @@ struct AppSettings: Codable, Equatable {
         recipeCategories: [String] = ShopState.defaultRecipeCategories,
         inventoryCategories: [String] = ShopState.defaultInventoryCategories,
         prepCategories: [String] = ShopState.defaultPrepCategories,
+        ingredientSnippets: [String] = ShopState.defaultIngredientSnippets,
+        stepSnippets: [String] = ShopState.defaultStepSnippets,
         printer: PrinterSettings = PrinterSettings()
     ) {
         self.expiryWarningMinutes = expiryWarningMinutes
@@ -386,12 +390,15 @@ struct AppSettings: Codable, Equatable {
         self.recipeCategories = recipeCategories
         self.inventoryCategories = inventoryCategories
         self.prepCategories = prepCategories
+        self.ingredientSnippets = ingredientSnippets
+        self.stepSnippets = stepSnippets
         self.printer = printer
     }
 
     enum CodingKeys: String, CodingKey {
         case expiryWarningMinutes, expiryWarningDays, ambientAnim, themeMode, accentColor
-        case customBg, recipeCategories, inventoryCategories, prepCategories, printer
+        case customBg, recipeCategories, inventoryCategories, prepCategories
+        case ingredientSnippets, stepSnippets, printer
     }
 
     init(from decoder: Decoder) throws {
@@ -406,6 +413,8 @@ struct AppSettings: Codable, Equatable {
         recipeCategories = try c.decodeIfPresent([String].self, forKey: .recipeCategories) ?? ShopState.defaultRecipeCategories
         inventoryCategories = try c.decodeIfPresent([String].self, forKey: .inventoryCategories) ?? ShopState.defaultInventoryCategories
         prepCategories = try c.decodeIfPresent([String].self, forKey: .prepCategories) ?? ShopState.defaultPrepCategories
+        ingredientSnippets = try c.decodeIfPresent([String].self, forKey: .ingredientSnippets) ?? ShopState.defaultIngredientSnippets
+        stepSnippets = try c.decodeIfPresent([String].self, forKey: .stepSnippets) ?? ShopState.defaultStepSnippets
         printer = try c.decodeIfPresent(PrinterSettings.self, forKey: .printer) ?? PrinterSettings()
     }
 }
@@ -426,7 +435,7 @@ struct ShopState: Codable, Equatable {
     static let legacyStorageKeys = ["milktea_manager_v1"]
     /// 旧版背景图存储键（茶铺管家时期），仅用于一次性数据迁移
     static let legacyBgStorageKeys = ["milktea_manager_bg_v1"]
-    static let appVersion = "3.19"
+    static let appVersion = "3.20"
     static let appBuildDate = "2026-12-24"
     static let cupSizePresets = ["中杯", "大杯", "霸王杯"]
     static let storageOptions = ["冷藏", "常温", "常温保温", "冷冻", "阴凉干燥"]
@@ -434,6 +443,8 @@ struct ShopState: Codable, Equatable {
     static let defaultRecipeCategories = ["奶茶系列", "鲜奶系列", "果茶系列", "纯茶奶盖", "季节限定"]
     static let defaultInventoryCategories = ["乳制品", "茶叶", "小料", "果酱", "包材", "糖浆"]
     static let defaultPrepCategories = ["茶汤与奶底", "小料与奶盖", "备料制作表", "现炸小食与小串", "注意事项与糖机"]
+    static let defaultIngredientSnippets = ["冰沙版：", "去冰版：", "常温版：", "热饮版："]
+    static let defaultStepSnippets = ["冰饮：", "去冰：", "常温：", "热饮：", "注："]
 
     static var defaultState: ShopState {
         ShopState(
@@ -703,7 +714,8 @@ enum DateHelper {
             let s = formatDateTime(target)
             return (s, s, ExpiryMode.duration.rawValue, safeVal, unit.rawValue)
         case .day:
-            let s = offsetDate(safeVal)
+            let target = Calendar.current.date(byAdding: .day, value: safeVal, to: now) ?? now
+            let s = formatDateTime(target)
             return (s, s, ExpiryMode.duration.rawValue, safeVal, unit.rawValue)
         }
     }

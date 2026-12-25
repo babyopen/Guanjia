@@ -19,7 +19,7 @@ const BG_STORAGE_KEY = 'teaspace_manager_bg_v1';
 
 const LEGACY_BG_STORAGE_KEYS = ['milktea_manager_bg_v1'];
 
-const APP_VERSION = '3.19';
+const APP_VERSION = '3.20';
 
 const APP_BUILD_DATE = '2026-12-24';
 
@@ -116,13 +116,14 @@ function computeExpiryFromShelfLife(mode, value, unit) {
       display: dtStr
     };
   }
-  const dStr = offsetDate(safeVal);
+  now.setDate(now.getDate() + safeVal);
+  const dtStr = formatDateTime(now);
   return {
     expiryMode: 'duration',
     shelfLifeValue: safeVal,
     shelfLifeUnit: 'day',
-    expiryDate: dStr,
-    display: dStr
+    expiryDate: dtStr,
+    display: dtStr
   };
 }
 

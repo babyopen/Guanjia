@@ -28,10 +28,21 @@ jobs:
 
       - name: Resolve version & auto build number
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           APP_VERSION=$(grep -oE "APP_VERSION\s*=\s*'[^']+'" js/data.js | head -n 1 | sed -E "s/.*'([^']+)'.*/\1/")
-          if [ -z "$APP_VERSION" ]; then APP_VERSION="3.19"; fi
-          BUILD_NUMBER="${{ github.run_number }}"
+          if [ -z "$APP_VERSION" ]; then APP_VERSION="3.20"; fi
+          TAG="v${APP_VERSION}"
+          MAX_BUILD=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null \
+            | grep -oE "TeaSpace-v${APP_VERSION}-b[0-9]+-unsigned\.ipa" \
+            | sed -E 's/.*-b([0-9]+)-.*/\1/' \
+            | sort -n | tail -n 1)
+          if [ -z "$MAX_BUILD" ]; then
+            BUILD_NUMBER=1
+          else
+            BUILD_NUMBER=$((MAX_BUILD + 1))
+          fi
           echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           echo "Resolved iOS version: $APP_VERSION (build $BUILD_NUMBER)"

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct AIAssistantView: View {
     @EnvironmentObject private var store: ShopStore
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 
     @State private var inputText = ""
@@ -87,12 +86,12 @@ struct AIAssistantView: View {
                 .padding(.top, 8)
                 .background(.ultraThinMaterial)
             }
+            .background {
+                AmbientBackgroundView()
+            }
             .navigationTitle("AI 门店助手")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
-                }
                 ToolbarItem(placement: .primaryAction) {
                     Button("清空") {
                         store.clearAIChat()

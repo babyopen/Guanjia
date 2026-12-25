@@ -62,7 +62,14 @@ private enum KeychainHelper {
 final class ShopStore: ObservableObject {
     @Published var state: ShopState {
         didSet {
-            AppTheme.customAccentHex = state.settings.accentColor
+            if oldValue.settings.accentColor != state.settings.accentColor {
+                AppTheme.customAccentHex = state.settings.accentColor
+            }
+            if oldValue.inventory != state.inventory
+                || oldValue.batches != state.batches
+                || oldValue.settings.expiryWarningMinutes != state.settings.expiryWarningMinutes {
+                recomputeBadgeCounts()
+            }
             scheduleSave()
         }
     }
@@ -120,6 +127,7 @@ final class ShopStore: ObservableObject {
             self.state = ShopState.defaultState
         }
         self.isBootstrapping = false
+        recomputeBadgeCounts()
         refreshCustomBgImage(from: self.state.settings.customBg)
     }
 
@@ -277,13 +285,13 @@ final class ShopStore: ObservableObject {
         }
     }
 
-    // MARK: - 徽标统计
+    // MARK: - 徽标统计（缓存计算结果，避免视图重绘时反复解析日期）
 
-    var lowStockCount: Int {
-        state.inventory.filter(\.isLowStock).count
-    }
+    private(set) var cachedLowStockCount: Int = 0
+    private(set) var cachedExpiryAlertCounts: (expired: Int, soon: Int) = (0, 0)
 
-    var expiryAlertCounts: (expired: Int, soon: Int) {
+    func recomputeBadgeCounts() {
+        cachedLowStockCount = state.inventory.filter(\.isLowStock).count
         let warn = warnMinutes
         var expired = 0
         var soon = 0
@@ -294,21 +302,18 @@ final class ShopStore: ObservableObject {
             case .ok, .invalid: break
             }
         }
-        return (expired, soon)
+        cachedExpiryAlertCounts = (expired, soon)
     }
 
-    var expiredCount: Int {
-        expiryAlertCounts.expired
-    }
+    var lowStockCount: Int { cachedLowStockCount }
 
-    var soonCount: Int {
-        expiryAlertCounts.soon
-    }
+    var expiryAlertCounts: (expired: Int, soon: Int) { cachedExpiryAlertCounts }
 
-    var expiryAlertCount: Int {
-        let counts = expiryAlertCounts
-        return counts.expired + counts.soon
-    }
+    var expiredCount: Int { cachedExpiryAlertCounts.expired }
+
+    var soonCount: Int { cachedExpiryAlertCounts.soon }
+
+    var expiryAlertCount: Int { cachedExpiryAlertCounts.expired + cachedExpiryAlertCounts.soon }
 
     // MARK: - 配方 CRUD
 
@@ -331,6 +336,39 @@ final class ShopStore: ObservableObject {
         guard let idx = state.recipes.firstIndex(where: { $0.id == id }) else { return }
         state.recipes[idx].favorite.toggle()
         showToast(state.recipes[idx].favorite ? "已收藏配方" : "已取消收藏")
+    }
+
+    // MARK: - 配方快捷标签管理
+
+    func addSnippet(_ raw: String, isIngredient: Bool) {
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if !trimmed.hasSuffix("：") && !trimmed.hasSuffix(":") {
+            trimmed += "："
+        }
+        if isIngredient {
+            guard !state.settings.ingredientSnippets.contains(trimmed) else {
+                showToast("标签「\(trimmed)」已存在", isError: true)
+                return
+            }
+            state.settings.ingredientSnippets.append(trimmed)
+        } else {
+            guard !state.settings.stepSnippets.contains(trimmed) else {
+                showToast("标签「\(trimmed)」已存在", isError: true)
+                return
+            }
+            state.settings.stepSnippets.append(trimmed)
+        }
+        showToast("已添加标签「\(trimmed)」")
+    }
+
+    func removeSnippet(_ tag: String, isIngredient: Bool) {
+        if isIngredient {
+            state.settings.ingredientSnippets.removeAll { $0 == tag }
+        } else {
+            state.settings.stepSnippets.removeAll { $0 == tag }
+        }
+        showToast("已删除标签「\(tag)」")
     }
 
     // MARK: - 仓库 CRUD
@@ -601,7 +639,6 @@ final class ShopStore: ObservableObject {
         let safeFooter = xmlEscape(String(payload.footerText.prefix(18)))
 
         let lines = [
-            "<SIZE>\(printer.paperWidth),\(printer.paperHeight)</SIZE>",
             "<DIRECTION>\(printer.direction)</DIRECTION>",
             "<TEXT x=\"16\" y=\"16\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">\(safeTitle)</TEXT>",
             "<TEXT x=\"16\" y=\"56\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">保存：\(safeStorage)</TEXT>",

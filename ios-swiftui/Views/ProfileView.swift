@@ -48,243 +48,276 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                // 账号卡片
-                Section {
-                    if store.state.account.loggedIn {
-                        Button {
-                            showAccountSheet = true
-                        } label: {
-                            HStack(spacing: 14) {
-                                AccountAvatarView(
-                                    avatarRaw: store.state.account.avatar,
-                                    fallbackName: store.state.account.userName,
-                                    size: 56
-                                )
-
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 8) {
-                                        Text(store.state.account.userName.isEmpty ? "店长" : store.state.account.userName)
-                                            .font(.headline.weight(.bold))
-                                            .foregroundStyle(.primary)
-                                            .lineLimit(1)
-                                        Text(store.state.account.role.isEmpty ? "店长" : store.state.account.role)
-                                            .font(.caption2.weight(.semibold))
-                                            .foregroundStyle(AppTheme.brand(for: scheme))
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 2)
-                                            .background(AppTheme.brand(for: scheme).opacity(0.14), in: Capsule())
-                                    }
-                                    Text(store.state.account.storeName)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                    Text("账号：\(store.state.account.phone.isEmpty ? "未绑定" : store.state.account.phone)")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .padding(.vertical, 4)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        VStack(spacing: 10) {
-                            Image(systemName: "person.circle")
-                                .font(.system(size: 44))
-                                .foregroundStyle(.secondary)
-                            Text("当前未登录")
-                                .font(.headline)
-                            Text("登录后可显示门店与员工身份，便于交接班管理。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
+            ScrollView {
+                VStack(spacing: 18) {
+                    // 账号卡片
+                    profileSection {
+                        if store.state.account.loggedIn {
                             Button {
-                                store.state.account.loggedIn = true
                                 showAccountSheet = true
                             } label: {
-                                Text("立即登录 / 绑定门店")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(AppTheme.onBrand(for: scheme))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                    .background(AppTheme.brand(for: scheme), in: Capsule())
+                                HStack(spacing: 14) {
+                                    AccountAvatarView(
+                                        avatarRaw: store.state.account.avatar,
+                                        fallbackName: store.state.account.userName,
+                                        size: 56
+                                    )
+
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 8) {
+                                            Text(store.state.account.userName.isEmpty ? "店长" : store.state.account.userName)
+                                                .font(.headline.weight(.bold))
+                                                .foregroundStyle(.primary)
+                                                .lineLimit(1)
+                                            Text(store.state.account.role.isEmpty ? "店长" : store.state.account.role)
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(AppTheme.brand(for: scheme))
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 2)
+                                                .background(AppTheme.brand(for: scheme).opacity(0.14), in: Capsule())
+                                        }
+                                        Text(store.state.account.storeName)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                        Text("账号：\(store.state.account.phone.isEmpty ? "未绑定" : store.state.account.phone)")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 14)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                        }
-                        .padding(.vertical, 8)
-                    }
-                }
-                .adaptiveGroupedRowBackground(!store.state.settings.customBg.isEmpty)
-
-                // 门店数据概览
-                Section {
-                    HStack(spacing: 10) {
-                        statColumn(label: "配方数", value: store.state.recipes.count)
-                        Divider()
-                        statColumn(label: "原料种数", value: store.state.inventory.count)
-                        Divider()
-                        statColumn(label: "效期批次", value: store.state.batches.count)
-                    }
-                    .padding(.vertical, 4)
-                }
-                .adaptiveGroupedRowBackground(!store.state.settings.customBg.isEmpty)
-
-                // 常规与外观
-                Section("常规与外观") {
-                    HStack {
-                        Label("外观主题", systemImage: "paintbrush")
-                        Spacer()
-                        Picker("", selection: $store.state.settings.themeMode) {
-                            Text("自动").tag("auto")
-                            Text("浅色").tag("light")
-                            Text("深色").tag("dark")
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 170)
-                    }
-
-                    Picker(selection: $store.state.settings.expiryWarningMinutes) {
-                        ForEach(warnOptions, id: \.minutes) { opt in
-                            Text(opt.label).tag(opt.minutes)
-                        }
-                    } label: {
-                        Label("临期提醒阈值", systemImage: "bell.badge")
-                    }
-
-                    HStack {
-                        PhotosPicker(selection: $pickedPhoto, matching: .images) {
-                            Label("更换背景照片", systemImage: "photo")
-                                .foregroundStyle(.primary)
-                        }
-                        Spacer()
-                        if !store.state.settings.customBg.isEmpty {
-                            Button("恢复默认") {
-                                store.clearCustomBackground()
+                        } else {
+                            VStack(spacing: 10) {
+                                Image(systemName: "person.circle")
+                                    .font(.system(size: 44))
+                                    .foregroundStyle(.secondary)
+                                Text("当前未登录")
+                                    .font(.headline)
+                                Text("登录后可显示门店与员工身份，便于交接班管理。")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                                Button {
+                                    store.state.account.loggedIn = true
+                                    showAccountSheet = true
+                                } label: {
+                                    Text("立即登录 / 绑定门店")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(AppTheme.onBrand(for: scheme))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .background(AppTheme.brand(for: scheme), in: Capsule())
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 16)
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 10) {
+                    // 门店数据概览
+                    profileSection {
+                        HStack(spacing: 10) {
+                            statColumn(label: "配方数", value: store.state.recipes.count)
+                            Rectangle()
+                                .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.06))
+                                .frame(width: 0.5, height: 32)
+                            statColumn(label: "原料种数", value: store.state.inventory.count)
+                            Rectangle()
+                                .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.06))
+                                .frame(width: 0.5, height: 32)
+                            statColumn(label: "效期批次", value: store.state.batches.count)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                    }
+
+                    // 常规与外观
+                    profileSection("常规与外观") {
                         HStack {
-                            Label("自定义主题色", systemImage: "paintpalette")
+                            Label("外观主题", systemImage: "paintbrush")
                             Spacer()
-                            if !store.state.settings.accentColor.isEmpty {
+                            Picker("", selection: $store.state.settings.themeMode) {
+                                Text("自动").tag("auto")
+                                Text("浅色").tag("light")
+                                Text("深色").tag("dark")
+                            }
+                            .pickerStyle(.segmented)
+                            .frame(width: 170)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+
+                        softDivider
+
+                        HStack {
+                            Label("临期提醒阈值", systemImage: "bell.badge")
+                            Spacer()
+                            Picker("", selection: $store.state.settings.expiryWarningMinutes) {
+                                ForEach(warnOptions, id: \.minutes) { opt in
+                                    Text(opt.label).tag(opt.minutes)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+
+                        softDivider
+
+                        HStack {
+                            PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                                Label("更换背景照片", systemImage: "photo")
+                                    .foregroundStyle(.primary)
+                            }
+                            Spacer()
+                            if !store.state.settings.customBg.isEmpty {
                                 Button("恢复默认") {
-                                    store.state.settings.accentColor = ""
-                                    store.showToast("已恢复默认主题色")
+                                    store.clearCustomBackground()
                                 }
                                 .font(.caption.weight(.semibold))
                             }
-                            ColorPicker(
-                                "",
-                                selection: Binding(
-                                    get: { AppTheme.brand(for: scheme) },
-                                    set: { newColor in
-                                        let hex = newColor.toHexString
-                                        if !hex.isEmpty {
-                                            store.state.settings.accentColor = hex
-                                        }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+
+                        softDivider
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Label("自定义主题色", systemImage: "paintpalette")
+                                Spacer()
+                                if !store.state.settings.accentColor.isEmpty {
+                                    Button("恢复默认") {
+                                        store.state.settings.accentColor = ""
+                                        store.showToast("已恢复默认主题色")
                                     }
-                                ),
-                                supportsOpacity: false
-                            )
-                            .labelsHidden()
-                        }
-
-                        HStack(spacing: 10) {
-                            ForEach(accentPresets, id: \.hex) { preset in
-                                let isSelected = AppTheme.sanitizeHex(store.state.settings.accentColor) == preset.hex
-                                Button {
-                                    store.state.settings.accentColor = preset.hex
-                                    store.showToast(preset.hex.isEmpty ? "已恢复默认主题色" : "已更换主题色")
-                                } label: {
-                                    Circle()
-                                        .fill(preset.color)
-                                        .frame(width: 24, height: 24)
-                                        .overlay(
-                                            Circle()
-                                                .strokeBorder(
-                                                    scheme == .dark ? Color.white : Color.primary.opacity(0.65),
-                                                    lineWidth: isSelected ? 2 : 0
-                                                )
-                                        )
-                                        .overlay(
-                                            Circle()
-                                                .stroke(preset.color.opacity(0.65), lineWidth: isSelected ? 2 : 0)
-                                                .padding(-3)
-                                        )
+                                    .font(.caption.weight(.semibold))
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(preset.label)
+                                ColorPicker(
+                                    "",
+                                    selection: Binding(
+                                        get: { AppTheme.brand(for: scheme) },
+                                        set: { newColor in
+                                            let hex = newColor.toHexString
+                                            if !hex.isEmpty {
+                                                store.state.settings.accentColor = hex
+                                            }
+                                        }
+                                    ),
+                                    supportsOpacity: false
+                                )
+                                .labelsHidden()
                             }
-                            Spacer()
+
+                            HStack(spacing: 10) {
+                                ForEach(accentPresets, id: \.hex) { preset in
+                                    let isSelected = AppTheme.sanitizeHex(store.state.settings.accentColor) == preset.hex
+                                    Button {
+                                        store.state.settings.accentColor = preset.hex
+                                        store.showToast(preset.hex.isEmpty ? "已恢复默认主题色" : "已更换主题色")
+                                    } label: {
+                                        Circle()
+                                            .fill(preset.color)
+                                            .frame(width: 24, height: 24)
+                                            .overlay(
+                                                Circle()
+                                                    .strokeBorder(
+                                                        scheme == .dark ? Color.white : Color.primary.opacity(0.65),
+                                                        lineWidth: isSelected ? 2 : 0
+                                                    )
+                                            )
+                                            .overlay(
+                                                Circle()
+                                                    .stroke(preset.color.opacity(0.65), lineWidth: isSelected ? 2 : 0)
+                                                    .padding(-3)
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(preset.label)
+                                }
+                                Spacer()
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                    }
+
+                    // 分类设置
+                    profileSection("分类设置") {
+                        menuRow(icon: "book.closed", color: .brown, title: "配方设置 · 分类管理") {
+                            activeCategoryDomain = CategoryDomainSheet(domain: .recipe, title: "配方分类管理")
+                        }
+                        softDivider
+                        menuRow(icon: "shippingbox", color: .teal, title: "仓库设置 · 分类管理") {
+                            activeCategoryDomain = CategoryDomainSheet(domain: .inventory, title: "仓库分类管理")
+                        }
+                        softDivider
+                        menuRow(icon: "tray.full", color: .indigo, title: "备料设置 · 分类管理") {
+                            activeCategoryDomain = CategoryDomainSheet(domain: .prep, title: "备料分类管理")
                         }
                     }
-                    .padding(.vertical, 2)
-                }
-                .adaptiveGroupedRowBackground(!store.state.settings.customBg.isEmpty)
 
-                // 分类设置
-                Section("分类设置") {
-                    menuRow(icon: "book.closed", color: .brown, title: "配方设置 · 分类管理") {
-                        activeCategoryDomain = CategoryDomainSheet(domain: .recipe, title: "配方分类管理")
+                    // 打印与设备
+                    profileSection("打印与设备") {
+                        menuRow(icon: "printer", color: .blue, title: "飞鹅云标签打印") {
+                            showPrinterSheet = true
+                        }
                     }
-                    menuRow(icon: "shippingbox", color: .teal, title: "仓库设置 · 分类管理") {
-                        activeCategoryDomain = CategoryDomainSheet(domain: .inventory, title: "仓库分类管理")
-                    }
-                    menuRow(icon: "tray.full", color: .indigo, title: "备料设置 · 分类管理") {
-                        activeCategoryDomain = CategoryDomainSheet(domain: .prep, title: "备料分类管理")
-                    }
-                }
-                .adaptiveGroupedRowBackground(!store.state.settings.customBg.isEmpty)
 
-                // 打印与设备
-                Section("打印与设备") {
-                    menuRow(icon: "printer", color: .blue, title: "飞鹅云标签打印") {
-                        showPrinterSheet = true
+                    // 数据管理
+                    profileSection("数据管理") {
+                        menuRow(icon: "square.and.arrow.up", color: .green, title: "导出 JSON 备份") {
+                            includePrinterSecret = false
+                            showExportSheet = true
+                        }
+                        softDivider
+                        menuRow(icon: "doc.badge.plus", color: .green, title: "增量导入数据") {
+                            pendingImport = nil
+                            pendingImportError = nil
+                            showImportModeDialog = false
+                            importMode = .merge
+                            showImporter = true
+                        }
+                        softDivider
+                        menuRow(icon: "square.and.arrow.down", color: .purple, title: "恢复数据备份（覆盖）") {
+                            pendingImport = nil
+                            pendingImportError = nil
+                            showImportModeDialog = false
+                            importMode = .replace
+                            showImporter = true
+                        }
+                        softDivider
+                        menuRow(icon: "arrow.counterclockwise", color: .red, title: "重置为默认示范数据", isDestructive: true) {
+                            showResetConfirm = true
+                        }
                     }
-                }
-                .adaptiveGroupedRowBackground(!store.state.settings.customBg.isEmpty)
 
-                // 数据管理
-                Section("数据管理") {
-                    menuRow(icon: "square.and.arrow.up", color: .green, title: "导出 JSON 备份") {
-                        includePrinterSecret = false
-                        showExportSheet = true
-                    }
-                    menuRow(icon: "doc.badge.plus", color: .green, title: "增量导入数据") {
-                        importMode = .merge
-                        showImporter = true
-                    }
-                    menuRow(icon: "square.and.arrow.down", color: .purple, title: "恢复数据备份（覆盖）") {
-                        importMode = .replace
-                        showImporter = true
-                    }
-                    menuRow(icon: "arrow.counterclockwise", color: .red, title: "重置为默认示范数据", isDestructive: true) {
-                        showResetConfirm = true
+                    // 关于
+                    profileSection("关于") {
+                        menuRow(icon: "arrow.triangle.2.circlepath", color: .mint, title: "检查新版本") {
+                            showUpdateSheet = true
+                        }
+                        softDivider
+                        menuRow(icon: "info.circle", color: .gray, title: "关于茶铺管家") {
+                            showAbout = true
+                        }
                     }
                 }
-                .adaptiveGroupedRowBackground(!store.state.settings.customBg.isEmpty)
-
-                // 关于
-                Section("关于") {
-                    menuRow(icon: "arrow.triangle.2.circlepath", color: .mint, title: "检查新版本") {
-                        showUpdateSheet = true
-                    }
-                    menuRow(icon: "info.circle", color: .gray, title: "关于茶铺管家") {
-                        showAbout = true
-                    }
-                }
-                .adaptiveGroupedRowBackground(!store.state.settings.customBg.isEmpty)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
-            .listStyle(.insetGrouped)
-            .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
+            .background { AmbientBackgroundView() }
             .navigationTitle("我的")
         }
         .onChange(of: pickedPhoto) { _, item in
@@ -326,11 +359,14 @@ struct ProfileView: View {
                 .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showImporter, onDismiss: {
-            if let err = pendingImportError {
-                pendingImportError = nil
-                store.showToast(err, isError: true)
-            } else if pendingImport != nil {
-                showImportModeDialog = true
+            // 等待 sheet 转场动画彻底结束再弹 alert，避免 SwiftUI 首次导入吞掉弹窗
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                if let err = pendingImportError {
+                    pendingImportError = nil
+                    store.showToast(err, isError: true)
+                } else if pendingImport != nil {
+                    showImportModeDialog = true
+                }
             }
         }) {
             JSONDocumentPicker { result in
@@ -403,6 +439,35 @@ struct ProfileView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func profileSection<Content: View>(
+        _ title: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let title {
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 14)
+            }
+            VStack(spacing: 0) {
+                content()
+            }
+            .background {
+                ProfileUnifiedCardBackground(hasCustomBg: !store.state.settings.customBg.isEmpty)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+    }
+
+    private var softDivider: some View {
+        Rectangle()
+            .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.055))
+            .frame(height: 0.5)
+            .padding(.leading, 56)
+            .padding(.trailing, 16)
+    }
+
     private func menuRow(
         icon: String,
         color: Color,
@@ -416,7 +481,7 @@ struct ProfileView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(color)
                     .frame(width: 28, height: 28)
-                    .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 Text(title)
                     .foregroundStyle(isDestructive ? Color(.systemRed) : .primary)
                 Spacer()
@@ -424,6 +489,9 @@ struct ProfileView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -1071,6 +1139,7 @@ private struct JSONDocumentPicker: UIViewControllerRepresentable {
     final class Coordinator: NSObject, UIDocumentPickerDelegate {
         let onComplete: (Result<PendingImportFile, Error>) -> Void
         let onCancel: () -> Void
+        private var didFinish = false
 
         init(onComplete: @escaping (Result<PendingImportFile, Error>) -> Void, onCancel: @escaping () -> Void) {
             self.onComplete = onComplete
@@ -1078,22 +1147,55 @@ private struct JSONDocumentPicker: UIViewControllerRepresentable {
         }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard !didFinish else { return }
+            didFinish = true
             guard let url = urls.first else {
                 onComplete(.failure(NSError(domain: "TeaSpaceImport", code: -1, userInfo: [NSLocalizedDescriptionKey: "未选中任何文件"])))
                 return
             }
+            let fileName = url.lastPathComponent
             let didAccess = url.startAccessingSecurityScopedResource()
-            defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try Data(contentsOf: url)
-                onComplete(.success(PendingImportFile(name: url.lastPathComponent, data: data)))
-            } catch {
-                onComplete(.failure(error))
+            DispatchQueue.global(qos: .userInitiated).async { [onComplete] in
+                defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    let data = try Data(contentsOf: url)
+                    DispatchQueue.main.async {
+                        onComplete(.success(PendingImportFile(name: fileName, data: data)))
+                    }
+                } catch {
+                    DispatchQueue.main.async {
+                        onComplete(.failure(error))
+                    }
+                }
             }
         }
 
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            guard !didFinish else { return }
+            didFinish = true
             onCancel()
+        }
+    }
+}
+
+
+// MARK: - 「我的」页一体化磨砂卡片背景（整张卡片共享同一层材质模糊）
+
+private struct ProfileUnifiedCardBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    let hasCustomBg: Bool
+
+    var body: some View {
+        if hasCustomBg {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(scheme == .dark ? Color.black.opacity(0.14) : Color.white.opacity(0.24))
+                )
+        } else {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(AppTheme.surfaceCard(for: scheme))
         }
     }
 }
