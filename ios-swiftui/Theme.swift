@@ -286,6 +286,10 @@ extension View {
     func adaptiveRowBackground(_ hasCustomBg: Bool) -> some View {
         listRowBackground(AdaptiveRowBackground(hasCustomBg: hasCustomBg))
     }
+
+    func adaptiveGroupedRowBackground(_ hasCustomBg: Bool) -> some View {
+        listRowBackground(AdaptiveGroupedRowBackground(hasCustomBg: hasCustomBg))
+    }
 }
 
 struct AdaptiveRowBackground: View {
@@ -315,6 +319,25 @@ struct AdaptiveRowBackground: View {
                         .frame(height: 0.5)
                 }
             }
+        } else {
+            AppTheme.surfaceCard(for: scheme)
+        }
+    }
+}
+
+struct AdaptiveGroupedRowBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    let hasCustomBg: Bool
+
+    var body: some View {
+        if hasCustomBg {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    scheme == .dark
+                        ? Color.black.opacity(0.14)
+                        : Color.white.opacity(0.24)
+                )
         } else {
             AppTheme.surfaceCard(for: scheme)
         }
