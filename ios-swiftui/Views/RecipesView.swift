@@ -416,176 +416,15 @@ struct RecipeEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("基本信息") {
-                    TextField("饮品名称 *", text: $name)
-                        .focused($focusedField, equals: .name)
-                    Picker("分类", selection: $category) {
-                        ForEach(displayCategories, id: \.self) { cat in
-                            Text(cat).tag(cat)
-                        }
-                    }
-                    Toggle("标为收藏", isOn: $favorite)
-                }
-                .glassSheetRowBackground()
-
+                basicInfoSection
                 variantSection
-                .glassSheetRowBackground()
-
+                    .glassSheetRowBackground()
                 if variants.indices.contains(activeVariantIndex) {
-                    Section("【\(variants[activeVariantIndex].size)】原料配比") {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(store.state.settings.ingredientSnippets, id: \.self) { tag in
-                                    Button {
-                                        appendSnippet(tag, toIngredients: true)
-                                    } label: {
-                                        Text("+ \(tag)")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(AppTheme.brand(for: scheme))
-                                            .padding(.horizontal, 11)
-                                            .padding(.vertical, 6)
-                                            .glassControl(in: Capsule(), interactive: true)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .contextMenu {
-                                        Section("标签「\(tag)」") {
-                                            Button {
-                                                editingSnippetText = tag.trimmingCharacters(in: CharacterSet(charactersIn: "：:"))
-                                                editingSnippet = SnippetEditTarget(tag: tag, isIngredient: true)
-                                            } label: {
-                                                Label("修改「\(tag)」", systemImage: "pencil")
-                                            }
-                                            Button(role: .destructive) {
-                                                pendingDeleteSnippet = SnippetEditTarget(tag: tag, isIngredient: true)
-                                            } label: {
-                                                Label("删除「\(tag)」", systemImage: "trash")
-                                            }
-                                        }
-                                    }
-                                }
-                                Button {
-                                    newSnippetName = ""
-                                    snippetAlertTarget = .ingredient
-                                } label: {
-                                    Image(systemName: "plus")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(AppTheme.brand(for: scheme))
-                                        .frame(width: 28, height: 28)
-                                        .glassControl(in: Circle(), interactive: true)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("添加原料配比标签")
-                            }
-                            .padding(.vertical, 2)
-                        }
-
-                        ZStack(alignment: .topLeading) {
-                            if variants[activeVariantIndex].ingredients.isEmpty {
-                                Text("例如：\n冰沙版：\n冰糖：45ml\n茉莉：100ml\n加料：桑甚原浆 60ml")
-                                    .font(.body)
-                                    .foregroundStyle(.tertiary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 12)
-                                    .allowsHitTesting(false)
-                            }
-                            TextEditor(text: $variants[activeVariantIndex].ingredients)
-                                .font(.body)
-                                .focused($focusedField, equals: .ingredients)
-                                .scrollContentBackground(.hidden)
-                                .padding(6)
-                                .frame(minHeight: 132)
-                        }
-                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-
-                    .glassSheetRowBackground()
-
-                    Section("【\(variants[activeVariantIndex].size)】制作步骤（留空沿用首杯型）") {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(store.state.settings.stepSnippets, id: \.self) { tag in
-                                    Button {
-                                        appendSnippet(tag, toIngredients: false)
-                                    } label: {
-                                        Text("+ \(tag)")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(AppTheme.brand(for: scheme))
-                                            .padding(.horizontal, 11)
-                                            .padding(.vertical, 6)
-                                            .glassControl(in: Capsule(), interactive: true)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .contextMenu {
-                                        Section("标签「\(tag)」") {
-                                            Button {
-                                                editingSnippetText = tag.trimmingCharacters(in: CharacterSet(charactersIn: "：:"))
-                                                editingSnippet = SnippetEditTarget(tag: tag, isIngredient: false)
-                                            } label: {
-                                                Label("修改「\(tag)」", systemImage: "pencil")
-                                            }
-                                            Button(role: .destructive) {
-                                                pendingDeleteSnippet = SnippetEditTarget(tag: tag, isIngredient: false)
-                                            } label: {
-                                                Label("删除「\(tag)」", systemImage: "trash")
-                                            }
-                                        }
-                                    }
-                                }
-                                Button {
-                                    newSnippetName = ""
-                                    snippetAlertTarget = .step
-                                } label: {
-                                    Image(systemName: "plus")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(AppTheme.brand(for: scheme))
-                                        .frame(width: 28, height: 28)
-                                        .glassControl(in: Circle(), interactive: true)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("添加制作步骤标签")
-                            }
-                            .padding(.vertical, 2)
-                        }
-
-                        ZStack(alignment: .topLeading) {
-                            if variants[activeVariantIndex].steps.isEmpty {
-                                Text("例如：\n冰饮：纸杯中加料→摇杯加冰糖、茶汤→加冰块摇匀\n去冰：…\n注：可提前备料冷藏")
-                                    .font(.body)
-                                    .foregroundStyle(.tertiary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 12)
-                                    .allowsHitTesting(false)
-                            }
-                            TextEditor(text: $variants[activeVariantIndex].steps)
-                                .font(.body)
-                                .focused($focusedField, equals: .steps)
-                                .scrollContentBackground(.hidden)
-                                .padding(6)
-                                .frame(minHeight: 132)
-                        }
-                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-                    .glassSheetRowBackground()
+                    ingredientsSection(at: activeVariantIndex)
+                    stepsSection(at: activeVariantIndex)
                 }
-
                 if existing != nil {
-                    Section("版本管理") {
-                        Button {
-                            newVersionNote = ""
-                            showSaveVersionAlert = true
-                        } label: {
-                            Label("保存为新版本（当前 v\(existing?.currentVersion ?? 1) → v\((existing?.currentVersion ?? 1) + 1)）", systemImage: "clock.badge.plus")
-                        }
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    .glassSheetRowBackground()
-
-                    Section {
-                        Button("删除配方", role: .destructive) {
-                            showDeleteConfirm = true
-                        }
-                    }
-                    .glassSheetRowBackground()
+                    versionAndDeleteSections
                 }
             }
             .scrollContentBackground(.hidden)
@@ -712,6 +551,163 @@ struct RecipeEditorSheet: View {
             }
         }
         .interactiveDismissDisabled(isDirty)
+    }
+
+    private var currentVersionNumber: Int {
+        existing?.currentVersion ?? 1
+    }
+
+    private var saveNewVersionLabel: String {
+        "保存为新版本（当前 v\(currentVersionNumber) → v\(currentVersionNumber + 1)）"
+    }
+
+    private var basicInfoSection: some View {
+        Section("基本信息") {
+            TextField("饮品名称 *", text: $name)
+                .focused($focusedField, equals: .name)
+            Picker("分类", selection: $category) {
+                ForEach(displayCategories, id: \.self) { cat in
+                    Text(cat).tag(cat)
+                }
+            }
+            Toggle("标为收藏", isOn: $favorite)
+        }
+        .glassSheetRowBackground()
+    }
+
+    private func snippetChip(tag: String, isIngredient: Bool) -> some View {
+        Button {
+            appendSnippet(tag, toIngredients: isIngredient)
+        } label: {
+            Text("+ \(tag)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(AppTheme.brand(for: scheme))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .glassControl(in: Capsule(), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Section("标签「\(tag)」") {
+                Button {
+                    editingSnippetText = tag.trimmingCharacters(in: CharacterSet(charactersIn: "：:"))
+                    editingSnippet = SnippetEditTarget(tag: tag, isIngredient: isIngredient)
+                } label: {
+                    Label("修改「\(tag)」", systemImage: "pencil")
+                }
+                Button(role: .destructive) {
+                    pendingDeleteSnippet = SnippetEditTarget(tag: tag, isIngredient: isIngredient)
+                } label: {
+                    Label("删除「\(tag)」", systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    private func addSnippetButton(target: SnippetTarget, label: String) -> some View {
+        Button {
+            newSnippetName = ""
+            snippetAlertTarget = target
+        } label: {
+            Image(systemName: "plus")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(AppTheme.brand(for: scheme))
+                .frame(width: 28, height: 28)
+                .glassControl(in: Circle(), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private func ingredientsSection(at index: Int) -> some View {
+        let sizeTitle = variants[index].size
+        let tags = store.state.settings.ingredientSnippets
+        return Section("【\(sizeTitle)】原料配比") {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(tags, id: \.self) { tag in
+                        snippetChip(tag: tag, isIngredient: true)
+                    }
+                    addSnippetButton(target: .ingredient, label: "添加原料配比标签")
+                }
+                .padding(.vertical, 2)
+            }
+
+            ZStack(alignment: .topLeading) {
+                if variants[index].ingredients.isEmpty {
+                    Text("例如：\n冰沙版：\n冰糖：45ml\n茉莉：100ml\n加料：桑甚原浆 60ml")
+                        .font(.body)
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 12)
+                        .allowsHitTesting(false)
+                }
+                TextEditor(text: $variants[index].ingredients)
+                    .font(.body)
+                    .focused($focusedField, equals: .ingredients)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .frame(minHeight: 132)
+            }
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .glassSheetRowBackground()
+    }
+
+    private func stepsSection(at index: Int) -> some View {
+        let sizeTitle = variants[index].size
+        let tags = store.state.settings.stepSnippets
+        return Section("【\(sizeTitle)】制作步骤（留空沿用首杯型）") {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(tags, id: \.self) { tag in
+                        snippetChip(tag: tag, isIngredient: false)
+                    }
+                    addSnippetButton(target: .step, label: "添加制作步骤标签")
+                }
+                .padding(.vertical, 2)
+            }
+
+            ZStack(alignment: .topLeading) {
+                if variants[index].steps.isEmpty {
+                    Text("例如：\n冰饮：纸杯中加料→摇杯加冰糖、茶汤→加冰块摇匀\n去冰：…\n注：可提前备料冷藏")
+                        .font(.body)
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 12)
+                        .allowsHitTesting(false)
+                }
+                TextEditor(text: $variants[index].steps)
+                    .font(.body)
+                    .focused($focusedField, equals: .steps)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .frame(minHeight: 132)
+            }
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .glassSheetRowBackground()
+    }
+
+    @ViewBuilder
+    private var versionAndDeleteSections: some View {
+        Section("版本管理") {
+            Button {
+                newVersionNote = ""
+                showSaveVersionAlert = true
+            } label: {
+                Label(saveNewVersionLabel, systemImage: "clock.badge.plus")
+            }
+            .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .glassSheetRowBackground()
+
+        Section {
+            Button("删除配方", role: .destructive) {
+                showDeleteConfirm = true
+            }
+        }
+        .glassSheetRowBackground()
     }
 
     private func hasVariantSize(_ size: String) -> Bool {
