@@ -428,88 +428,7 @@ struct RecipeEditorSheet: View {
                 }
                 .glassSheetRowBackground()
 
-                Section("杯型规格") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(variants.indices, id: \.self) { idx in
-                                let isActive = activeVariantIndex == idx
-                                Button {
-                                    activeVariantIndex = idx
-                                } label: {
-                                    Text(variants[idx].size.isEmpty ? "未命名" : variants[idx].size)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(isActive ? AppTheme.onBrand(for: scheme) : .primary)
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 7)
-                                        .background {
-                                            if isActive {
-                                                Capsule().fill(AppTheme.brand(for: scheme))
-                                            }
-                                        }
-                                        .modifier(ConditionalGlassPill(enabled: !isActive))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(presetSizes, id: \.self) { preset in
-                                let exists = variants.contains(where: { $0.size == preset })
-                                Button {
-                                    addVariant(preset)
-                                } label: {
-                                    Text("+ \(preset)")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(exists ? Color.secondary : AppTheme.brand(for: scheme))
-                                        .padding(.horizontal, 11)
-                                        .padding(.vertical, 6)
-                                        .glassControl(in: Capsule(), interactive: !exists)
-                                        .opacity(exists ? 0.55 : 1)
-                                }
-                                .buttonStyle(.plain)
-                                .disabled(exists)
-                            }
-
-                            Button {
-                                customSizeName = ""
-                                showAddCustomSize = true
-                            } label: {
-                                Image(systemName: "plus")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(AppTheme.brand(for: scheme))
-                                    .frame(width: 28, height: 28)
-                                    .glassControl(in: Circle(), interactive: true)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("添加自定义杯型")
-                        }
-                        .padding(.vertical, 2)
-                    }
-
-                    if variants.indices.contains(activeVariantIndex) {
-                        HStack {
-                            Text("当前规格名")
-                                .foregroundStyle(.secondary)
-                            TextField("杯型名称（如 中杯）", text: $variants[activeVariantIndex].size)
-                                .multilineTextAlignment(.trailing)
-                                .focused($focusedField, equals: .variantName)
-                            if variants.count > 1 {
-                                Button(role: .destructive) {
-                                    variants.remove(at: activeVariantIndex)
-                                    activeVariantIndex = max(0, activeVariantIndex - 1)
-                                } label: {
-                                    Image(systemName: "trash")
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.leading, 6)
-                            }
-                        }
-                    }
-                }
-
+                variantSection
                 .glassSheetRowBackground()
 
                 if variants.indices.contains(activeVariantIndex) {
@@ -793,6 +712,105 @@ struct RecipeEditorSheet: View {
             }
         }
         .interactiveDismissDisabled(isDirty)
+    }
+
+    private func hasVariantSize(_ size: String) -> Bool {
+        variants.contains { $0.size == size }
+    }
+
+    @ViewBuilder
+    private var variantSection: some View {
+        Section("杯型规格") {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(variants.indices, id: \.self) { idx in
+                        variantTabButton(at: idx)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(presetSizes, id: \.self) { preset in
+                        presetSizeButton(preset)
+                    }
+
+                    Button {
+                        customSizeName = ""
+                        showAddCustomSize = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(AppTheme.brand(for: scheme))
+                            .frame(width: 28, height: 28)
+                            .glassControl(in: Circle(), interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("添加自定义杯型")
+                }
+                .padding(.vertical, 2)
+            }
+
+            if variants.indices.contains(activeVariantIndex) {
+                HStack {
+                    Text("当前规格名")
+                        .foregroundStyle(.secondary)
+                    TextField("杯型名称（如 中杯）", text: $variants[activeVariantIndex].size)
+                        .multilineTextAlignment(.trailing)
+                        .focused($focusedField, equals: .variantName)
+                    if variants.count > 1 {
+                        Button(role: .destructive) {
+                            variants.remove(at: activeVariantIndex)
+                            activeVariantIndex = max(0, activeVariantIndex - 1)
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.leading, 6)
+                    }
+                }
+            }
+        }
+    }
+
+    private func variantTabButton(at idx: Int) -> some View {
+        let isActive = activeVariantIndex == idx
+        let title = variants[idx].size.isEmpty ? "未命名" : variants[idx].size
+        return Button {
+            activeVariantIndex = idx
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isActive ? AppTheme.onBrand(for: scheme) : .primary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background {
+                    if isActive {
+                        Capsule().fill(AppTheme.brand(for: scheme))
+                    }
+                }
+                .modifier(ConditionalGlassPill(enabled: !isActive))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func presetSizeButton(_ preset: String) -> some View {
+        let exists = hasVariantSize(preset)
+        let fgColor: Color = exists ? Color.secondary : AppTheme.brand(for: scheme)
+        return Button {
+            addVariant(preset)
+        } label: {
+            Text("+ \(preset)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(fgColor)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .glassControl(in: Capsule(), interactive: !exists)
+                .opacity(exists ? 0.55 : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(exists)
     }
 
     private func appendSnippet(_ tag: String, toIngredients: Bool) {
