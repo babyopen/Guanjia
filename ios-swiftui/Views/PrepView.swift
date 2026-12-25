@@ -116,20 +116,14 @@ struct PrepView: View {
 
                     CompactSearchField(prompt: "搜索备料名称或步骤...", text: $searchText)
 
-                    Button {
+                    GlassAddButton(accessibilityLabel: "新增备料") {
                         editorTarget = .create
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(AppTheme.onBrand(for: scheme))
-                            .frame(width: 40, height: 40)
-                            .background(AppTheme.brand(for: scheme), in: Circle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("新增备料")
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+                .topBarBackdrop()
             }
             .sheet(item: $editorTarget) { target in
                 PrepEditorSheet(

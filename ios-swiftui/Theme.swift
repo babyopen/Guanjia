@@ -404,3 +404,45 @@ struct CompactSearchField: View {
         .glassControl(in: Capsule(), interactive: true)
     }
 }
+
+
+struct GlassAddButton: View {
+    let accessibilityLabel: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "plus")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 40, height: 40)
+                .glassControl(in: Circle(), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
+    }
+}
+
+struct TopBarBackdropModifier: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                LinearGradient(
+                    colors: scheme == .dark
+                        ? [Color(.systemGroupedBackground), Color(.systemGroupedBackground).opacity(0.92), Color(.systemGroupedBackground).opacity(0)]
+                        : [Color(.systemGroupedBackground).opacity(0.94), Color(.systemGroupedBackground).opacity(0.84), Color(.systemGroupedBackground).opacity(0)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .top)
+            )
+    }
+}
+
+extension View {
+    func topBarBackdrop() -> some View {
+        modifier(TopBarBackdropModifier())
+    }
+}

@@ -143,20 +143,14 @@ struct RecipesView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Button {
+                    GlassAddButton(accessibilityLabel: "新增配方") {
                         editorTarget = .create
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(AppTheme.onBrand(for: scheme))
-                            .frame(width: 40, height: 40)
-                            .background(AppTheme.brand(for: scheme), in: Circle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("新增配方")
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+                .topBarBackdrop()
             }
         }
         .sheet(item: $editorTarget) { target in
@@ -360,6 +354,14 @@ struct RecipeEditorSheet: View {
     @State private var activeVariantIndex = 0
     @State private var customSizeName = ""
     @State private var showDeleteConfirm = false
+    @FocusState private var focusedField: EditorFocus?
+
+    private enum EditorFocus: Hashable {
+        case name, customSize, variantName, ingredients, steps
+    }
+
+    private let ingredientSnippets = ["冰沙版：", "去冰版：", "常温版：", "热饮版："]
+    private let stepSnippets = ["冰饮：", "去冰：", "常温：", "热饮：", "注："]
 
     private var isDirty: Bool {
         if let existing {
@@ -416,6 +418,7 @@ struct RecipeEditorSheet: View {
             Form {
                 Section("基本信息") {
                     TextField("饮品名称 *", text: $name)
+                        .focused($focusedField, equals: .name)
                     Picker("分类", selection: $category) {
                         ForEach(displayCategories, id: \.self) { cat in
                             Text(cat).tag(cat)
@@ -424,7 +427,31 @@ struct RecipeEditorSheet: View {
                     Toggle("标为收藏", isOn: $favorite)
                 }
 
-                Section("杯型规格与配比") {
+                Section("杯型规格") {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(variants.indices, id: \.self) { idx in
+                                Button {
+                                    activeVariantIndex = idx
+                                } label: {
+                                    Text(variants[idx].size.isEmpty ? "未命名" : variants[idx].size)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(activeVariantIndex == idx ? AppTheme.onBrand(for: scheme) : .primary)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 7)
+                                        .background(
+                                            activeVariantIndex == idx
+                                                ? AppTheme.brand(for: scheme)
+                                                : Color(.tertiarySystemFill),
+                                            in: Capsule()
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+
                     HStack(spacing: 8) {
                         ForEach(presetSizes, id: \.self) { preset in
                             let exists = variants.contains(where: { $0.size == preset })
@@ -446,68 +473,104 @@ struct RecipeEditorSheet: View {
                         }
                     }
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(variants.indices, id: \.self) { idx in
-                                Button {
-                                    activeVariantIndex = idx
-                                } label: {
-                                    Text(variants[idx].size.isEmpty ? "未命名" : variants[idx].size)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(activeVariantIndex == idx ? AppTheme.onBrand(for: scheme) : .primary)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(
-                                            activeVariantIndex == idx
-                                                ? AppTheme.brand(for: scheme)
-                                                : Color(.tertiarySystemFill),
-                                            in: Capsule()
-                                        )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
                     HStack {
                         TextField("自定义杯型（如：分享桶 1.5L）", text: $customSizeName)
+                            .focused($focusedField, equals: .customSize)
                         Button("添加") {
                             addVariant(customSizeName)
                             customSizeName = ""
+                            focusedField = nil
                         }
+                        .fontWeight(.semibold)
                         .disabled(customSizeName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
 
                     if variants.indices.contains(activeVariantIndex) {
                         HStack {
-                            Text("规格名")
-                                .font(.caption.weight(.semibold))
+                            Text("当前规格名")
                                 .foregroundStyle(.secondary)
                             TextField("杯型名称（如 中杯）", text: $variants[activeVariantIndex].size)
+                                .multilineTextAlignment(.trailing)
+                                .focused($focusedField, equals: .variantName)
                             if variants.count > 1 {
-                                Button("移除", role: .destructive) {
+                                Button(role: .destructive) {
                                     variants.remove(at: activeVariantIndex)
                                     activeVariantIndex = max(0, activeVariantIndex - 1)
+                                } label: {
+                                    Image(systemName: "trash")
                                 }
-                                .font(.caption)
+                                .buttonStyle(.plain)
+                                .padding(.leading, 6)
+                            }
+                        }
+                    }
+                }
+
+                if variants.indices.contains(activeVariantIndex) {
+                    Section("【\(variants[activeVariantIndex].size)】原料配比") {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(ingredientSnippets, id: \.self) { tag in
+                                    Button("+ \(tag)") {
+                                        appendSnippet(tag, toIngredients: true)
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                }
                             }
                         }
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("【\(variants[activeVariantIndex].size)】原料配比")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                        ZStack(alignment: .topLeading) {
+                            if variants[activeVariantIndex].ingredients.isEmpty {
+                                Text("例如：\n冰沙版：\n冰糖：45ml\n茉莉：100ml\n加料：桑甚原浆 60ml")
+                                    .font(.body)
+                                    .foregroundStyle(.tertiary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 12)
+                                    .allowsHitTesting(false)
+                            }
                             TextEditor(text: $variants[activeVariantIndex].ingredients)
-                                .frame(minHeight: 88)
+                                .font(.body)
+                                .focused($focusedField, equals: .ingredients)
+                                .scrollContentBackground(.hidden)
+                                .padding(6)
+                                .frame(minHeight: 132)
+                        }
+                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+
+                    Section("【\(variants[activeVariantIndex].size)】制作步骤（留空沿用首杯型）") {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(stepSnippets, id: \.self) { tag in
+                                    Button("+ \(tag)") {
+                                        appendSnippet(tag, toIngredients: false)
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                }
+                            }
                         }
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("【\(variants[activeVariantIndex].size)】制作步骤（留空沿用首杯型）")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                        ZStack(alignment: .topLeading) {
+                            if variants[activeVariantIndex].steps.isEmpty {
+                                Text("例如：\n冰饮：纸杯中加料→摇杯加冰糖、茶汤→加冰块摇匀\n去冰：…\n注：可提前备料冷藏")
+                                    .font(.body)
+                                    .foregroundStyle(.tertiary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 12)
+                                    .allowsHitTesting(false)
+                            }
                             TextEditor(text: $variants[activeVariantIndex].steps)
-                                .frame(minHeight: 88)
+                                .font(.body)
+                                .focused($focusedField, equals: .steps)
+                                .scrollContentBackground(.hidden)
+                                .padding(6)
+                                .frame(minHeight: 132)
                         }
+                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 }
 
@@ -519,6 +582,7 @@ struct RecipeEditorSheet: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(existing == nil ? "新增配方" : "编辑配方")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -532,6 +596,13 @@ struct RecipeEditorSheet: View {
                     .fontWeight(.semibold)
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("完成") {
+                        focusedField = nil
+                    }
+                    .fontWeight(.semibold)
+                }
             }
             .confirmationDialog("确认删除配方？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
                 Button("删除配方", role: .destructive) {
@@ -544,6 +615,19 @@ struct RecipeEditorSheet: View {
             }
         }
         .interactiveDismissDisabled(isDirty)
+    }
+
+    private func appendSnippet(_ tag: String, toIngredients: Bool) {
+        guard variants.indices.contains(activeVariantIndex) else { return }
+        if toIngredients {
+            let current = variants[activeVariantIndex].ingredients
+            variants[activeVariantIndex].ingredients = current.isEmpty ? "\(tag)\n" : (current.hasSuffix("\n") ? "\(current)\n\(tag)\n" : "\(current)\n\n\(tag)\n")
+            focusedField = .ingredients
+        } else {
+            let current = variants[activeVariantIndex].steps
+            variants[activeVariantIndex].steps = current.isEmpty ? "\(tag)" : (current.hasSuffix("\n") ? "\(current)\(tag)" : "\(current)\n\(tag)")
+            focusedField = .steps
+        }
     }
 
     private func addVariant(_ rawName: String) {
@@ -769,6 +853,26 @@ private struct StructuredRecipeStepsView: View {
     @Environment(\.colorScheme) private var scheme
     let rawText: String
 
+    private let keywordRules: [(String, Color)] = [
+        ("冰沙版", .cyan),
+        ("冰沙", .cyan),
+        ("冰心", .cyan),
+        ("冰饮", .cyan),
+        ("去冰版", .blue),
+        ("去冰", .blue),
+        ("少冰", .teal),
+        ("常温版", .teal),
+        ("常温", .teal),
+        ("热饮版", .orange),
+        ("热饮", .orange),
+        ("温热", .orange),
+        ("小贴士", .yellow),
+        ("备注", .yellow),
+        ("提示", .yellow),
+        ("注：", .yellow),
+        ("注:", .yellow)
+    ]
+
     var body: some View {
         let blocks = parseRecipeBlocks(rawText)
         VStack(alignment: .leading, spacing: 12) {
@@ -776,7 +880,7 @@ private struct StructuredRecipeStepsView: View {
                 let isNote = block.style == .note
                 let accentColor = block.style == .neutral ? AppTheme.brand(for: scheme) : (isNote ? .orange : block.style.tint)
 
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 8) {
                     if let title = block.title {
                         HStack(spacing: 5) {
                             Image(systemName: block.style.icon)
@@ -793,37 +897,16 @@ private struct StructuredRecipeStepsView: View {
                         )
                     }
 
-                    ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
-                        let segments = line
-                            .replacingOccurrences(of: "->", with: "→")
-                            .components(separatedBy: "→")
-                            .map { $0.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "，,、。"))) }
-                            .filter { !$0.isEmpty }
-
-                        if !isNote && segments.count >= 2 {
-                            VStack(alignment: .leading, spacing: 8) {
-                                ForEach(Array(segments.enumerated()), id: \.offset) { idx, seg in
-                                    HStack(alignment: .top, spacing: 9) {
-                                        Text("\(idx + 1)")
-                                            .font(.caption.weight(.bold))
-                                            .foregroundStyle(accentColor)
-                                            .frame(width: 22, height: 22)
-                                            .background(accentColor.opacity(scheme == .dark ? 0.24 : 0.14), in: Circle())
-                                        Text(seg)
-                                            .font(.body)
-                                            .foregroundStyle(.primary)
-                                            .lineSpacing(3)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
-                                }
-                            }
-                        } else {
-                            Text(line)
-                                .font(.body)
-                                .foregroundStyle(isNote ? .primary : .primary)
-                                .lineSpacing(4)
-                                .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(block.lines.enumerated()), id: \.offset) { idx, line in
+                        if idx > 0 && isVariantLineStart(line) {
+                            Divider()
+                                .opacity(0.45)
+                                .padding(.vertical, 2)
                         }
+                        Text(highlightedLine(line))
+                            .font(.body)
+                            .lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(12)
@@ -834,5 +917,26 @@ private struct StructuredRecipeStepsView: View {
                 )
             }
         }
+    }
+
+    private func isVariantLineStart(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return keywordRules.contains { trimmed.hasPrefix($0.0) }
+    }
+
+    private func highlightedLine(_ line: String) -> AttributedString {
+        var attributed = AttributedString(line)
+        attributed.foregroundColor = .primary
+
+        for (keyword, color) in keywordRules {
+            var searchStart = attributed.startIndex
+            while searchStart < attributed.endIndex,
+                  let range = attributed[searchStart...].range(of: keyword) {
+                attributed[range].foregroundColor = color
+                attributed[range].font = .body.weight(.bold)
+                searchStart = range.upperBound
+            }
+        }
+        return attributed
     }
 }

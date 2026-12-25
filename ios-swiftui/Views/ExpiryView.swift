@@ -110,20 +110,14 @@ struct ExpiryView: View {
                 HStack(spacing: 8) {
                     CompactSearchField(prompt: "搜索批次名、保存方式或备注...", text: $searchText)
 
-                    Button {
+                    GlassAddButton(accessibilityLabel: "记效期") {
                         editorTarget = .create
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(AppTheme.onBrand(for: scheme))
-                            .frame(width: 40, height: 40)
-                            .background(AppTheme.brand(for: scheme), in: Circle())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("记效期")
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+                .topBarBackdrop()
             }
         }
         .sheet(item: $editorTarget) { target in
