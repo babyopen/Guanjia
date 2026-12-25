@@ -37,95 +37,105 @@ struct ProfileView: View {
         ("24 小时", 1440)
     ]
 
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                // 账号卡片（对齐 Web：全卡片可点 + 头像图片 + 角色胶囊 + 电话 + 未登录态）
-                if store.state.account.loggedIn {
-                    Button {
-                        showAccountSheet = true
-                    } label: {
-                        HStack(spacing: 14) {
-                            AccountAvatarView(
-                                avatarRaw: store.state.account.avatar,
-                                fallbackName: store.state.account.userName,
-                                size: 56
-                            )
+    private let accentPresets: [(hex: String, color: Color, label: String)] = [
+        (hex: "", color: Color(red: 0.784, green: 0.427, blue: 0.176), label: "默认琥珀"),
+        (hex: "#2F7D5B", color: Color(red: 0.184, green: 0.490, blue: 0.357), label: "茶韵青"),
+        (hex: "#3B6FD8", color: Color(red: 0.231, green: 0.435, blue: 0.847), label: "海盐蓝"),
+        (hex: "#C2416C", color: Color(red: 0.761, green: 0.255, blue: 0.424), label: "洛神粉"),
+        (hex: "#6D4CC2", color: Color(red: 0.427, green: 0.298, blue: 0.761), label: "香芋紫"),
+        (hex: "#4A433D", color: Color(red: 0.290, green: 0.263, blue: 0.239), label: "焙茶灰")
+    ]
 
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 8) {
-                                    Text(store.state.account.userName.isEmpty ? "店长" : store.state.account.userName)
-                                        .font(.headline.weight(.bold))
-                                        .foregroundStyle(.primary)
-                                        .lineLimit(1)
-                                    Text(store.state.account.role.isEmpty ? "店长" : store.state.account.role)
-                                        .font(.caption2.weight(.semibold))
-                                        .foregroundStyle(AppTheme.brand(for: scheme))
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 2)
-                                        .background(AppTheme.brand(for: scheme).opacity(0.14), in: Capsule())
-                                }
-                                Text(store.state.account.storeName)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                Text("账号：\(store.state.account.phone.isEmpty ? "未绑定" : store.state.account.phone)")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .contentCard(cornerRadius: 22)
-                } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: "person.circle")
-                            .font(.system(size: 44))
-                            .foregroundStyle(.secondary)
-                        Text("当前未登录")
-                            .font(.headline)
-                        Text("登录后可显示门店与员工身份，便于交接班管理。")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
+    var body: some View {
+        NavigationStack {
+            List {
+                // 账号卡片
+                Section {
+                    if store.state.account.loggedIn {
                         Button {
-                            store.state.account.loggedIn = true
                             showAccountSheet = true
                         } label: {
-                            Text("立即登录 / 绑定门店")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .background(AppTheme.brand(for: scheme), in: Capsule())
-                                .contentShape(Capsule())
+                            HStack(spacing: 14) {
+                                AccountAvatarView(
+                                    avatarRaw: store.state.account.avatar,
+                                    fallbackName: store.state.account.userName,
+                                    size: 56
+                                )
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 8) {
+                                        Text(store.state.account.userName.isEmpty ? "店长" : store.state.account.userName)
+                                            .font(.headline.weight(.bold))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        Text(store.state.account.role.isEmpty ? "店长" : store.state.account.role)
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(AppTheme.brand(for: scheme))
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 2)
+                                            .background(AppTheme.brand(for: scheme).opacity(0.14), in: Capsule())
+                                    }
+                                    Text(store.state.account.storeName)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                    Text("账号：\(store.state.account.phone.isEmpty ? "未绑定" : store.state.account.phone)")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.vertical, 4)
                         }
                         .buttonStyle(.plain)
+                    } else {
+                        VStack(spacing: 10) {
+                            Image(systemName: "person.circle")
+                                .font(.system(size: 44))
+                                .foregroundStyle(.secondary)
+                            Text("当前未登录")
+                                .font(.headline)
+                            Text("登录后可显示门店与员工身份，便于交接班管理。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                            Button {
+                                store.state.account.loggedIn = true
+                                showAccountSheet = true
+                            } label: {
+                                Text("立即登录 / 绑定门店")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(AppTheme.onBrand(for: scheme))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(AppTheme.brand(for: scheme), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.vertical, 8)
                     }
-                    .padding(18)
-                    .contentCard(cornerRadius: 22)
                 }
 
-                // 门店数据概览（对齐 Web：配方数 / 原料种数 / 效期批次）
-                HStack(spacing: 10) {
-                    statCard(label: "配方数", value: store.state.recipes.count)
-                    statCard(label: "原料种数", value: store.state.inventory.count)
-                    statCard(label: "效期批次", value: store.state.batches.count)
+                // 门店数据概览
+                Section {
+                    HStack(spacing: 10) {
+                        statColumn(label: "配方数", value: store.state.recipes.count)
+                        Divider()
+                        statColumn(label: "原料种数", value: store.state.inventory.count)
+                        Divider()
+                        statColumn(label: "效期批次", value: store.state.batches.count)
+                    }
+                    .padding(.vertical, 4)
                 }
 
                 // 常规与外观
-                VStack(spacing: 0) {
+                Section("常规与外观") {
                     HStack {
                         Label("外观主题", systemImage: "paintbrush")
-                            .font(.subheadline.weight(.medium))
                         Spacer()
                         Picker("", selection: $store.state.settings.themeMode) {
                             Text("自动").tag("auto")
@@ -135,52 +145,32 @@ struct ProfileView: View {
                         .pickerStyle(.segmented)
                         .frame(width: 170)
                     }
-                    .padding(14)
 
-                    Divider().padding(.leading, 44).opacity(0.35)
+                    Picker(selection: $store.state.settings.expiryWarningMinutes) {
+                        ForEach(warnOptions, id: \.minutes) { opt in
+                            Text(opt.label).tag(opt.minutes)
+                        }
+                    } label: {
+                        Label("临期提醒阈值", systemImage: "bell.badge")
+                    }
 
                     HStack {
-                        Label("临期提醒阈值", systemImage: "bell.badge")
-                            .font(.subheadline.weight(.medium))
-                        Spacer()
-                        Picker("", selection: $store.state.settings.expiryWarningMinutes) {
-                            ForEach(warnOptions, id: \.minutes) { opt in
-                                Text(opt.label).tag(opt.minutes)
-                            }
-                        }
-                        .tint(AppTheme.brand(for: scheme))
-                    }
-                    .padding(14)
-
-                    Divider().padding(.leading, 44).opacity(0.35)
-
-                    HStack(spacing: 10) {
                         PhotosPicker(selection: $pickedPhoto, matching: .images) {
                             Label("更换背景照片", systemImage: "photo")
-                                .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.primary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
                         }
+                        Spacer()
                         if !store.state.settings.customBg.isEmpty {
                             Button("恢复默认") {
                                 store.clearCustomBackground()
                             }
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppTheme.brand(for: scheme))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
                         }
                     }
-                    .padding(14)
-
-                    Divider().padding(.leading, 44).opacity(0.35)
 
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 10) {
+                        HStack {
                             Label("自定义主题色", systemImage: "paintpalette")
-                                .font(.subheadline.weight(.medium))
                             Spacer()
                             if !store.state.settings.accentColor.isEmpty {
                                 Button("恢复默认") {
@@ -188,10 +178,6 @@ struct ProfileView: View {
                                     store.showToast("已恢复默认主题色")
                                 }
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppTheme.brand(for: scheme))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
                             }
                             ColorPicker(
                                 "",
@@ -210,14 +196,7 @@ struct ProfileView: View {
                         }
 
                         HStack(spacing: 10) {
-                            ForEach([
-                                (hex: "", color: Color(red: 0.784, green: 0.427, blue: 0.176), label: "默认琥珀"),
-                                (hex: "#2F7D5B", color: Color(red: 0.184, green: 0.490, blue: 0.357), label: "茶韵青"),
-                                (hex: "#3B6FD8", color: Color(red: 0.231, green: 0.435, blue: 0.847), label: "海盐蓝"),
-                                (hex: "#C2416C", color: Color(red: 0.761, green: 0.255, blue: 0.424), label: "洛神粉"),
-                                (hex: "#6D4CC2", color: Color(red: 0.427, green: 0.298, blue: 0.761), label: "香芋紫"),
-                                (hex: "#4A433D", color: Color(red: 0.290, green: 0.263, blue: 0.239), label: "焙茶灰")
-                            ], id: \.hex) { preset in
+                            ForEach(accentPresets, id: \.hex) { preset in
                                 let isSelected = AppTheme.sanitizeHex(store.state.settings.accentColor) == preset.hex
                                 Button {
                                     store.state.settings.accentColor = preset.hex
@@ -245,64 +224,61 @@ struct ProfileView: View {
                             Spacer()
                         }
                     }
-                    .padding(14)
+                    .padding(.vertical, 2)
                 }
-                .contentCard(cornerRadius: 22)
 
-                // 分类设置（支持原生拖拽排序）
-                VStack(spacing: 0) {
+                // 分类设置
+                Section("分类设置") {
                     menuRow(icon: "book.closed", color: .brown, title: "配方设置 · 分类管理") {
                         activeCategoryDomain = CategoryDomainSheet(domain: .recipe, title: "配方分类管理")
                     }
-                    Divider().padding(.leading, 56).opacity(0.35)
                     menuRow(icon: "shippingbox", color: .teal, title: "仓库设置 · 分类管理") {
                         activeCategoryDomain = CategoryDomainSheet(domain: .inventory, title: "仓库分类管理")
                     }
-                    Divider().padding(.leading, 56).opacity(0.35)
                     menuRow(icon: "tray.full", color: .indigo, title: "备料设置 · 分类管理") {
                         activeCategoryDomain = CategoryDomainSheet(domain: .prep, title: "备料分类管理")
                     }
                 }
-                .contentCard(cornerRadius: 22)
 
-                // 打印与数据备份
-                VStack(spacing: 0) {
+                // 打印与设备
+                Section("打印与设备") {
                     menuRow(icon: "printer", color: .blue, title: "飞鹅云标签打印") {
                         showPrinterSheet = true
                     }
-                    Divider().padding(.leading, 56).opacity(0.35)
+                }
+
+                // 数据管理
+                Section("数据管理") {
                     menuRow(icon: "square.and.arrow.up", color: .green, title: "导出 JSON 备份") {
                         includePrinterSecret = false
                         showExportSheet = true
                     }
-                    Divider().padding(.leading, 56).opacity(0.35)
                     menuRow(icon: "doc.badge.plus", color: .green, title: "增量导入数据") {
                         importMode = .merge
                         showImporter = true
                     }
-                    Divider().padding(.leading, 56).opacity(0.35)
                     menuRow(icon: "square.and.arrow.down", color: .purple, title: "恢复数据备份（覆盖）") {
                         importMode = .replace
                         showImporter = true
                     }
-                    Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "arrow.counterclockwise", color: .red, title: "重置为默认示范数据") {
+                    menuRow(icon: "arrow.counterclockwise", color: .red, title: "重置为默认示范数据", isDestructive: true) {
                         showResetConfirm = true
                     }
-                    Divider().padding(.leading, 56).opacity(0.35)
+                }
+
+                // 关于
+                Section("关于") {
                     menuRow(icon: "arrow.triangle.2.circlepath", color: .mint, title: "检查新版本") {
                         showUpdateSheet = true
                     }
-                    Divider().padding(.leading, 56).opacity(0.35)
-                    menuRow(icon: "info.circle", color: .gray, title: "关于 Tea Space") {
+                    menuRow(icon: "info.circle", color: .gray, title: "关于茶铺管家") {
                         showAbout = true
                     }
                 }
-                .contentCard(cornerRadius: 22)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 96)
+            .listStyle(.insetGrouped)
+            .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
+            .navigationTitle("我的")
         }
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }
@@ -315,25 +291,25 @@ struct ProfileView: View {
         }
         .sheet(isPresented: $showAccountSheet) {
             AccountEditorSheet(account: $store.state.account)
-                .presentationCornerRadius(32)
+                .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showPrinterSheet) {
             PrinterSettingsSheet(printer: $store.state.settings.printer) {
                 await store.printTestLabel()
             }
-            .presentationCornerRadius(32)
+            .tint(AppTheme.brand(for: scheme))
         }
         .sheet(item: $activeCategoryDomain) { item in
             CategoryManagerSheet(domain: item.domain, title: item.title)
-                .presentationCornerRadius(32)
+                .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showExportSheet) {
             ExportBackupSheet(includePrinterSecret: $includePrinterSecret)
-                .presentationCornerRadius(32)
+                .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showUpdateSheet) {
             AppUpdateSheet()
-                .presentationCornerRadius(32)
+                .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showImporter, onDismiss: {
             if let err = pendingImportError {
@@ -392,15 +368,15 @@ struct ProfileView: View {
                 store.resetDemoData()
             }
         }
-        .alert("Tea Space", isPresented: $showAbout) {
+        .alert("茶铺管家", isPresented: $showAbout) {
             Button("知道了", role: .cancel) {}
         } message: {
-            Text("版本 v\(ShopState.appVersion)（\(ShopState.appBuildDate)）\n纯原生 SwiftUI · HIG & Liquid Glass 分层设计\n飞鹅云 UKEY 已启用 Keychain 安全存储\n数据键：\(ShopState.storageKey)")
+            Text("版本 v\(ShopState.appVersion)（\(ShopState.appBuildDate)）\n纯原生 SwiftUI · Apple HIG & Liquid Glass\n飞鹅云 UKEY 已启用 Keychain 安全存储\n数据键：\(ShopState.storageKey)")
         }
     }
 
-    private func statCard(label: String, value: Int) -> some View {
-        VStack(spacing: 3) {
+    private func statColumn(label: String, value: Int) -> some View {
+        VStack(spacing: 2) {
             Text(label)
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
@@ -409,29 +385,29 @@ struct ProfileView: View {
                 .foregroundStyle(.primary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .contentCard(cornerRadius: 18)
     }
 
-    private func menuRow(icon: String, color: Color, title: String, action: @escaping () -> Void) -> some View {
+    private func menuRow(
+        icon: String,
+        color: Color,
+        title: String,
+        isDestructive: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(color)
-                    .frame(width: 34, height: 34)
-                    .background(color.opacity(0.14), in: Circle())
+                    .frame(width: 28, height: 28)
+                    .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(isDestructive ? Color(.systemRed) : .primary)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -462,7 +438,7 @@ struct AccountAvatarView: View {
                     .overlay(
                         Text(String((fallbackName.isEmpty ? "茶" : fallbackName).prefix(1)))
                             .font(.system(size: size * 0.42, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(AppTheme.onBrand(for: scheme))
                     )
             }
         }

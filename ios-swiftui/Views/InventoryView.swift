@@ -46,123 +46,122 @@ struct InventoryView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                // 内联搜索 + 新原料按钮
-                HStack(spacing: 8) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("搜索原料名或分类...", text: $searchText)
-                            .font(.subheadline)
-                            .textInputAutocapitalization(.never)
-                        if !searchText.isEmpty {
-                            Button { searchText = "" } label: {
-                                Image(systemName: "xmark.circle.fill")
+        NavigationStack {
+            List {
+                // 概览统计与筛选
+                Section {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("原料总种类")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text("\(store.state.inventory.count)")
+                                    .font(.title2.bold())
+                                Text("种")
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
-                                    .frame(width: 28, height: 28)
-                                    .contentShape(Circle())
                             }
-                            .accessibilityLabel("清空搜索")
                         }
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .glassControl(in: Capsule(), interactive: false)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Button {
-                        editorTarget = .create
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 42, height: 42)
-                            .background(AppTheme.brand(for: scheme), in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("新增原料")
-                }
+                        Divider()
 
-                // 分类筛选胶囊
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(filters, id: \.self) { f in
-                            Button {
-                                selectedFilter = f
-                            } label: {
-                                Text(f)
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .filterChip(selected: selectedFilter == f)
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                // 统计卡片
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("原料总种类")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("\(store.state.inventory.count)")
-                                .font(.title2.bold())
-                            Text("种")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("库存偏低")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text("\(store.lowStockCount)")
+                                    .font(.title2.bold())
+                                    .foregroundStyle(store.lowStockCount > 0 ? AppTheme.statusDanger(for: scheme) : .primary)
+                                Text("项")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .contentCard(cornerRadius: 18)
+                    .padding(.vertical, 4)
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("库存偏低")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("\(store.lowStockCount)")
-                                .font(.title2.bold())
-                                .foregroundStyle(store.lowStockCount > 0 ? AppTheme.statusDanger(for: scheme) : .primary)
-                            Text("项")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(filters, id: \.self) { f in
+                                Button {
+                                    selectedFilter = f
+                                } label: {
+                                    Text(f)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 7)
+                                        .filterChip(selected: selectedFilter == f)
+                                        .contentShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
+                        .padding(.vertical, 2)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .contentCard(cornerRadius: 18)
                 }
 
-                // 库存列表
+                // 原料清单
                 if filteredItems.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "shippingbox")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                        Text("没有匹配的原料")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    Section {
+                        ContentUnavailableView(
+                            store.state.inventory.isEmpty ? "还没有原料" : "没有匹配的原料",
+                            systemImage: "shippingbox",
+                            description: Text(store.state.inventory.isEmpty ? "点击右上角「+」添加库存原料" : "换个关键词或筛选条件试试")
+                        )
+                        .listRowBackground(Color.clear)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 48)
-                    .contentCard(cornerRadius: 22)
                 } else {
-                    LazyVStack(spacing: 10) {
+                    Section {
                         ForEach(filteredItems) { item in
-                            inventoryCard(item)
+                            inventoryRow(item)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button(role: .destructive) {
+                                        store.deleteInventory(item.id)
+                                    } label: {
+                                        Label("删除", systemImage: "trash")
+                                    }
+                                    Button {
+                                        editorTarget = .edit(item)
+                                    } label: {
+                                        Label("编辑", systemImage: "pencil")
+                                    }
+                                    .tint(AppTheme.brand(for: scheme))
+                                }
                         }
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 104)
+            .listStyle(.insetGrouped)
+            .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
+            .navigationTitle("仓库")
+            .searchable(text: $searchText, prompt: "搜索原料名或分类...")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        editorTarget = .create
+                    } label: {
+                        Label("新增原料", systemImage: "plus")
+                    }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    if let id = inlineEditId,
+                       let item = store.state.inventory.first(where: { $0.id == id }) {
+                        Button("取消") {
+                            inlineEditId = nil
+                            qtyFieldFocused = false
+                        }
+                        Spacer()
+                        Button("完成") {
+                            commitInlineEdit(item)
+                        }
+                        .fontWeight(.semibold)
+                    }
+                }
+            }
         }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: hapticTick)
         .sheet(item: $editorTarget) { target in
@@ -174,61 +173,36 @@ struct InventoryView: View {
             } onDelete: { id in
                 store.deleteInventory(id)
             }
-            .presentationCornerRadius(32)
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                if let id = inlineEditId,
-                   let item = store.state.inventory.first(where: { $0.id == id }) {
-                    Button("取消") {
-                        inlineEditId = nil
-                        qtyFieldFocused = false
-                    }
-                    Spacer()
-                    Button("完成") {
-                        commitInlineEdit(item)
-                    }
-                    .fontWeight(.semibold)
-                }
-            }
+            .tint(AppTheme.brand(for: scheme))
         }
     }
 
-    private func inventoryCard(_ item: InventoryItem) -> some View {
+    private func inventoryRow(_ item: InventoryItem) -> some View {
         HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(item.name)
                         .font(.headline)
                         .lineLimit(1)
-                    Text(item.category)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(Color.primary.opacity(0.08), in: Capsule())
                     if item.isLowStock {
                         StatusBadge(text: "需补货", color: AppTheme.statusDanger(for: scheme))
                     }
                 }
-                HStack(spacing: 8) {
-                    Text("警戒值: ≤ \(item.formattedMinQty) \(item.unit)")
+                HStack(spacing: 6) {
+                    Text(item.category)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Button {
-                        editorTarget = .edit(item)
-                    } label: {
-                        Label("编辑", systemImage: "pencil")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(AppTheme.brand(for: scheme))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("编辑\(item.name)")
+                    Text("·")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                    Text("警戒 ≤ \(item.formattedMinQty) \(item.unit)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                editorTarget = .edit(item)
             }
 
             Spacer(minLength: 4)
@@ -241,8 +215,8 @@ struct InventoryView: View {
                     Image(systemName: "minus")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.primary)
-                        .frame(width: 40, height: 40)
-                        .background(Color.primary.opacity(0.09), in: Circle())
+                        .frame(width: 34, height: 34)
+                        .background(Color(.tertiarySystemFill), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -253,9 +227,9 @@ struct InventoryView: View {
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.center)
                         .font(.subheadline.bold())
-                        .frame(width: 58)
-                        .padding(.vertical, 7)
-                        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                        .frame(width: 54)
+                        .padding(.vertical, 6)
+                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
                         .focused($qtyFieldFocused)
                         .onSubmit {
                             commitInlineEdit(item)
@@ -279,7 +253,7 @@ struct InventoryView: View {
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
-                        .frame(minWidth: 46, minHeight: 40)
+                        .frame(minWidth: 44, minHeight: 34)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -292,8 +266,8 @@ struct InventoryView: View {
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
+                        .foregroundStyle(AppTheme.onBrand(for: scheme))
+                        .frame(width: 34, height: 34)
                         .background(AppTheme.brand(for: scheme), in: Circle())
                         .contentShape(Circle())
                 }
@@ -301,8 +275,7 @@ struct InventoryView: View {
                 .accessibilityLabel("增加\(item.name)库存")
             }
         }
-        .padding(14)
-        .contentCard(cornerRadius: 20)
+        .padding(.vertical, 2)
     }
 
     private func commitInlineEdit(_ item: InventoryItem) {

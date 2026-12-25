@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - 主题色板与设计令牌（对齐 DESIGN_GUIDELINES.md）
+// MARK: - 主题色板与设计令牌（严格遵循 Apple HIG 语义色与 Liquid Glass 分层规范）
 
 enum AppTheme {
     static var customAccentHex: String = ""
@@ -29,21 +29,27 @@ enum AppTheme {
     }
 
     static func canvasBase(for scheme: ColorScheme) -> Color {
-        scheme == .dark
-            ? Color(red: 0.0, green: 0.0, blue: 0.0) // #000000（iOS 27 纯黑风格）
-            : Color(red: 0.957, green: 0.929, blue: 0.902) // #F4EDE6
+        Color(.systemGroupedBackground)
+    }
+
+    static func surfaceCard(for scheme: ColorScheme) -> Color {
+        Color(.secondarySystemGroupedBackground)
+    }
+
+    static func surfaceTertiary(for scheme: ColorScheme) -> Color {
+        Color(.tertiarySystemGroupedBackground)
     }
 
     static func statusDanger(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 1.0, green: 0.42, blue: 0.42) : Color(red: 0.82, green: 0.18, blue: 0.18)
+        Color(.systemRed)
     }
 
     static func statusWarning(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0.96, green: 0.70, blue: 0.26) : Color(red: 0.78, green: 0.45, blue: 0.05)
+        Color(.systemOrange)
     }
 
     static func statusSuccess(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0.38, green: 0.82, blue: 0.56) : Color(red: 0.13, green: 0.54, blue: 0.31)
+        Color(.systemGreen)
     }
 }
 
@@ -71,7 +77,6 @@ extension Color {
         if scheme == .dark {
             let toLinear: (Double) -> Double = { $0 <= 0.03928 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
             let lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
-            // 深色模式下根据亮度自适应提亮，极深色提亮更多以保障对比度
             let mix = lum < 0.08 ? 0.34 : 0.16
             r = r + (1.0 - r) * mix
             g = g + (1.0 - g) * mix
@@ -145,7 +150,7 @@ enum Base64ImageHelper {
     }
 }
 
-// MARK: - 高性能环境背景（GeometryReader 严格裁剪，绝不撑开父容器或截断底部导航）
+// MARK: - 系统语义背景（有自定义照片时自动叠加可读性遮罩）
 
 struct AmbientBackgroundView: View {
     @Environment(\.colorScheme) private var scheme
@@ -165,10 +170,7 @@ struct AmbientBackgroundView: View {
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
 
-                    // 背景图轻度压暗遮罩，保证卡片边缘与小标题在亮图上清晰可读
-                    Color(red: 0.02, green: 0.02, blue: 0.02)
-                        .opacity(scheme == .dark ? 0.30 : 0.22)
-                        .frame(width: geo.size.width, height: geo.size.height)
+                    (scheme == .dark ? Color.black.opacity(0.36) : Color.white.opacity(0.14))
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -196,10 +198,9 @@ struct AmbientBackgroundView: View {
     }
 }
 
-// MARK: - HIG + Liquid Glass 分层修饰器
+// MARK: - HIG + Liquid Glass 分层修饰器（玻璃仅用于控件层）
 
 struct GlassControlModifier<S: Shape>: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
     let shape: S
     let interactive: Bool
 
@@ -221,36 +222,20 @@ struct GlassControlModifier<S: Shape>: ViewModifier {
     private func fallbackGlass(_ content: Content) -> some View {
         content
             .background(.ultraThinMaterial, in: shape)
-            .background(
-                scheme == .dark
-                    ? Color(red: 0.118, green: 0.118, blue: 0.125).opacity(0.65) // rgba(30,30,32,0.65)
-                    : Color.clear,
-                in: shape
-            )
-            .shadow(color: .black.opacity(scheme == .dark ? 0.34 : 0.08), radius: 8, x: 0, y: 3)
+            .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 3)
     }
 }
 
 struct ContentCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var scheme
-    var cornerRadius: CGFloat = 22
+    var cornerRadius: CGFloat = 16
 
     func body(content: Content) -> some View {
         content
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(
-                        scheme == .dark
-                            ? Color(red: 0.086, green: 0.086, blue: 0.094).opacity(0.55) // rgba(22,22,24,0.55)
-                            : Color.white.opacity(0.82)
-                    )
+                    .fill(AppTheme.surfaceCard(for: scheme))
             )
-            .background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .opacity(scheme == .dark ? 0.55 : 0)
-            )
-            .shadow(color: .black.opacity(scheme == .dark ? 0.26 : 0.04), radius: 6, x: 0, y: 2)
     }
 }
 
@@ -261,17 +246,12 @@ struct FilterChipModifier: ViewModifier {
     func body(content: Content) -> some View {
         if selected {
             content
-                .foregroundStyle(.white)
+                .foregroundStyle(AppTheme.onBrand(for: scheme))
                 .background(AppTheme.brand(for: scheme), in: Capsule())
         } else {
             content
                 .foregroundStyle(.primary)
-                .background(
-                    scheme == .dark
-                        ? Color.white.opacity(0.12)
-                        : Color.white.opacity(0.72),
-                    in: Capsule()
-                )
+                .background(Color(.tertiarySystemFill), in: Capsule())
         }
     }
 }
@@ -281,12 +261,23 @@ extension View {
         modifier(GlassControlModifier(shape: shape, interactive: interactive))
     }
 
-    func contentCard(cornerRadius: CGFloat = 22) -> some View {
+    func contentCard(cornerRadius: CGFloat = 16) -> some View {
         modifier(ContentCardModifier(cornerRadius: cornerRadius))
     }
 
     func filterChip(selected: Bool) -> some View {
         modifier(FilterChipModifier(selected: selected))
+    }
+
+    @ViewBuilder
+    func customBackgroundIfNeeded(_ hasCustomBg: Bool) -> some View {
+        if hasCustomBg {
+            self
+                .scrollContentBackground(.hidden)
+                .background { AmbientBackgroundView() }
+        } else {
+            self
+        }
     }
 }
 

@@ -34,98 +34,83 @@ struct ExpiryView: View {
     }
 
     var body: some View {
-        // 每分钟轻量刷新一次，确保停留在效期页时分钟级倒计时保持实时
-        TimelineView(.periodic(from: .now, by: 60)) { _ in
-            let snapshot = computeSnapshot()
+        NavigationStack {
+            TimelineView(.periodic(from: .now, by: 60)) { _ in
+                let snapshot = computeSnapshot()
 
-            ScrollView {
-                VStack(spacing: 12) {
-                    // 内联搜索 + 记效期按钮
-                    HStack(spacing: 8) {
-                        HStack(spacing: 8) {
-                            Image(systemName: "magnifyingglass")
-                                .foregroundStyle(.secondary)
-                            TextField("搜索批次名、保存方式或备注...", text: $searchText)
-                                .font(.subheadline)
-                                .textInputAutocapitalization(.never)
-                            if !searchText.isEmpty {
-                                Button { searchText = "" } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 28, height: 28)
-                                        .contentShape(Circle())
-                                }
-                                .accessibilityLabel("清空搜索")
-                            }
+                List {
+                    // 状态汇总与筛选
+                    Section {
+                        HStack(spacing: 10) {
+                            summaryColumn("已过期", count: snapshot.expiredCount, color: AppTheme.statusDanger(for: scheme))
+                            Divider()
+                            summaryColumn("临期 ≤\(DateHelper.formatWarnThreshold(warnMinutes))", count: snapshot.soonCount, color: AppTheme.statusWarning(for: scheme))
+                            Divider()
+                            summaryColumn("正常", count: snapshot.okCount, color: AppTheme.statusSuccess(for: scheme))
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .glassControl(in: Capsule(), interactive: false)
+                        .padding(.vertical, 4)
 
-                        Button {
-                            editorTarget = .create
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 42, height: 42)
-                                .background(AppTheme.brand(for: scheme), in: Circle())
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("记效期")
-                    }
-
-                    // 状态筛选
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
+                        Picker("状态筛选", selection: $selectedFilter) {
                             ForEach(filters, id: \.self) { f in
-                                Button {
-                                    selectedFilter = f
-                                } label: {
-                                    Text(f)
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 8)
-                                        .filterChip(selected: selectedFilter == f)
-                                        .contentShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
+                                Text(f).tag(f)
                             }
                         }
+                        .pickerStyle(.segmented)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 8, trailing: 12))
                     }
 
-                    // 统计栏（单次扫描结果）
-                    HStack(spacing: 10) {
-                        summaryCard("已过期", count: snapshot.expiredCount, color: AppTheme.statusDanger(for: scheme))
-                        summaryCard("临期 ≤\(DateHelper.formatWarnThreshold(warnMinutes))", count: snapshot.soonCount, color: AppTheme.statusWarning(for: scheme))
-                        summaryCard("正常", count: snapshot.okCount, color: AppTheme.statusSuccess(for: scheme))
-                    }
-
-                    // 批次卡片
+                    // 批次列表
                     if snapshot.filtered.isEmpty {
-                        VStack(spacing: 8) {
-                            Image(systemName: "checkmark.seal")
-                                .font(.largeTitle)
-                                .foregroundStyle(.secondary)
-                            Text("暂无匹配的效期记录")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                        Section {
+                            ContentUnavailableView(
+                                "暂无匹配的效期记录",
+                                systemImage: "checkmark.seal",
+                                description: Text("点击右上角「+」记录新的开封/制作批次")
+                            )
+                            .listRowBackground(Color.clear)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 48)
-                        .contentCard(cornerRadius: 22)
                     } else {
-                        LazyVStack(spacing: 12) {
+                        Section {
                             ForEach(snapshot.filtered, id: \.0.id) { batch, info in
-                                batchCard(batch, info: info)
+                                batchRow(batch, info: info)
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        Button(role: .destructive) {
+                                            store.deleteBatch(batch.id)
+                                        } label: {
+                                            Label("已消耗", systemImage: "checkmark")
+                                        }
+                                        Button {
+                                            editorTarget = .edit(batch)
+                                        } label: {
+                                            Label("编辑", systemImage: "pencil")
+                                        }
+                                        .tint(AppTheme.brand(for: scheme))
+                                    }
+                                    .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                        Button {
+                                            Task { await store.printBatchLabel(batch) }
+                                        } label: {
+                                            Label("打印", systemImage: "printer")
+                                        }
+                                        .tint(.blue)
+                                    }
                             }
                         }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 104)
+                .listStyle(.insetGrouped)
+                .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
+            }
+            .navigationTitle("效期")
+            .searchable(text: $searchText, prompt: "搜索批次名、保存方式或备注...")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        editorTarget = .create
+                    } label: {
+                        Label("记效期", systemImage: "plus")
+                    }
+                }
             }
         }
         .sheet(item: $editorTarget) { target in
@@ -141,7 +126,7 @@ struct ExpiryView: View {
                     store.deleteBatch(id)
                 }
             )
-            .presentationCornerRadius(32)
+            .tint(AppTheme.brand(for: scheme))
         }
     }
 
@@ -152,7 +137,6 @@ struct ExpiryView: View {
         let okCount: Int
     }
 
-    // 单次遍历完成全部状态统计与筛选排序，避免重复计算 DateHelper.expiryInfo
     private func computeSnapshot() -> ExpirySnapshot {
         let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
         let warn = warnMinutes
@@ -190,8 +174,8 @@ struct ExpiryView: View {
         return ExpirySnapshot(filtered: filtered, expiredCount: expired, soonCount: soon, okCount: ok)
     }
 
-    private func summaryCard(_ title: String, count: Int, color: Color) -> some View {
-        VStack(spacing: 4) {
+    private func summaryColumn(_ title: String, count: Int, color: Color) -> some View {
+        VStack(spacing: 2) {
             Text(title)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -202,12 +186,9 @@ struct ExpiryView: View {
                 .foregroundStyle(color)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 6)
-        .contentCard(cornerRadius: 18)
     }
 
-    private func batchCard(_ batch: ExpiryBatch, info: ExpiryInfo) -> some View {
+    private func batchRow(_ batch: ExpiryBatch, info: ExpiryInfo) -> some View {
         let color: Color = {
             switch info.status {
             case .expired: return AppTheme.statusDanger(for: scheme)
@@ -217,9 +198,9 @@ struct ExpiryView: View {
             }
         }()
 
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(batch.name)
                         .font(.headline)
                     Text("到期：\(info.displayExpiry) · \(batch.storage)")
@@ -236,8 +217,6 @@ struct ExpiryView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Divider().opacity(0.35)
-
             HStack(spacing: 8) {
                 Spacer()
                 Button {
@@ -245,46 +224,28 @@ struct ExpiryView: View {
                 } label: {
                     Label("打印", systemImage: "printer")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(AppTheme.brand(for: scheme))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
-                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("打印\(batch.name)效期贴")
+                .buttonStyle(.bordered)
 
                 Button {
                     editorTarget = .edit(batch)
                 } label: {
                     Label("编辑", systemImage: "pencil")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color.primary.opacity(0.08), in: Capsule())
-                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("编辑\(batch.name)")
+                .buttonStyle(.bordered)
 
                 Button {
                     store.deleteBatch(batch.id)
                 } label: {
-                    Label("已消耗/废弃", systemImage: "checkmark")
+                    Label("已消耗", systemImage: "checkmark")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color.primary.opacity(0.08), in: Capsule())
-                        .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("标记\(batch.name)为已消耗或废弃")
+                .buttonStyle(.bordered)
             }
+            .padding(.top, 2)
         }
-        .padding(16)
-        .contentCard(cornerRadius: 22)
+        .padding(.vertical, 3)
     }
 }
 
@@ -371,7 +332,6 @@ struct ExpiryEditorSheet: View {
                 Section("到期时间") {
                     if existing != nil && !originalExpiryDate.isEmpty {
                         Toggle("保留原到期时间（\(originalExpiryDate)）", isOn: $keepOriginalDate)
-                            .tint(AppTheme.brand(for: scheme))
                     }
 
                     if !keepOriginalDate {
@@ -426,7 +386,7 @@ struct ExpiryEditorSheet: View {
                         } label: {
                             Text(existing == nil ? "保存记录" : "保存修改")
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppTheme.onBrand(for: scheme))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .background(AppTheme.brand(for: scheme), in: Capsule())

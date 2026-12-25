@@ -48,87 +48,73 @@ struct PrepView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AmbientBackgroundView()
-                ScrollView {
-                    VStack(spacing: 12) {
+            List {
+                Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "magnifyingglass")
-                                    .foregroundStyle(.secondary)
-                                TextField("搜索备料名称、器皿或步骤...", text: $searchText)
-                                    .font(.subheadline)
-                                    .textInputAutocapitalization(.never)
-                                if !searchText.isEmpty {
-                                    Button { searchText = "" } label: {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .foregroundStyle(.secondary)
-                                    }
+                            ForEach(filters, id: \.self) { f in
+                                Button {
+                                    selectedFilter = f
+                                } label: {
+                                    Text(f)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 7)
+                                        .filterChip(selected: selectedFilter == f)
                                 }
+                                .buttonStyle(.plain)
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .glassControl(in: Capsule(), interactive: false)
-
-                            Button {
-                                editorTarget = .create
-                            } label: {
-                                Image(systemName: "plus")
-                                    .font(.subheadline.weight(.bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 40, height: 40)
-                                    .background(AppTheme.brand(for: scheme), in: Circle())
-                            }
-                            .buttonStyle(.plain)
                         }
+                        .padding(.vertical, 2)
+                    }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                }
 
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(filters, id: \.self) { f in
-                                    Button {
-                                        selectedFilter = f
+                if filteredDocs.isEmpty {
+                    Section {
+                        ContentUnavailableView(
+                            "暂无匹配的备料标准",
+                            systemImage: "list.clipboard",
+                            description: Text("点击右上角「+」添加新的备料标准")
+                        )
+                        .listRowBackground(Color.clear)
+                    }
+                } else {
+                    Section {
+                        ForEach(filteredDocs) { doc in
+                            prepRow(doc)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button(role: .destructive) {
+                                        store.deleteSop(doc.id)
                                     } label: {
-                                        Text(f)
-                                            .font(.caption.weight(.semibold))
-                                            .padding(.horizontal, 14)
-                                            .padding(.vertical, 7)
-                                            .filterChip(selected: selectedFilter == f)
+                                        Label("删除", systemImage: "trash")
                                     }
-                                    .buttonStyle(.plain)
+                                    Button {
+                                        editorTarget = .edit(doc)
+                                    } label: {
+                                        Label("编辑", systemImage: "pencil")
+                                    }
+                                    .tint(AppTheme.brand(for: scheme))
                                 }
-                            }
-                        }
-
-                        if filteredDocs.isEmpty {
-                            VStack(spacing: 8) {
-                                Image(systemName: "list.clipboard")
-                                    .font(.largeTitle)
-                                    .foregroundStyle(.secondary)
-                                Text("暂无匹配的备料标准")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 48)
-                            .contentCard(cornerRadius: 22)
-                        } else {
-                            LazyVStack(spacing: 12) {
-                                ForEach(filteredDocs) { doc in
-                                    prepCard(doc)
-                                }
-                            }
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 32)
                 }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle("备料")
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $searchText, prompt: "搜索备料名称、器皿或步骤...")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("完成") { dismiss() }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        editorTarget = .create
+                    } label: {
+                        Label("新增备料", systemImage: "plus")
+                    }
                 }
             }
             .sheet(item: $editorTarget) { target in
@@ -140,18 +126,17 @@ struct PrepView: View {
                 } onDelete: { id in
                     store.deleteSop(id)
                 }
-                .presentationCornerRadius(32)
+                .tint(AppTheme.brand(for: scheme))
             }
         }
     }
 
-    private func prepCard(_ doc: SopDoc) -> some View {
+    private func prepRow(_ doc: SopDoc) -> some View {
         let isExpanded = expandedIds.contains(doc.id)
         let activePortion = store.selectedPortions[doc.id] ?? doc.variants.first?.size ?? ""
         let activeVariant = doc.variants.first(where: { $0.size == activePortion }) ?? doc.variants.first
 
         return VStack(alignment: .leading, spacing: 10) {
-            // 标题与展开箭头独立作为按钮，避免与份量切换胶囊抢手势
             Button {
                 toggleExpand(doc.id)
             } label: {
@@ -166,7 +151,7 @@ struct PrepView: View {
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(Color.primary.opacity(0.08), in: Capsule())
+                                .background(Color(.tertiarySystemFill), in: Capsule())
                         }
 
                         HStack(spacing: 6) {
@@ -180,20 +165,18 @@ struct PrepView: View {
                     }
                     Spacer()
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 40, height: 40)
-                        .background(Color.primary.opacity(0.06), in: Circle())
-                        .contentShape(Circle())
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 28, height: 34)
+                        .contentShape(Rectangle())
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(doc.title)，点击\(isExpanded ? "收起" : "展开")详情")
 
             if !doc.variants.isEmpty {
                 HStack(spacing: 6) {
-                    Text("份量:")
+                    Text("份量")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     ForEach(doc.variants) { v in
@@ -202,25 +185,24 @@ struct PrepView: View {
                         } label: {
                             Text(v.size)
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(v.size == activePortion ? .white : .primary)
-                                .padding(.horizontal, 11)
-                                .padding(.vertical, 6)
+                                .foregroundStyle(v.size == activePortion ? AppTheme.onBrand(for: scheme) : .primary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
                                 .background(
                                     v.size == activePortion
                                         ? AppTheme.brand(for: scheme)
-                                        : Color.primary.opacity(0.08),
+                                        : Color(.tertiarySystemFill),
                                     in: Capsule()
                                 )
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("切换到\(v.size)")
                     }
                 }
             }
 
             if isExpanded {
-                Divider().opacity(0.35)
+                Divider()
 
                 if let v = activeVariant {
                     if !v.ingredients.isEmpty {
@@ -250,19 +232,12 @@ struct PrepView: View {
                     } label: {
                         Label("编辑", systemImage: "pencil")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppTheme.brand(for: scheme))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
-                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("编辑\(doc.title)")
+                    .buttonStyle(.bordered)
                 }
             }
         }
-        .padding(16)
-        .contentCard(cornerRadius: 22)
+        .padding(.vertical, 4)
     }
 
     private func toggleExpand(_ id: String) {
@@ -284,7 +259,7 @@ struct PrepView: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(Color.primary.opacity(0.06), in: Capsule())
+        .background(Color(.tertiarySystemFill), in: Capsule())
     }
 
     private func detailBlock(_ title: String, text: String) -> some View {
@@ -389,13 +364,13 @@ struct PrepEditorSheet: View {
                                     } label: {
                                         Text(variants[idx].size)
                                             .font(.caption.weight(.semibold))
-                                            .foregroundStyle(activeVariantIndex == idx ? .white : .primary)
+                                            .foregroundStyle(activeVariantIndex == idx ? AppTheme.onBrand(for: scheme) : .primary)
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 6)
                                             .background(
                                                 activeVariantIndex == idx
                                                     ? AppTheme.brand(for: scheme)
-                                                    : Color.primary.opacity(0.08),
+                                                    : Color(.tertiarySystemFill),
                                                 in: Capsule()
                                             )
                                     }

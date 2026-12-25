@@ -41,7 +41,6 @@ struct ContentView: View {
     @State private var showAI = false
     @State private var showPrep = false
 
-    // 保留各页面搜索与筛选状态，配合单页渲染既流畅又不丢失浏览位置状态
     @State private var recipeSearch = ""
     @State private var recipeFilter = "全部"
     @State private var inventorySearch = ""
@@ -53,20 +52,20 @@ struct ContentView: View {
         ZStack(alignment: .top) {
             mainTabContainer
 
-            // Toast 通知（顶层悬浮，不拦截点击）
             if let toast = store.toast {
                 Text(toast.text)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(toast.isError ? .white : .primary)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
-                    .background(
-                        toast.isError
-                            ? AppTheme.statusDanger(for: scheme)
-                            : Color.black.opacity(0.82),
-                        in: Capsule()
-                    )
-                    .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+                    .background {
+                        if toast.isError {
+                            Capsule().fill(AppTheme.statusDanger(for: scheme))
+                        } else {
+                            Capsule().fill(.regularMaterial)
+                        }
+                    }
+                    .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
                     .padding(.top, 12)
                     .allowsHitTesting(false)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -74,19 +73,15 @@ struct ContentView: View {
                     .zIndex(99)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            // 将背景放在 .background 中，绝不参与前景布局计算，彻底杜绝顶栏被顶出安全区与底栏被截断
-            AmbientBackgroundView()
-        }
+        .tint(AppTheme.brand(for: scheme))
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .sheet(isPresented: $showAI) {
             AIAssistantView()
-                .presentationCornerRadius(32)
+                .tint(AppTheme.brand(for: scheme))
         }
         .sheet(isPresented: $showPrep) {
             PrepView()
-                .presentationCornerRadius(32)
+                .tint(AppTheme.brand(for: scheme))
         }
     }
 
@@ -103,7 +98,7 @@ struct ContentView: View {
         #endif
     }
 
-    // MARK: - iOS 26+ 原生 TabView + 系统悬浮胶囊 + 底栏常驻不收起 + 分离式 AI 圆形按钮
+    // MARK: - iOS 26+ 原生 TabView + 系统 Liquid Glass 分离式 AI 按钮
 
     #if compiler(>=6.2)
     @available(iOS 26.0, *)
@@ -111,30 +106,24 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             Tab(MainTab.recipes.title, systemImage: MainTab.recipes.systemImage, value: MainTab.recipes) {
                 RecipesView(showPrep: $showPrep, searchText: $recipeSearch, selectedFilter: $recipeFilter)
-                    .background { AmbientBackgroundView() }
             }
 
             Tab(MainTab.inventory.title, systemImage: MainTab.inventory.systemImage, value: MainTab.inventory) {
                 InventoryView(searchText: $inventorySearch, selectedFilter: $inventoryFilter)
-                    .background { AmbientBackgroundView() }
             }
             .badge(store.lowStockCount)
 
             Tab(MainTab.expiry.title, systemImage: MainTab.expiry.systemImage, value: MainTab.expiry) {
                 ExpiryView(searchText: $expirySearch, selectedFilter: $expiryFilter)
-                    .background { AmbientBackgroundView() }
             }
             .badge(store.expiryAlertCount)
 
             Tab(MainTab.profile.title, systemImage: MainTab.profile.systemImage, value: MainTab.profile) {
                 ProfileView()
-                    .background { AmbientBackgroundView() }
             }
 
-            // 利用原生 role: .search 在悬浮胶囊右侧生成系统级分离圆形 Liquid Glass 按钮
             Tab(value: MainTab.ai, role: .search) {
                 Color.clear
-                    .background { AmbientBackgroundView() }
             } label: {
                 Label(MainTab.ai.title, systemImage: MainTab.ai.systemImage)
             }
@@ -152,7 +141,7 @@ struct ContentView: View {
     }
     #endif
 
-    // MARK: - iOS 17–25 及旧版 SDK 平滑回退：自定义悬浮胶囊导航栏
+    // MARK: - iOS 17–25 回退：原生材质悬浮胶囊导航栏
 
     private var legacyFloatingTabContainer: some View {
         ZStack(alignment: .bottom) {
@@ -182,16 +171,13 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "sparkles")
                         .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(AppTheme.onBrand(for: scheme))
                         .frame(width: 56, height: 56)
-                        .background(
-                            scheme == .dark ? Color.white.opacity(0.20) : Color(red: 0.12, green: 0.10, blue: 0.09),
-                            in: Circle()
-                        )
+                        .background(AppTheme.brand(for: scheme), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .glassControl(in: Circle(), interactive: false)
+                .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
                 .accessibilityLabel("AI 门店助手")
             }
             .padding(.horizontal, 16)
@@ -209,8 +195,6 @@ struct ContentView: View {
         }
     }
 }
-
-// MARK: - 回退方案：支持全槽位点击与按住左右滑动的 Liquid Glass 导航栏
 
 private struct SlidingGlassTabBar: View {
     @Environment(\.colorScheme) private var scheme
@@ -230,11 +214,7 @@ private struct SlidingGlassTabBar: View {
 
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(
-                        scheme == .dark
-                            ? Color.white.opacity(0.18)
-                            : Color.white.opacity(0.92)
-                    )
+                    .fill(Color(.secondarySystemGroupedBackground))
                     .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.08), radius: 6, x: 0, y: 2)
                     .frame(width: slotWidth, height: barHeight - barPadding * 2)
                     .offset(x: barPadding + activeOffset)
@@ -252,7 +232,7 @@ private struct SlidingGlassTabBar: View {
                                 Text(tab.title)
                                     .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
                             }
-                            .foregroundStyle(isSelected ? AppTheme.brand(for: scheme) : .primary.opacity(0.76))
+                            .foregroundStyle(isSelected ? AppTheme.brand(for: scheme) : .secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                             if badge > 0 {

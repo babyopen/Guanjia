@@ -54,94 +54,94 @@ struct RecipesView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                // 内联搜索 + 功能按钮
-                HStack(spacing: 8) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("搜索饮品名、原料或步骤...", text: $searchText)
-                            .font(.subheadline)
-                            .textInputAutocapitalization(.never)
-                        if !searchText.isEmpty {
-                            Button { searchText = "" } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 28, height: 28)
-                                    .contentShape(Circle())
+        NavigationStack {
+            List {
+                // 分类筛选栏
+                Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(filters, id: \.self) { f in
+                                Button {
+                                    selectedFilter = f
+                                } label: {
+                                    Text(f)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 7)
+                                        .filterChip(selected: selectedFilter == f)
+                                        .contentShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .accessibilityLabel("清空搜索")
                         }
+                        .padding(.vertical, 2)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .glassControl(in: Capsule(), interactive: false)
-
-                    Button {
-                        showPrep = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "list.clipboard")
-                            Text("备料")
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .glassControl(in: Capsule(), interactive: true)
-                    .accessibilityLabel("打开备料")
-
-                    Button {
-                        editorTarget = .create
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 42, height: 42)
-                            .background(AppTheme.brand(for: scheme), in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("新增配方")
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
                 }
 
-                // 分类筛选胶囊
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(filters, id: \.self) { f in
-                            Button {
-                                selectedFilter = f
-                            } label: {
-                                Text(f)
-                                    .font(.caption.weight(.semibold))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 8)
-                                    .filterChip(selected: selectedFilter == f)
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                // 列表
+                // 配方列表
                 if filteredRecipes.isEmpty {
-                    emptyView
+                    Section {
+                        ContentUnavailableView(
+                            store.state.recipes.isEmpty ? "还没有配方" : "没有匹配的配方",
+                            systemImage: "cup.and.saucer",
+                            description: Text(store.state.recipes.isEmpty ? "点击右上角「+」开始添加第一杯配方" : "换个关键词或分类试试")
+                        )
+                        .listRowBackground(Color.clear)
+                    }
                 } else {
-                    LazyVStack(spacing: 12) {
+                    Section {
                         ForEach(filteredRecipes) { recipe in
-                            recipeCard(recipe)
+                            recipeRow(recipe)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button(role: .destructive) {
+                                        pendingDeleteRecipe = recipe
+                                    } label: {
+                                        Label("删除", systemImage: "trash")
+                                    }
+                                    Button {
+                                        editorTarget = .edit(recipe)
+                                    } label: {
+                                        Label("编辑", systemImage: "pencil")
+                                    }
+                                    .tint(AppTheme.brand(for: scheme))
+                                }
+                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                    Button {
+                                        store.toggleFavorite(recipe.id)
+                                    } label: {
+                                        Label(
+                                            recipe.favorite ? "取消收藏" : "收藏",
+                                            systemImage: recipe.favorite ? "heart.slash" : "heart"
+                                        )
+                                    }
+                                    .tint(.pink)
+                                }
                         }
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 104)
+            .listStyle(.insetGrouped)
+            .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
+            .navigationTitle("配方")
+            .searchable(text: $searchText, prompt: "搜索饮品名、原料或步骤...")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showPrep = true
+                    } label: {
+                        Label("备料", systemImage: "list.clipboard")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        editorTarget = .create
+                    } label: {
+                        Label("新增配方", systemImage: "plus")
+                    }
+                }
+            }
         }
         .sheet(item: $editorTarget) { target in
             RecipeEditorSheet(
@@ -152,7 +152,7 @@ struct RecipesView: View {
             } onDelete: { id in
                 store.deleteRecipe(id)
             }
-            .presentationCornerRadius(32)
+            .tint(AppTheme.brand(for: scheme))
         }
         .alert(
             "确认删除「\(pendingDeleteRecipe?.name ?? "")」？",
@@ -186,7 +186,7 @@ struct RecipesView: View {
         }
     }
 
-    private func recipeCard(_ recipe: Recipe) -> some View {
+    private func recipeRow(_ recipe: Recipe) -> some View {
         let isExpanded = expandedIds.contains(recipe.id)
         let activeSize = store.selectedSizes[recipe.id] ?? recipe.variants.first?.size ?? recipe.size
         let activeVariant = recipe.variants.first(where: { $0.size == activeSize }) ?? recipe.variants.first
@@ -196,7 +196,6 @@ struct RecipesView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
-                    // 标题区域独立作为展开/收起按钮，避免与杯型胶囊和心形收藏抢手势
                     Button {
                         toggleExpand(recipe.id)
                     } label: {
@@ -209,17 +208,16 @@ struct RecipesView: View {
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(Color.primary.opacity(0.08), in: Capsule())
+                                .background(Color(.tertiarySystemFill), in: Capsule())
                             Spacer(minLength: 0)
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(recipe.name)，点击\(isExpanded ? "收起" : "展开")详情")
 
                     if !recipe.variants.isEmpty {
                         HStack(spacing: 6) {
-                            Text("规格:")
+                            Text("规格")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             ForEach(recipe.variants) { v in
@@ -228,57 +226,52 @@ struct RecipesView: View {
                                 } label: {
                                     Text(v.size)
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(v.size == activeSize ? .white : .primary)
-                                        .padding(.horizontal, 11)
-                                        .padding(.vertical, 6)
+                                        .foregroundStyle(v.size == activeSize ? AppTheme.onBrand(for: scheme) : .primary)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
                                         .background(
                                             v.size == activeSize
                                                 ? AppTheme.brand(for: scheme)
-                                                : Color.primary.opacity(0.07),
+                                                : Color(.tertiarySystemFill),
                                             in: Capsule()
                                         )
                                         .contentShape(Capsule())
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("切换到\(v.size)")
                             }
                         }
                     }
                 }
 
-                HStack(spacing: 6) {
-                    Button {
-                        store.toggleFavorite(recipe.id)
-                    } label: {
-                        Image(systemName: recipe.favorite ? "heart.fill" : "heart")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(recipe.favorite ? .pink : .secondary)
-                            .frame(width: 40, height: 40)
-                            .background(Color.primary.opacity(0.06), in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(recipe.favorite ? "取消收藏\(recipe.name)" : "收藏\(recipe.name)")
-
-                    Button {
-                        toggleExpand(recipe.id)
-                    } label: {
-                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 40, height: 40)
-                            .background(Color.primary.opacity(0.06), in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(isExpanded ? "收起详情" : "展开详情")
+                Button {
+                    store.toggleFavorite(recipe.id)
+                } label: {
+                    Image(systemName: recipe.favorite ? "heart.fill" : "heart")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(recipe.favorite ? .pink : .secondary)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(recipe.favorite ? "取消收藏\(recipe.name)" : "收藏\(recipe.name)")
+
+                Button {
+                    toggleExpand(recipe.id)
+                } label: {
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 28, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isExpanded ? "收起详情" : "展开详情")
             }
 
             if isExpanded {
-                Divider().opacity(0.4)
+                Divider()
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("原料配比（\(activeSize)）")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -288,7 +281,7 @@ struct RecipesView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("制作步骤")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -298,54 +291,28 @@ struct RecipesView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Spacer()
                     Button {
                         editorTarget = .edit(recipe)
                     } label: {
-                        Label("编辑配方", systemImage: "pencil")
+                        Label("编辑", systemImage: "pencil")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppTheme.brand(for: scheme))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(AppTheme.brand(for: scheme).opacity(0.12), in: Capsule())
-                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("编辑\(recipe.name)")
+                    .buttonStyle(.bordered)
 
-                    Button {
+                    Button(role: .destructive) {
                         pendingDeleteRecipe = recipe
                     } label: {
-                        Label("删除配方", systemImage: "trash")
+                        Label("删除", systemImage: "trash")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color(red: 0.78, green: 0.12, blue: 0.12))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(Color.red.opacity(0.12), in: Capsule())
-                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("删除\(recipe.name)")
+                    .buttonStyle(.bordered)
                 }
+                .padding(.top, 2)
             }
         }
-        .padding(16)
-        .contentCard(cornerRadius: 22)
-    }
-
-    private var emptyView: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "cup.and.saucer")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-            Text(store.state.recipes.isEmpty ? "还没有配方，点击右上角「+」开始添加吧" : "没有匹配的配方")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 48)
-        .contentCard(cornerRadius: 22)
+        .padding(.vertical, 4)
     }
 }
 
@@ -418,7 +385,6 @@ struct RecipeEditorSheet: View {
                 }
 
                 Section("杯型规格与配比") {
-                    // 预设杯型快捷添加（与 Web 端 CUP_SIZE_PRESETS 一致）
                     HStack(spacing: 8) {
                         ForEach(presetSizes, id: \.self) { preset in
                             let exists = variants.contains(where: { $0.size == preset })
@@ -431,7 +397,7 @@ struct RecipeEditorSheet: View {
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
                                     .background(
-                                        exists ? Color.primary.opacity(0.05) : AppTheme.brand(for: scheme).opacity(0.12),
+                                        exists ? Color(.tertiarySystemFill) : AppTheme.brand(for: scheme).opacity(0.14),
                                         in: Capsule()
                                     )
                             }
@@ -448,13 +414,13 @@ struct RecipeEditorSheet: View {
                                 } label: {
                                     Text(variants[idx].size.isEmpty ? "未命名" : variants[idx].size)
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(activeVariantIndex == idx ? .white : .primary)
+                                        .foregroundStyle(activeVariantIndex == idx ? AppTheme.onBrand(for: scheme) : .primary)
                                         .padding(.horizontal, 12)
                                         .padding(.vertical, 6)
                                         .background(
                                             activeVariantIndex == idx
                                                 ? AppTheme.brand(for: scheme)
-                                                : Color.primary.opacity(0.08),
+                                                : Color(.tertiarySystemFill),
                                             in: Capsule()
                                         )
                                 }
