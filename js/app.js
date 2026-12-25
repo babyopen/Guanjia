@@ -140,6 +140,10 @@
         updateExpiryPreview();
         return;
       }
+      if (e.target && e.target.id === 'print-copies-input') {
+        syncPrintCopiesUI(e.target.value);
+        return;
+      }
       const field = e.target.dataset && e.target.dataset.vfield;
       const idx = Number(e.target.dataset && e.target.dataset.index);
       if (field && Number.isInteger(idx) && draftVariants[idx]) {
@@ -168,6 +172,14 @@
       } else if (action === 'save-and-print-expiry') {
         const form = document.getElementById('modal-form');
         if (form) saveExpiryFromForm(form, true);
+      } else if (action === 'print-copies-step') {
+        const input = document.getElementById('print-copies-input');
+        const delta = Number(btn.dataset.delta) || 0;
+        syncPrintCopiesUI((Number(input && input.value) || 1) + delta);
+      } else if (action === 'close-modal-btn') {
+        closeModal();
+      } else if (action === 'goto-printer-settings') {
+        openPrinterSettingsModal();
       } else if (action === 'add-preset-variant') {
         addDraftVariant(btn.dataset.size);
       } else if (action === 'add-custom-variant') {
@@ -675,6 +687,45 @@
         return;
       }
 
+      if (mode === 'print-label') {
+        const target = __activePrintBatch;
+        if (!target) {
+          closeModal();
+          return;
+        }
+        const cfg = getPrinterSettings();
+        if (!cfg.user || !cfg.ukey || !cfg.sn) {
+          openPrinterSettingsModal();
+          return;
+        }
+        const copies = syncPrintCopiesUI(fd.get('copies'));
+        const submitBtn = document.getElementById('print-modal-submit');
+        const resultBox = document.getElementById('print-modal-result');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = '正在发送打印…';
+        }
+        if (resultBox) resultBox.classList.add('hidden');
+        printExpiryLabel(target, cfg, copies).then((res) => {
+          if (res.ok) {
+            closeModal();
+            showToast(`已发送打印（${copies} 份）`);
+          } else {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = `确认打印（${copies} 份）`;
+            }
+            if (resultBox) {
+              resultBox.classList.remove('hidden');
+              resultBox.style.color = '#C81E1E';
+              resultBox.textContent = `打印失败：${res.msg}`;
+            }
+            showToast(`打印失败：${res.msg}`);
+          }
+        });
+        return;
+      }
+
       if (mode === 'printer-settings') {
         state.settings.printer = readDraftPrinterFromForm();
         saveState();
@@ -914,16 +965,8 @@
         return;
       }
 
-      const cfg = getPrinterSettings();
-      if (!cfg.user || !cfg.ukey || !cfg.sn) {
-        showToast('已保存记录，请先配置飞鹅打印机');
-        openPrinterSettingsModal();
-        return;
-      }
-      showToast(`已保存，正在打印「${savedBatch.name}」...`);
-      printExpiryLabel(savedBatch, cfg, cfg.copies).then((res) => {
-        showToast(res.ok ? `已保存并发送打印（${cfg.copies} 份）` : `已保存，打印失败：${res.msg}`);
-      });
+      showToast(isEdit ? '效期批次已更新' : '已记录效期批次');
+      openLabelPrintModal(savedBatch);
     }
 
     document.querySelector('main').addEventListener('click', (e) => {
@@ -1135,16 +1178,7 @@
       } else if (action === 'print-expiry') {
         const target = state.batches.find(b => b.id === id);
         if (!target) return;
-        const cfg = getPrinterSettings();
-        if (!cfg.user || !cfg.ukey || !cfg.sn) {
-          showToast('请先配置飞鹅打印机');
-          openPrinterSettingsModal();
-          return;
-        }
-        showToast(`正在打印「${target.name}」...`);
-        printExpiryLabel(target, cfg, cfg.copies).then((res) => {
-          showToast(res.ok ? `已发送打印（${cfg.copies} 份）` : `打印失败：${res.msg}`);
-        });
+        openLabelPrintModal(target);
       } else if (action === 'remove-batch') {
         const target = state.batches.find(b => b.id === id);
         openConfirmDialog({

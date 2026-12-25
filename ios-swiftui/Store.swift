@@ -587,47 +587,49 @@ final class ShopStore: ObservableObject {
     }
 
     @discardableResult
-    func printBatchLabel(_ batch: ExpiryBatch) async -> (ok: Bool, message: String) {
+    func printLabel(_ payload: LabelPrintPayload, copies: Int? = nil) async -> (ok: Bool, message: String) {
         let printer = trimmedPrinter(state.settings.printer)
         guard printer.isConfigured else {
             let msg = "请先在「我的 → 飞鹅云标签打印」填写 USER / UKEY / SN"
             showToast(msg, isError: true)
             return (false, msg)
         }
-        let info = DateHelper.expiryInfo(for: batch, warnMinutes: state.settings.expiryWarningMinutes)
-        let w = printer.paperWidth
-        let h = printer.paperHeight
-        let dir = printer.direction
-        let safeName = xmlEscape(batch.name)
-        let safeStorage = xmlEscape(batch.storage)
-        let safeExpiry = xmlEscape(info.labelExpiry)
-        let safeNote = xmlEscape(batch.note)
-        let storeName = xmlEscape(state.account.storeName)
-        let nowStr = xmlEscape(DateHelper.formatDateTime(Date()))
+        let safeTitle = xmlEscape(payload.title)
+        let safeStorage = xmlEscape(payload.storage)
+        let safeExpiry = xmlEscape(payload.expiryText)
+        let safeOpened = xmlEscape(payload.openedText)
+        let safeFooter = xmlEscape(String(payload.footerText.prefix(18)))
 
-        var lines = [
-            "<SIZE>\(w),\(h)</SIZE>",
-            "<DIRECTION>\(dir)</DIRECTION>",
-            "<TEXT x=\"16\" y=\"16\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">\(safeName)</TEXT>",
+        let lines = [
+            "<SIZE>\(printer.paperWidth),\(printer.paperHeight)</SIZE>",
+            "<DIRECTION>\(printer.direction)</DIRECTION>",
+            "<TEXT x=\"16\" y=\"16\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">\(safeTitle)</TEXT>",
             "<TEXT x=\"16\" y=\"56\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">保存：\(safeStorage)</TEXT>",
             "<TEXT x=\"16\" y=\"92\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">到期：\(safeExpiry)</TEXT>",
-            "<TEXT x=\"16\" y=\"128\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">开封：\(nowStr)</TEXT>"
+            "<TEXT x=\"16\" y=\"128\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">开封：\(safeOpened)</TEXT>",
+            "<TEXT x=\"16\" y=\"164\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">\(safeFooter)</TEXT>"
         ]
-        if !safeNote.isEmpty {
-            lines.append("<TEXT x=\"16\" y=\"164\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">备注：\(String(safeNote.prefix(14)))</TEXT>")
-        } else {
-            lines.append("<TEXT x=\"16\" y=\"164\" font=\"12\" w=\"1\" h=\"1\" r=\"0\">\(String(storeName.prefix(14)))</TEXT>")
-        }
-
+        let times = max(1, copies ?? payload.defaultCopies)
         let result = await sendFeieyun(
             apiname: "Open_printLabelMsg",
             sn: printer.sn,
             content: lines.joined(separator: "\n"),
-            times: max(1, printer.copies),
+            times: times,
             printer: printer
         )
-        showToast(result.message, isError: !result.ok)
+        showToast(result.ok ? "已发送打印任务（\(times) 份）" : result.message, isError: !result.ok)
         return result
+    }
+
+    @discardableResult
+    func printBatchLabel(_ batch: ExpiryBatch, copiesOverride: Int? = nil) async -> (ok: Bool, message: String) {
+        let payload = LabelPrintPayload.from(
+            batch: batch,
+            warnMinutes: state.settings.expiryWarningMinutes,
+            storeName: state.account.storeName,
+            copies: copiesOverride ?? state.settings.printer.copies
+        )
+        return await printLabel(payload, copies: copiesOverride)
     }
 
     @discardableResult

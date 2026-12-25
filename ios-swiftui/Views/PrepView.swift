@@ -50,23 +50,7 @@ struct PrepView: View {
         NavigationStack {
             List {
                 Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(filters, id: \.self) { f in
-                                Button {
-                                    selectedFilter = f
-                                } label: {
-                                    Text(f)
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 7)
-                                        .filterChip(selected: selectedFilter == f)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
+                    FilterBarView(options: filters, selection: $selectedFilter)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
                 }
@@ -187,30 +171,14 @@ struct PrepView: View {
             .buttonStyle(.plain)
 
             if !doc.variants.isEmpty {
-                HStack(spacing: 6) {
-                    Text("份量")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    ForEach(doc.variants) { v in
-                        Button {
-                            store.selectedPortions[doc.id] = v.size
-                        } label: {
-                            Text(v.size)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(v.size == activePortion ? AppTheme.onBrand(for: scheme) : .primary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(
-                                    v.size == activePortion
-                                        ? AppTheme.brand(for: scheme)
-                                        : Color(.tertiarySystemFill),
-                                    in: Capsule()
-                                )
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+                PillSelectorView(
+                    label: "份量",
+                    options: doc.variants.map(\.size),
+                    selection: Binding(
+                        get: { activePortion },
+                        set: { store.selectedPortions[doc.id] = $0 }
+                    )
+                )
             }
 
             if isExpanded {

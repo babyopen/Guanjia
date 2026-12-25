@@ -92,10 +92,7 @@ function escapeHtml(str) {
             ? ['全部', ...getPrepCategories()]
             : (FILTER_OPTIONS[activeTab] || ['全部'])));
       const current = filters[activeTab] || '全部';
-      bar.innerHTML = options.map(opt => {
-        const isActive = opt === current;
-        return `<button type="button" data-filter="${escapeHtml(opt)}" class="filter-pill btn-tap ${isActive ? 'is-active' : ''}">${escapeHtml(opt)}</button>`;
-      }).join('');
+      bar.innerHTML = renderFilterPills({ options, active: current });
     }
 
     

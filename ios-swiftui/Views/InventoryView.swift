@@ -85,24 +85,7 @@ struct InventoryView: View {
                     .padding(.vertical, 4)
                     .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(filters, id: \.self) { f in
-                                Button {
-                                    selectedFilter = f
-                                } label: {
-                                    Text(f)
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 7)
-                                        .filterChip(selected: selectedFilter == f)
-                                        .contentShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
+                    FilterBarView(options: filters, selection: $selectedFilter)
                     .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
                 }
 
@@ -313,7 +296,7 @@ struct InventoryEditorSheet: View {
     @State private var qtyText: String
     @State private var unit: String
     @State private var minQtyText: String
-    @State private var showDeleteConfirm = false
+    
 
     private var isDirty: Bool {
         if let existing {
@@ -360,8 +343,16 @@ struct InventoryEditorSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
+        GlassEditorSheet(
+            title: existing == nil ? "新增原料" : "编辑原料",
+            saveLabel: existing == nil ? "保存" : "保存修改",
+            saveDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty,
+            isDirty: isDirty,
+            deleteTitle: existing != nil ? "删除原料" : nil,
+            deleteConfirmTitle: "确认删除原料？",
+            onSave: submitSave,
+            onDelete: existing.map { item in { onDelete(item.id) } }
+        ) {
                 Section("原料信息") {
                     TextField("原料名称 *", text: $name)
                     Picker("分类", selection: $category) {
@@ -391,50 +382,21 @@ struct InventoryEditorSheet: View {
                 }
 
                 .glassSheetRowBackground()
-
-                if existing != nil {
-                    Section {
-                        Button("删除原料", role: .destructive) {
-                            showDeleteConfirm = true
-                        }
-                    }
-                    .glassSheetRowBackground()
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .navigationTitle(existing == nil ? "新增原料" : "编辑原料")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? "保存" : "保存修改") {
-                        let q = max(0, Double(qtyText) ?? 0)
-                        let m = max(0, Double(minQtyText) ?? 0)
-                        let item = InventoryItem(
-                            id: existing?.id ?? "i_\(UUID().uuidString.prefix(8))",
-                            name: name.trimmingCharacters(in: .whitespaces),
-                            category: category,
-                            qty: (q * 100).rounded() / 100,
-                            unit: unit.trimmingCharacters(in: .whitespaces).isEmpty ? "个" : unit.trimmingCharacters(in: .whitespaces),
-                            minQty: (m * 100).rounded() / 100
-                        )
-                        onSave(item)
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-            .confirmationDialog("确认删除原料？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-                Button("删除原料", role: .destructive) {
-                    if let existing { onDelete(existing.id) }
-                    dismiss()
-                }
-                Button("取消", role: .cancel) {}
-            }
         }
-        .interactiveDismissDisabled(isDirty)
+    }
+
+    private func submitSave() {
+        let q = max(0, Double(qtyText) ?? 0)
+        let m = max(0, Double(minQtyText) ?? 0)
+        let item = InventoryItem(
+            id: existing?.id ?? "i_\(UUID().uuidString.prefix(8))",
+            name: name.trimmingCharacters(in: .whitespaces),
+            category: category,
+            qty: (q * 100).rounded() / 100,
+            unit: unit.trimmingCharacters(in: .whitespaces).isEmpty ? "个" : unit.trimmingCharacters(in: .whitespaces),
+            minQty: (m * 100).rounded() / 100
+        )
+        onSave(item)
+        dismiss()
     }
 }

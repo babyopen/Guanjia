@@ -58,24 +58,7 @@ struct RecipesView: View {
             List {
                 // 分类筛选栏
                 Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(filters, id: \.self) { f in
-                                Button {
-                                    selectedFilter = f
-                                } label: {
-                                    Text(f)
-                                        .font(.caption.weight(.semibold))
-                                        .padding(.horizontal, 14)
-                                        .padding(.vertical, 7)
-                                        .filterChip(selected: selectedFilter == f)
-                                        .contentShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
+                    FilterBarView(options: filters, selection: $selectedFilter)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
                 }
@@ -229,30 +212,14 @@ struct RecipesView: View {
                     .buttonStyle(.plain)
 
                     if !recipe.variants.isEmpty {
-                        HStack(spacing: 6) {
-                            Text("规格")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            ForEach(recipe.variants) { v in
-                                Button {
-                                    store.selectedSizes[recipe.id] = v.size
-                                } label: {
-                                    Text(v.size)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(v.size == activeSize ? AppTheme.onBrand(for: scheme) : .primary)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 4)
-                                        .background(
-                                            v.size == activeSize
-                                                ? AppTheme.brand(for: scheme)
-                                                : Color(.tertiarySystemFill),
-                                            in: Capsule()
-                                        )
-                                        .contentShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                        PillSelectorView(
+                            label: "规格",
+                            options: recipe.variants.map(\.size),
+                            selection: Binding(
+                                get: { activeSize },
+                                set: { store.selectedSizes[recipe.id] = $0 }
+                            )
+                        )
                     }
                 }
 

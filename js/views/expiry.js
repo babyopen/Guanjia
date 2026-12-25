@@ -203,13 +203,13 @@
           <label class="field-label">备注</label>
           <input name="note" value="${isEdit ? escapeHtml(batch.note || '') : ''}" placeholder="例如：晚班记得检查" class="glass-input w-full" />
         </div>
-        <div class="grid ${isEdit ? 'grid-cols-3' : 'grid-cols-2'} gap-2.5 pt-1">
-          ${isEdit ? `<button type="button" data-action="delete-expiry-modal" data-id="${escapeHtml(batch.id)}" class="btn-tap btn-danger-soft py-3 rounded-full text-[13.5px] font-semibold">删除</button>` : ''}
-          <button type="button" data-action="save-and-print-expiry" class="btn-tap glass-chip inline-flex items-center justify-center gap-1.5 py-3 rounded-full text-[14px] font-bold" style="color: var(--accent-deep);">
-            <i data-lucide="printer" class="w-4 h-4"></i> 打印
-          </button>
-          <button type="submit" class="btn-tap glass-pill-btn py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存修改' : '保存记录'}</button>
-        </div>
+        ${renderModalFooter({
+          isEdit,
+          deleteAction: 'delete-expiry-modal',
+          deleteId: isEdit ? batch.id : '',
+          extraHtml: `<button type="button" data-action="save-and-print-expiry" class="btn-tap glass-chip inline-flex items-center justify-center gap-1.5 py-3 rounded-full text-[14px] font-bold" style="color: var(--accent-deep);"><i data-lucide="printer" class="w-4 h-4"></i> 打印</button>`,
+          submitText: isEdit ? '保存修改' : '保存记录'
+        })}
       `;
       syncExpiryModeUI();
       showModal();

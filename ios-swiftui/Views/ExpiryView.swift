@@ -26,6 +26,8 @@ struct ExpiryView: View {
     @Binding var selectedFilter: String
 
     @State private var editorTarget: ExpiryEditorTarget?
+    @State private var printTarget: LabelPrintPayload?
+    @State private var showPrinterSettings = false
 
     private let filters = ["全部", "已过期", "临期", "正常"]
 
@@ -90,7 +92,7 @@ struct ExpiryView: View {
                                     }
                                     .swipeActions(edge: .leading, allowsFullSwipe: false) {
                                         Button {
-                                            Task { await store.printBatchLabel(batch) }
+                                            openPrintPreview(for: batch)
                                         } label: {
                                             Label("打印", systemImage: "printer")
                                         }
@@ -127,7 +129,7 @@ struct ExpiryView: View {
                 onSave: { saved, shouldPrint in
                     store.upsertBatch(saved)
                     if shouldPrint {
-                        Task { await store.printBatchLabel(saved) }
+                        openPrintPreview(for: saved)
                     }
                 },
                 onDelete: { id in
@@ -138,6 +140,30 @@ struct ExpiryView: View {
             .glassSheetStyle()
             .tint(AppTheme.brand(for: scheme))
         }
+        .sheet(item: $printTarget) { payload in
+            LabelPrintSheet(payload: payload) {
+                showPrinterSettings = true
+            }
+            .presentationDetents([.medium, .large])
+            .glassSheetStyle()
+            .tint(AppTheme.brand(for: scheme))
+        }
+        .sheet(isPresented: $showPrinterSettings) {
+            PrinterSettingsSheet(printer: $store.state.settings.printer) {
+                await store.printTestLabel()
+            }
+            .glassSheetStyle()
+            .tint(AppTheme.brand(for: scheme))
+        }
+    }
+
+    private func openPrintPreview(for batch: ExpiryBatch) {
+        printTarget = LabelPrintPayload.from(
+            batch: batch,
+            warnMinutes: warnMinutes,
+            storeName: store.state.account.storeName,
+            copies: store.state.settings.printer.copies
+        )
     }
 
     private struct ExpirySnapshot {
@@ -230,7 +256,7 @@ struct ExpiryView: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button {
-                    Task { await store.printBatchLabel(batch) }
+                    openPrintPreview(for: batch)
                 } label: {
                     Label("打印", systemImage: "printer")
                         .font(.caption.weight(.semibold))
@@ -275,7 +301,7 @@ struct ExpiryEditorSheet: View {
     @State private var note: String
     @State private var keepOriginalDate: Bool
     @State private var originalExpiryDate: String
-    @State private var showDeleteConfirm = false
+    
 
     private var isDirty: Bool {
         if let existing {
@@ -344,8 +370,16 @@ struct ExpiryEditorSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
+        GlassEditorSheet(
+            title: existing == nil ? "记录效期批次" : "编辑效期批次",
+            saveLabel: existing == nil ? "保存" : "保存修改",
+            saveDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty,
+            isDirty: isDirty,
+            deleteTitle: existing != nil ? "删除该批次" : nil,
+            deleteConfirmTitle: "确认删除该效期批次？",
+            onSave: { submit(shouldPrint: false) },
+            onDelete: existing.map { b in { onDelete(b.id) } }
+        ) {
                 Section("物品/批次名称") {
                     TextField("例如：已开封椰乳（2号）", text: $name)
                 }
@@ -415,40 +449,7 @@ struct ExpiryEditorSheet: View {
                 }
 
                 .glassSheetRowBackground()
-
-                if existing != nil {
-                    Section {
-                        Button("删除该批次", role: .destructive) {
-                            showDeleteConfirm = true
-                        }
-                    }
-                    .glassSheetRowBackground()
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .navigationTitle(existing == nil ? "记录效期批次" : "编辑效期批次")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? "保存" : "保存修改") {
-                        submit(shouldPrint: false)
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-            .confirmationDialog("确认删除该效期批次？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-                Button("删除批次", role: .destructive) {
-                    if let existing { onDelete(existing.id) }
-                    dismiss()
-                }
-                Button("取消", role: .cancel) {}
-            }
         }
-        .interactiveDismissDisabled(isDirty)
     }
 
     private func submit(shouldPrint: Bool) {

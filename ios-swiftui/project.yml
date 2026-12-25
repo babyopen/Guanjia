@@ -37,6 +37,7 @@ targets:
     sources:
       - path: .
         excludes:
+          - "Components/**"
           - "Views/**"
           - Resources/**
           - project.yml
@@ -45,6 +46,8 @@ targets:
           - "build/**"
           - "DerivedData/**"
         name: App
+      - path: Components
+        name: Components
       - path: Views
         name: Views
       - path: Resources/Assets.xcassets
