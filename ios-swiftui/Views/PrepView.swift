@@ -102,20 +102,34 @@ struct PrepView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("备料")
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: "搜索备料名称、器皿或步骤...")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+            .contentMargins(.top, 4, for: .scrollContent)
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack(spacing: 8) {
                     Button("完成") { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 12)
+                        .frame(height: 40)
+                        .glassControl(in: Capsule(), interactive: true)
+                        .buttonStyle(.plain)
+
+                    CompactSearchField(prompt: "搜索备料名称或步骤...", text: $searchText)
+
                     Button {
                         editorTarget = .create
                     } label: {
-                        Label("新增备料", systemImage: "plus")
+                        Image(systemName: "plus")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppTheme.onBrand(for: scheme))
+                            .frame(width: 40, height: 40)
+                            .background(AppTheme.brand(for: scheme), in: Circle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("新增备料")
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             }
             .sheet(item: $editorTarget) { target in
                 PrepEditorSheet(

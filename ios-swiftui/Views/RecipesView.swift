@@ -124,24 +124,39 @@ struct RecipesView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .contentMargins(.top, 4, for: .scrollContent)
             .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
-            .navigationTitle("配方")
-            .searchable(text: $searchText, prompt: "搜索饮品名、原料或步骤...")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack(spacing: 8) {
+                    CompactSearchField(prompt: "搜索饮品、原料或步骤...", text: $searchText)
+
                     Button {
                         showPrep = true
                     } label: {
                         Label("备料", systemImage: "list.clipboard")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 12)
+                            .frame(height: 40)
+                            .glassControl(in: Capsule(), interactive: true)
                     }
-                }
-                ToolbarItem(placement: .primaryAction) {
+                    .buttonStyle(.plain)
+
                     Button {
                         editorTarget = .create
                     } label: {
-                        Label("新增配方", systemImage: "plus")
+                        Image(systemName: "plus")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppTheme.onBrand(for: scheme))
+                            .frame(width: 40, height: 40)
+                            .background(AppTheme.brand(for: scheme), in: Circle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("新增配方")
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             }
         }
         .sheet(item: $editorTarget) { target in

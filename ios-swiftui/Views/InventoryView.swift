@@ -139,17 +139,29 @@ struct InventoryView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .contentMargins(.top, 4, for: .scrollContent)
             .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
-            .navigationTitle("仓库")
-            .searchable(text: $searchText, prompt: "搜索原料名或分类...")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack(spacing: 8) {
+                    CompactSearchField(prompt: "搜索原料名或分类...", text: $searchText)
+
                     Button {
                         editorTarget = .create
                     } label: {
-                        Label("新增原料", systemImage: "plus")
+                        Image(systemName: "plus")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppTheme.onBrand(for: scheme))
+                            .frame(width: 40, height: 40)
+                            .background(AppTheme.brand(for: scheme), in: Circle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("新增原料")
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+            }
+            .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     if let id = inlineEditId,
                        let item = store.state.inventory.first(where: { $0.id == id }) {

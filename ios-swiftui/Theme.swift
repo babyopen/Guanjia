@@ -350,3 +350,37 @@ struct StatusBadge: View {
             .background(color.opacity(0.14), in: Capsule())
     }
 }
+
+
+// MARK: - 紧凑型单行搜索框（对齐 Web 端顶栏：搜索框与操作按钮同行）
+
+struct CompactSearchField: View {
+    let prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+            TextField(prompt, text: $text)
+                .font(.subheadline)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled(true)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清空搜索")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 40)
+        .glassControl(in: Capsule(), interactive: true)
+    }
+}
