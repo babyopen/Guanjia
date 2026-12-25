@@ -8,6 +8,7 @@ struct ProfileView: View {
 
     @State private var showAccountSheet = false
     @State private var showPrinterSheet = false
+    @State private var showAISettingsSheet = false
     @State private var activeCategoryDomain: CategoryDomainSheet?
     @State private var showExportSheet = false
     @State private var includePrinterSecret = false
@@ -267,10 +268,14 @@ struct ProfileView: View {
                         }
                     }
 
-                    // 打印与设备
-                    profileSection("打印与设备") {
+                    // 打印与 AI
+                    profileSection("打印与 AI") {
                         menuRow(icon: "printer", color: .blue, title: "飞鹅云标签打印") {
                             showPrinterSheet = true
+                        }
+                        softDivider
+                        menuRow(icon: "sparkles", color: .purple, title: "AI 助手与模型") {
+                            showAISettingsSheet = true
                         }
                     }
 
@@ -340,6 +345,11 @@ struct ProfileView: View {
             }
             .glassSheetStyle()
             .tint(AppTheme.brand(for: scheme))
+        }
+        .sheet(isPresented: $showAISettingsSheet) {
+            AISettingsSheet(ai: $store.state.settings.ai)
+                .glassSheetStyle()
+                .tint(AppTheme.brand(for: scheme))
         }
         .sheet(item: $activeCategoryDomain) { item in
             CategoryManagerSheet(domain: item.domain, title: item.title)

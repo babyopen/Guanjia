@@ -197,9 +197,12 @@
       const printerCfg = getPrinterSettings();
       const printerReady = Boolean(printerCfg.user && printerCfg.ukey && printerCfg.sn);
 
+      const aiCfg = getAiSettings();
+      const aiReady = aiCfg.enabled && Boolean(aiCfg.apiKey);
+
       const printerGroup = `
         <div class="profile-group-printer space-y-1.5">
-          <p class="profile-section-title">打印与设备</p>
+          <p class="profile-section-title">打印与 AI</p>
           <div class="card glass overflow-hidden">
             <button type="button" data-action="open-printer-settings" class="settings-row w-full text-left btn-tap relative z-10">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -212,6 +215,21 @@
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <span class="glass-chip px-2 py-0.5 rounded-full text-[11px] font-semibold ${printerReady ? 'num-ok' : ''}" ${printerReady ? '' : 'style="color: var(--muted);"'}>${printerReady ? '已配置' : '未配置'}</span>
+                <i data-lucide="chevron-right" class="w-4 h-4" style="color: var(--muted);"></i>
+              </div>
+            </button>
+
+            <button type="button" data-action="open-ai-settings" class="settings-row w-full text-left btn-tap relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="profile-icon-badge w-8 h-8 rounded-full flex items-center justify-center shrink-0" data-tone="purple">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold">AI 助手与模型</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="glass-chip px-2 py-0.5 rounded-full text-[11px] font-semibold ${aiReady ? 'num-ok' : ''}" ${aiReady ? '' : 'style="color: var(--muted);"'}>${aiReady ? '混合模式' : '离线模式'}</span>
                 <i data-lucide="chevron-right" class="w-4 h-4" style="color: var(--muted);"></i>
               </div>
             </button>
@@ -656,3 +674,56 @@
 
     
 
+
+
+    function openAiSettingsModal() {
+      const title = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      if (!title || !form) return;
+      const cfg = getAiSettings();
+
+      form.dataset.mode = 'ai-settings';
+      delete form.dataset.editId;
+      title.textContent = 'AI 助手与模型设置';
+      form.innerHTML = `
+        <div class="variant-editor-card space-y-1 text-[12px] leading-relaxed" style="color: var(--muted);">
+          <p class="font-semibold" style="color: var(--ink);">离线 + 云端混合模式</p>
+          <p>默认离线可用（本地秒回配方、库存、效期与快捷录入）。启用云端模型并填写 API Key 后，复杂问答会自动带上门店数据交给大模型回答。API Key 仅保存在本机。</p>
+        </div>
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl" style="background: rgba(120, 120, 128, 0.12);">
+          <span class="text-[13.5px] font-semibold">启用云端大模型</span>
+          <input id="ai-enabled-input" type="hidden" name="enabled" value="${cfg.enabled ? '1' : '0'}" />
+          <button type="button" role="switch" aria-checked="${cfg.enabled ? 'true' : 'false'}" data-action="toggle-ai-enabled" class="ios-switch ${cfg.enabled ? 'is-on' : ''}">
+            <span class="ios-switch-thumb"></span>
+          </button>
+        </div>
+        <div>
+          <label class="field-label">接口协议</label>
+          ${renderSelectShell({
+            name: 'provider',
+            selected: cfg.provider,
+            options: [
+              { value: 'gemini', label: 'Google Gemini' },
+              { value: 'openai', label: 'OpenAI 兼容接口' }
+            ]
+          })}
+        </div>
+        <div>
+          <label class="field-label">API 地址（HTTPS）</label>
+          <input name="apiUrl" type="url" value="${escapeHtml(cfg.apiUrl)}" placeholder="https://generativelanguage.googleapis.com/v1beta/models" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">模型名称</label>
+          <input name="model" value="${escapeHtml(cfg.model)}" placeholder="gemini-2.5-flash / gpt-4o-mini" class="glass-input w-full" />
+        </div>
+        <div>
+          <label class="field-label">API Key</label>
+          <input name="apiKey" type="password" value="${escapeHtml(cfg.apiKey)}" placeholder="sk-... / AIza..." autocomplete="off" class="glass-input w-full" />
+        </div>
+        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">保存 AI 设置</button>
+      `;
+      showModal();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }

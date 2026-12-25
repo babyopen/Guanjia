@@ -31,6 +31,10 @@ const DEFAULT_INVENTORY_CATEGORIES = ['乳制品', '茶叶', '小料', '果酱',
 
 const CUP_SIZE_PRESETS = ['中杯', '大杯', '霸王杯'];
 
+const DEFAULT_INGREDIENT_SNIPPETS = ['冰沙版：', '去冰版：', '常温版：', '热饮版：'];
+
+const DEFAULT_STEP_SNIPPETS = ['冰饮：', '去冰：', '常温：', '热饮：', '注：'];
+
 function offsetDate(days) {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -340,6 +344,8 @@ const DEFAULT_STATE = {
     recipeCategories: ['奶茶系列', '鲜奶系列', '果茶系列', '纯茶奶盖', '季节限定'],
     inventoryCategories: ['乳制品', '茶叶', '小料', '果酱', '包材', '糖浆'],
     prepCategories: [...DEFAULT_SOP_CATEGORIES],
+    ingredientSnippets: [...DEFAULT_INGREDIENT_SNIPPETS],
+    stepSnippets: [...DEFAULT_STEP_SNIPPETS],
     printer: {
       enabled: false,
       apiUrl: 'https://api.de.feieyun.com:443/Api/Open/',
@@ -350,6 +356,13 @@ const DEFAULT_STATE = {
       paperHeight: 30,
       direction: 1,
       copies: 1
+    },
+    ai: {
+      enabled: false,
+      provider: 'gemini',
+      apiUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
+      apiKey: '',
+      model: 'gemini-2.5-flash'
     }
   }
 };

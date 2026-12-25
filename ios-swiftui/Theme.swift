@@ -188,6 +188,33 @@ enum Base64ImageHelper {
         return sum / 256.0
     }
 
+    static func topRegionLuminance(_ image: UIImage) -> Double {
+        guard let cgImage = image.cgImage else { return averageLuminance(image) }
+        let stripHeight = max(1, Int(Double(cgImage.height) * 0.16))
+        let cropRect = CGRect(x: 0, y: 0, width: cgImage.width, height: stripHeight)
+        guard let topCg = cgImage.cropping(to: cropRect) else { return averageLuminance(image) }
+        let size = CGSize(width: 16, height: 8)
+        let bytesPerRow = 16 * 4
+        var buffer = [UInt8](repeating: 0, count: 16 * 8 * 4)
+        guard let ctx = CGContext(
+            data: &buffer,
+            width: 16,
+            height: 8,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return averageLuminance(image)
+        }
+        ctx.draw(topCg, in: CGRect(origin: .zero, size: size))
+        var sum = 0.0
+        for i in stride(from: 0, to: buffer.count, by: 4) {
+            sum += (0.2126 * Double(buffer[i]) + 0.7152 * Double(buffer[i + 1]) + 0.0722 * Double(buffer[i + 2])) / 255.0
+        }
+        return sum / 128.0
+    }
+
     static func compressToDataURL(_ imageData: Data, maxSide: CGFloat, quality: CGFloat) -> String? {
         guard let uiImage = UIImage(data: imageData) else { return nil }
         let maxDim = max(uiImage.size.width, uiImage.size.height)
@@ -442,19 +469,22 @@ struct GlassAddButton: View {
 
 struct TopBarBackdropModifier: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var store: ShopStore
 
     func body(content: Content) -> some View {
         content
-            .background(
-                LinearGradient(
-                    colors: scheme == .dark
-                        ? [Color(.systemGroupedBackground), Color(.systemGroupedBackground).opacity(0.92), Color(.systemGroupedBackground).opacity(0)]
-                        : [Color(.systemGroupedBackground).opacity(0.94), Color(.systemGroupedBackground).opacity(0.84), Color(.systemGroupedBackground).opacity(0)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea(edges: .top)
-            )
+            .background {
+                if store.customBgImage == nil {
+                    LinearGradient(
+                        colors: scheme == .dark
+                            ? [Color(.systemGroupedBackground), Color(.systemGroupedBackground).opacity(0.92), Color(.systemGroupedBackground).opacity(0)]
+                            : [Color(.systemGroupedBackground).opacity(0.94), Color(.systemGroupedBackground).opacity(0.84), Color(.systemGroupedBackground).opacity(0)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .ignoresSafeArea(edges: .top)
+                }
+            }
     }
 }
 

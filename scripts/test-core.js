@@ -85,7 +85,8 @@
       assertTrue(/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$/.test(h.expiryDate), 'hour format');
 
       const d = computeExpiryFromShelfLife('duration', 5, 'day');
-      assertEq(d.expiryDate, offsetDate(5), 'day expiryDate');
+      assertEq(d.shelfLifeUnit, 'day', 'day unit');
+      assertTrue(/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$/.test(d.expiryDate), 'day format keeps time');
 
       const c = computeExpiryFromShelfLife('closing', 99, 'hour');
       assertEq(c.expiryMode, 'closing', 'closing mode');

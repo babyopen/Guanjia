@@ -353,6 +353,50 @@ struct PrinterSettings: Codable, Equatable {
     }
 }
 
+struct AISettings: Codable, Equatable {
+    var enabled: Bool
+    var provider: String // "gemini" | "openai"
+    var apiUrl: String
+    var apiKey: String
+    var model: String
+
+    init(
+        enabled: Bool = false,
+        provider: String = "gemini",
+        apiUrl: String = "https://generativelanguage.googleapis.com/v1beta/models",
+        apiKey: String = "",
+        model: String = "gemini-2.5-flash"
+    ) {
+        self.enabled = enabled
+        self.provider = provider
+        self.apiUrl = apiUrl
+        self.apiKey = apiKey
+        self.model = model
+    }
+
+    var isConfigured: Bool {
+        enabled && !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, provider, apiUrl, apiKey, model
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        let prov = try c.decodeIfPresent(String.self, forKey: .provider) ?? "gemini"
+        provider = prov == "openai" ? "openai" : "gemini"
+        let defaultUrl = provider == "openai"
+            ? "https://api.openai.com/v1/chat/completions"
+            : "https://generativelanguage.googleapis.com/v1beta/models"
+        let defaultModel = provider == "openai" ? "gpt-4o-mini" : "gemini-2.5-flash"
+        apiUrl = try c.decodeIfPresent(String.self, forKey: .apiUrl) ?? defaultUrl
+        apiKey = try c.decodeIfPresent(String.self, forKey: .apiKey) ?? ""
+        model = try c.decodeIfPresent(String.self, forKey: .model) ?? defaultModel
+    }
+}
+
 struct AppSettings: Codable, Equatable {
     var expiryWarningMinutes: Int
     var expiryWarningDays: Int
@@ -366,6 +410,7 @@ struct AppSettings: Codable, Equatable {
     var ingredientSnippets: [String]
     var stepSnippets: [String]
     var printer: PrinterSettings
+    var ai: AISettings
 
     init(
         expiryWarningMinutes: Int = 60,
@@ -379,7 +424,8 @@ struct AppSettings: Codable, Equatable {
         prepCategories: [String] = ShopState.defaultPrepCategories,
         ingredientSnippets: [String] = ShopState.defaultIngredientSnippets,
         stepSnippets: [String] = ShopState.defaultStepSnippets,
-        printer: PrinterSettings = PrinterSettings()
+        printer: PrinterSettings = PrinterSettings(),
+        ai: AISettings = AISettings()
     ) {
         self.expiryWarningMinutes = expiryWarningMinutes
         self.expiryWarningDays = expiryWarningDays
@@ -393,12 +439,13 @@ struct AppSettings: Codable, Equatable {
         self.ingredientSnippets = ingredientSnippets
         self.stepSnippets = stepSnippets
         self.printer = printer
+        self.ai = ai
     }
 
     enum CodingKeys: String, CodingKey {
         case expiryWarningMinutes, expiryWarningDays, ambientAnim, themeMode, accentColor
         case customBg, recipeCategories, inventoryCategories, prepCategories
-        case ingredientSnippets, stepSnippets, printer
+        case ingredientSnippets, stepSnippets, printer, ai
     }
 
     init(from decoder: Decoder) throws {
@@ -416,6 +463,7 @@ struct AppSettings: Codable, Equatable {
         ingredientSnippets = try c.decodeIfPresent([String].self, forKey: .ingredientSnippets) ?? ShopState.defaultIngredientSnippets
         stepSnippets = try c.decodeIfPresent([String].self, forKey: .stepSnippets) ?? ShopState.defaultStepSnippets
         printer = try c.decodeIfPresent(PrinterSettings.self, forKey: .printer) ?? PrinterSettings()
+        ai = try c.decodeIfPresent(AISettings.self, forKey: .ai) ?? AISettings()
     }
 }
 

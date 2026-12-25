@@ -4,11 +4,129 @@ import Security
 import SwiftUI
 import UIKit
 
-struct ChatMessage: Identifiable, Equatable {
+struct AIChatCard: Identifiable, Codable, Equatable {
+    var id: UUID
+    var type: String // "recipe" | "recipeList" | "expiry" | "stock" | "expiryDraft" | "stockDraft"
+    var title: String?
+    var recipeId: String?
+    var size: String?
+    var recipeIds: [String]?
+    var expiredIds: [String]?
+    var soonIds: [String]?
+    var itemIds: [String]?
+    // expiryDraft
+    var name: String?
+    var storage: String?
+    var expiryMode: String?
+    var shelfLifeValue: Int?
+    var shelfLifeUnit: String?
+    var expiryDate: String?
+    var displayExpiry: String?
+    // stockDraft
+    var itemId: String?
+    var unit: String?
+    var prevQty: Double?
+    var nextQty: Double?
+    var opLabel: String?
+    // recipeDraft
+    var category: String?
+    var variants: [CupVariant]?
+    var done: Bool
+
+    init(
+        id: UUID = UUID(),
+        type: String,
+        title: String? = nil,
+        recipeId: String? = nil,
+        size: String? = nil,
+        recipeIds: [String]? = nil,
+        expiredIds: [String]? = nil,
+        soonIds: [String]? = nil,
+        itemIds: [String]? = nil,
+        name: String? = nil,
+        storage: String? = nil,
+        expiryMode: String? = nil,
+        shelfLifeValue: Int? = nil,
+        shelfLifeUnit: String? = nil,
+        expiryDate: String? = nil,
+        displayExpiry: String? = nil,
+        itemId: String? = nil,
+        unit: String? = nil,
+        prevQty: Double? = nil,
+        nextQty: Double? = nil,
+        opLabel: String? = nil,
+        category: String? = nil,
+        variants: [CupVariant]? = nil,
+        done: Bool = false
+    ) {
+        self.id = id
+        self.type = type
+        self.title = title
+        self.recipeId = recipeId
+        self.size = size
+        self.recipeIds = recipeIds
+        self.expiredIds = expiredIds
+        self.soonIds = soonIds
+        self.itemIds = itemIds
+        self.name = name
+        self.storage = storage
+        self.expiryMode = expiryMode
+        self.shelfLifeValue = shelfLifeValue
+        self.shelfLifeUnit = shelfLifeUnit
+        self.expiryDate = expiryDate
+        self.displayExpiry = displayExpiry
+        self.itemId = itemId
+        self.unit = unit
+        self.prevQty = prevQty
+        self.nextQty = nextQty
+        self.opLabel = opLabel
+        self.category = category
+        self.variants = variants
+        self.done = done
+    }
+}
+
+struct AIAttachment: Identifiable, Equatable {
     let id = UUID()
-    let isUser: Bool
-    let text: String
-    let time: Date = Date()
+    let name: String
+    let mimeType: String
+    let isImage: Bool
+    let isPdf: Bool
+    let base64: String?
+    let textContent: String?
+    let previewImage: UIImage?
+
+    static func == (lhs: AIAttachment, rhs: AIAttachment) -> Bool {
+        lhs.id == rhs.id
+    }
+}
+
+struct ChatMessage: Identifiable, Codable, Equatable {
+    var id: UUID
+    var isUser: Bool
+    var text: String
+    var cards: [AIChatCard]
+    var source: String // "local" | "cloud"
+    var pending: Bool
+    var time: Date
+
+    init(
+        id: UUID = UUID(),
+        isUser: Bool,
+        text: String,
+        cards: [AIChatCard] = [],
+        source: String = "local",
+        pending: Bool = false,
+        time: Date = Date()
+    ) {
+        self.id = id
+        self.isUser = isUser
+        self.text = text
+        self.cards = cards
+        self.source = source
+        self.pending = pending
+        self.time = time
+    }
 }
 
 struct ToastMessage: Identifiable, Equatable {
@@ -74,21 +192,21 @@ final class ShopStore: ObservableObject {
         }
     }
     @Published var toast: ToastMessage?
-    @Published var messages: [ChatMessage] = [
-        ChatMessage(
-            isUser: false,
-            text: "你好！我是 Tea Space 门店助手。你可以问我：「现在有哪些缺货？」「哪些快过期了？」「黑糖珍珠鲜奶怎么做的？」「有哪些备料标准？」"
-        )
-    ]
+    @Published var messages: [ChatMessage] = []
 
     @Published var customBgImage: UIImage?
     @Published var customBgIsBright: Bool = false
+    @Published var customBgTopIsBright: Bool = false
 
     private let defaults = UserDefaults.standard
     private let bgStorageKey = ShopState.bgStorageKey
+    private let aiChatStorageKey = "teaspace_ai_chat_v1"
     private let printerUKeyAccount = "feieyun_ukey"
+    private let aiApiKeyAccount = "ai_api_key"
     private var lastSavedUKey: String = ""
+    private var lastSavedAIApiKey: String = ""
     private var lastSavedBg: String = ""
+    private var aiLastRecipeId: String? = nil
     private var bgDecodeGeneration: Int = 0
     private var isBootstrapping = true
     private let persistenceQueue = DispatchQueue(label: "com.teaspace.app.persistence", qos: .utility)
@@ -106,8 +224,12 @@ final class ShopStore: ObservableObject {
             if let secureKey = KeychainHelper.read(account: printerUKeyAccount), !secureKey.isEmpty {
                 decoded.settings.printer.ukey = secureKey
             } else if !decoded.settings.printer.ukey.isEmpty {
-                // 自动迁移旧版 UserDefaults 中的明文 UKEY 至 Keychain
                 KeychainHelper.save(decoded.settings.printer.ukey, account: printerUKeyAccount)
+            }
+            if let aiKey = KeychainHelper.read(account: aiApiKeyAccount), !aiKey.isEmpty {
+                decoded.settings.ai.apiKey = aiKey
+            } else if !decoded.settings.ai.apiKey.isEmpty {
+                KeychainHelper.save(decoded.settings.ai.apiKey, account: aiApiKeyAccount)
             }
             // 读取独立的背景图存储键（与 Web 端保持一致，避免每次保存都重写大图）
             if let dedicatedBg = defaults.string(forKey: bgStorageKey), !dedicatedBg.isEmpty {
@@ -119,6 +241,7 @@ final class ShopStore: ObservableObject {
                 defaults.set(decoded.settings.customBg, forKey: bgStorageKey)
             }
             self.lastSavedUKey = decoded.settings.printer.ukey
+            self.lastSavedAIApiKey = decoded.settings.ai.apiKey
             self.lastSavedBg = decoded.settings.customBg
             AppTheme.customAccentHex = decoded.settings.accentColor
             self.state = decoded
@@ -127,6 +250,7 @@ final class ShopStore: ObservableObject {
             self.state = ShopState.defaultState
         }
         self.isBootstrapping = false
+        self.messages = loadAIMessages()
         recomputeBadgeCounts()
         refreshCustomBgImage(from: self.state.settings.customBg)
     }
@@ -184,6 +308,15 @@ final class ShopStore: ObservableObject {
             }
         }
 
+        let currentAIApiKey = state.settings.ai.apiKey
+        if currentAIApiKey != lastSavedAIApiKey {
+            if KeychainHelper.save(currentAIApiKey, account: aiApiKeyAccount) {
+                lastSavedAIApiKey = currentAIApiKey
+            } else {
+                showToast("AI API Key 保存到 Keychain 失败，请重试", isError: true)
+            }
+        }
+
         let currentBg = state.settings.customBg
         if currentBg != lastSavedBg {
             if currentBg.isEmpty {
@@ -196,6 +329,7 @@ final class ShopStore: ObservableObject {
 
         var sanitized = state
         sanitized.settings.printer.ukey = ""
+        sanitized.settings.ai.apiKey = ""
         sanitized.settings.customBg = ""
         let payload = sanitized
         let storageKey = ShopState.storageKey
@@ -213,15 +347,18 @@ final class ShopStore: ObservableObject {
         guard !trimmed.isEmpty else {
             customBgImage = nil
             customBgIsBright = false
+            customBgTopIsBright = false
             return
         }
         Task.detached(priority: .userInitiated) { [weak self] in
             let decoded = Base64ImageHelper.decode(trimmed)
             let isBright = decoded.map { Base64ImageHelper.averageLuminance($0) > 0.56 } ?? false
+            let topIsBright = decoded.map { Base64ImageHelper.topRegionLuminance($0) > 0.56 } ?? false
             await MainActor.run { [weak self] in
                 guard let self, self.bgDecodeGeneration == generation else { return }
                 self.customBgImage = decoded
                 self.customBgIsBright = isBright
+                self.customBgTopIsBright = topIsBright
             }
         }
     }
@@ -539,6 +676,7 @@ final class ShopStore: ObservableObject {
         if !includePrinterSecret {
             exportState.settings.printer.ukey = ""
         }
+        exportState.settings.ai.apiKey = ""
         if !includeCustomBg {
             exportState.settings.customBg = ""
         }
@@ -781,175 +919,847 @@ final class ShopStore: ObservableObject {
             .replacingOccurrences(of: "'", with: "&apos;")
     }
 
-    // MARK: - 本地离线 AI 助手（匹配逻辑与 Web 端 buildLocalAiReply 对齐）
+    // MARK: - 智能 AI 助手（本地结构化卡片 + 自然语言录入 + 可选云端 LLM）
 
-    func sendAIMessage(_ query: String) {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        messages.append(ChatMessage(isUser: true, text: trimmed))
-        let reply = generateLocalReply(for: trimmed)
-        messages.append(ChatMessage(isUser: false, text: reply))
+    private func loadAIMessages() -> [ChatMessage] {
+        guard let data = defaults.data(forKey: aiChatStorageKey),
+              let decoded = try? JSONDecoder().decode([ChatMessage].self, from: data) else {
+            return []
+        }
+        return Array(decoded.suffix(40))
+    }
+
+    func saveAIMessages() {
+        let payload = Array(messages.suffix(40))
+        if let data = try? JSONEncoder().encode(payload) {
+            defaults.set(data, forKey: aiChatStorageKey)
+        }
     }
 
     func clearAIChat() {
-        messages = [
-            ChatMessage(isUser: false, text: "已清空对话。你可以随时继续查询配方、仓库库存、效期批次或备料标准。")
-        ]
+        messages = []
+        aiLastRecipeId = nil
+        defaults.removeObject(forKey: aiChatStorageKey)
+        showToast("已清空对话记录")
     }
 
-    private func generateLocalReply(for query: String) -> String {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let low = q.lowercased()
-        guard !q.isEmpty else {
-            return "你想查哪款配方、补货原料、临期批次还是备料？直接告诉我关键词就行。"
+    func sendAIMessage(_ query: String, attachment: AIAttachment? = nil) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty || attachment != nil else { return }
+
+        let userText: String
+        if let att = attachment {
+            userText = trimmed.isEmpty ? "已上传附件：\(att.name)\n请帮我提取里面的饮品配方" : "[\(att.name)] \(trimmed)"
+        } else {
+            userText = trimmed
+        }
+        messages.append(ChatMessage(isUser: true, text: userText))
+
+        let aiCfg = state.settings.ai
+
+        // 带附件场景：优先走云端多模态提取；离线时仅支持纯文本文档规则解析
+        if let att = attachment {
+            if aiCfg.isConfigured {
+                let pendingId = UUID()
+                messages.append(ChatMessage(id: pendingId, isUser: false, text: "正在识别附件「\(att.name)」中的配方信息…", source: "cloud", pending: true))
+                Task {
+                    let result = await extractRecipesWithCloudLLM(prompt: trimmed, attachment: att, config: aiCfg)
+                    if let idx = messages.firstIndex(where: { $0.id == pendingId }) {
+                        if result.ok && !result.cards.isEmpty {
+                            let reply = result.text.isEmpty ? "已识别到 \(result.cards.count) 款配方，确认无误后点击「确认添加配方」入库：" : result.text
+                            messages[idx] = ChatMessage(id: pendingId, isUser: false, text: reply, cards: result.cards, source: "cloud")
+                        } else if result.ok {
+                            messages[idx] = ChatMessage(id: pendingId, isUser: false, text: result.text.isEmpty ? "暂未在附件中识别到完整的饮品配方。" : result.text, source: "cloud")
+                        } else {
+                            if let textDoc = att.textContent, let localDraft = parseNaturalRecipeDraft(textDoc) {
+                                messages[idx] = ChatMessage(
+                                    id: pendingId,
+                                    isUser: false,
+                                    text: "云端识别失败（\(result.text)），已改用本地规则为你提取：",
+                                    cards: [localDraft],
+                                    source: "local"
+                                )
+                            } else {
+                                messages[idx] = ChatMessage(
+                                    id: pendingId,
+                                    isUser: false,
+                                    text: "识别失败：\(result.text)\n\n请检查左上角「AI 设置」中的 API Key、模型名称与网络。",
+                                    source: "local"
+                                )
+                            }
+                        }
+                        saveAIMessages()
+                    }
+                }
+                return
+            }
+
+            if let textDoc = att.textContent {
+                if let localDraft = parseNaturalRecipeDraft(textDoc) {
+                    messages.append(ChatMessage(
+                        isUser: false,
+                        text: "已从文档「\(att.name)」离线解析出配方草稿，确认后点击按钮入库（如需识别更复杂排版，可在左上角 AI 设置中启用云端模型）：",
+                        cards: [localDraft],
+                        source: "local"
+                    ))
+                } else {
+                    messages.append(ChatMessage(
+                        isUser: false,
+                        text: "离线模式暂未在「\(att.name)」里识别到标准配方格式（建议包含“原料 / 步骤”或带单位配比）。你也可以在左上角「AI 设置」中配置 Gemini / OpenAI 模型以自动提取。",
+                        source: "local"
+                    ))
+                }
+                saveAIMessages()
+                return
+            }
+
+            messages.append(ChatMessage(
+                isUser: false,
+                text: "图片和 PDF 需要云端多模态模型才能识别。\n\n请点击左上角设置按钮启用「云端大模型」（推荐 Google Gemini 或支持视觉的 OpenAI 兼容接口）后重新发送。",
+                source: "local"
+            ))
+            saveAIMessages()
+            return
         }
 
-        // 1. 效期 / 临期 / 过期
+        let localRes = buildLocalAIResult(for: trimmed)
+        let wantsDeep = matches(trimmed, anyOf: ["建议", "总结", "分析", "采购单", "话术", "怎么卖", "如何", "推荐", "规划", "培训"])
+        let shouldTryCloud = aiCfg.isConfigured && (!localRes.matched || wantsDeep)
+
+        if !shouldTryCloud {
+            messages.append(ChatMessage(isUser: false, text: localRes.text, cards: localRes.cards, source: "local"))
+            saveAIMessages()
+            return
+        }
+
+        let pendingId = UUID()
+        messages.append(ChatMessage(id: pendingId, isUser: false, text: "正在结合门店数据思考中…", source: "cloud", pending: true))
+
+        Task {
+            let result = await askCloudLLM(question: trimmed, config: aiCfg)
+            if let idx = messages.firstIndex(where: { $0.id == pendingId }) {
+                if result.ok {
+                    messages[idx] = ChatMessage(id: pendingId, isUser: false, text: result.text, source: "cloud")
+                } else {
+                    messages[idx] = ChatMessage(
+                        id: pendingId,
+                        isUser: false,
+                        text: "\(localRes.text)\n\n（云端模型暂不可用：\(result.text)）",
+                        cards: localRes.cards,
+                        source: "local"
+                    )
+                }
+                saveAIMessages()
+            }
+        }
+    }
+
+    func switchAICardRecipeSize(messageId: UUID, cardId: UUID, recipeId: String, size: String) {
+        selectedSizes[recipeId] = size
+        if let mIdx = messages.firstIndex(where: { $0.id == messageId }),
+           let cIdx = messages[mIdx].cards.firstIndex(where: { $0.id == cardId }) {
+            messages[mIdx].cards[cIdx].size = size
+            saveAIMessages()
+        }
+    }
+
+    func confirmExpiryDraft(messageId: UUID, cardId: UUID) {
+        guard let mIdx = messages.firstIndex(where: { $0.id == messageId }),
+              let cIdx = messages[mIdx].cards.firstIndex(where: { $0.id == cardId }) else { return }
+        let card = messages[mIdx].cards[cIdx]
+        guard !card.done, let name = card.name, let expiryDate = card.expiryDate else { return }
+        let batch = ExpiryBatch(
+            name: name,
+            storage: card.storage ?? "冷藏",
+            expiryDate: expiryDate,
+            expiryMode: card.expiryMode,
+            shelfLifeValue: card.shelfLifeValue,
+            shelfLifeUnit: card.shelfLifeUnit,
+            note: "AI 快捷录入"
+        )
+        upsertBatch(batch)
+        messages[mIdx].cards[cIdx].done = true
+        saveAIMessages()
+    }
+
+    func confirmStockDraft(messageId: UUID, cardId: UUID) {
+        guard let mIdx = messages.firstIndex(where: { $0.id == messageId }),
+              let cIdx = messages[mIdx].cards.firstIndex(where: { $0.id == cardId }) else { return }
+        let card = messages[mIdx].cards[cIdx]
+        guard !card.done, let itemId = card.itemId, let nextQty = card.nextQty else { return }
+        setStock(id: itemId, qty: nextQty)
+        messages[mIdx].cards[cIdx].done = true
+        saveAIMessages()
+    }
+
+    func dismissAICard(messageId: UUID, cardId: UUID) {
+        guard let mIdx = messages.firstIndex(where: { $0.id == messageId }) else { return }
+        messages[mIdx].cards.removeAll { $0.id == cardId }
+        saveAIMessages()
+    }
+
+    func switchAIDraftRecipeSize(messageId: UUID, cardId: UUID, size: String) {
+        guard let mIdx = messages.firstIndex(where: { $0.id == messageId }),
+              let cIdx = messages[mIdx].cards.firstIndex(where: { $0.id == cardId }) else { return }
+        messages[mIdx].cards[cIdx].size = size
+        saveAIMessages()
+    }
+
+    func confirmRecipeDraft(messageId: UUID, cardId: UUID) {
+        guard let mIdx = messages.firstIndex(where: { $0.id == messageId }),
+              let cIdx = messages[mIdx].cards.firstIndex(where: { $0.id == cardId }) else { return }
+        let card = messages[mIdx].cards[cIdx]
+        guard !card.done else { return }
+        let name = (card.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let variants = (card.variants ?? []).filter { !$0.size.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard !name.isEmpty, !variants.isEmpty else {
+            showToast("配方草稿缺少名称或杯型规格", isError: true)
+            return
+        }
+        let defaultCat = state.settings.recipeCategories.first ?? "经典奶茶"
+        let category = (card.category ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? defaultCat : card.category!.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !state.settings.recipeCategories.contains(category) {
+            state.settings.recipeCategories.append(category)
+        }
+        let primary = variants[0]
+        let recipe = Recipe(
+            id: "r_\(Int(Date().timeIntervalSince1970 * 1000))_\(Int.random(in: 100...999))",
+            name: name,
+            category: category,
+            size: primary.size,
+            favorite: false,
+            ingredients: primary.ingredients,
+            steps: primary.steps,
+            variants: variants
+        )
+        upsertRecipe(recipe)
+        messages[mIdx].cards[cIdx].done = true
+        messages[mIdx].cards[cIdx].recipeId = recipe.id
+        saveAIMessages()
+    }
+
+    private func buildLocalAIResult(for query: String) -> (text: String, cards: [AIChatCard], matched: Bool) {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let low = q.lowercased()
+        var cards: [AIChatCard] = []
+        var textParts: [String] = []
+
+        // A. 自然语言录入
+        if let recipeDraft = parseNaturalRecipeDraft(q) {
+            return ("已为你解析出饮品配方草稿，确认无误后点击「确认添加配方」入库：", [recipeDraft], true)
+        }
+        if let expDraft = parseNaturalExpiryDraft(q) {
+            return ("已为你解析效期记录，确认无误后点击下方按钮写入：", [expDraft], true)
+        }
+        if let stockDraft = parseNaturalStockDraft(q) {
+            return ("已识别库存调整，确认后立即更新仓库：", [stockDraft], true)
+        }
+
+        // B. 追问上一款配方的杯型
+        if let prevId = aiLastRecipeId,
+           let prevRecipe = state.recipes.first(where: { $0.id == prevId }) {
+            let variants = resolvedVariants(for: prevRecipe)
+            if let hitVar = variants.first(where: {
+                q == $0.size || q.contains("\($0.size)呢") || q.contains("换成\($0.size)") || q.contains("看\($0.size)")
+            }) {
+                selectedSizes[prevRecipe.id] = hitVar.size
+                return (
+                    "已切换到【\(prevRecipe.name)】\(hitVar.size)：",
+                    [AIChatCard(type: "recipe", recipeId: prevRecipe.id, size: hitVar.size)],
+                    true
+                )
+            }
+        }
+
+        // C. 多意图组合查询
         if matches(low, anyOf: ["效期", "过期", "临期", "到期", "保质", "快坏"]) {
             let warnMins = warnMinutes
             let warnLabel = DateHelper.formatWarnThreshold(warnMins)
-            var expired: [String] = []
-            var soon: [String] = []
+            var expiredIds: [String] = []
+            var soonIds: [String] = []
             for b in state.batches {
                 let info = DateHelper.expiryInfo(for: b, warnMinutes: warnMins)
-                if info.status == .expired {
-                    expired.append("\(b.name)（\(info.badgeText)，\(b.storage)）")
-                } else if info.status == .soon {
-                    soon.append("\(b.name)（\(info.badgeText)，\(b.storage)）")
-                }
+                if info.status == .expired { expiredIds.append(b.id) }
+                else if info.status == .soon { soonIds.append(b.id) }
             }
-            var parts: [String] = []
-            if !expired.isEmpty {
-                parts.append("已过期 \(expired.count) 项（请立即报废）：\n" + expired.map { "• \($0)" }.joined(separator: "\n"))
+            if expiredIds.isEmpty && soonIds.isEmpty {
+                textParts.append("效期状态良好：共 \(state.batches.count) 条记录，暂无已过期或临期（≤\(warnLabel)）原料。")
+            } else {
+                var sum: [String] = []
+                if !expiredIds.isEmpty { sum.append("已过期 \(expiredIds.count) 项") }
+                if !soonIds.isEmpty { sum.append("临期 \(soonIds.count) 项") }
+                textParts.append("效期预警：\(sum.joined(separator: "，"))（阈值 ≤\(warnLabel)）。")
+                cards.append(AIChatCard(type: "expiry", expiredIds: expiredIds, soonIds: soonIds))
             }
-            if !soon.isEmpty {
-                parts.append("临期（≤\(warnLabel)）\(soon.count) 项：\n" + soon.map { "• \($0)" }.joined(separator: "\n"))
-            }
-            if parts.isEmpty {
-                return "当前共 \(state.batches.count) 条效期记录，暂时没有已过期或临期（≤\(warnLabel)）的原料，状态良好。"
-            }
-            return parts.joined(separator: "\n\n")
         }
 
-        // 2. 缺货 / 补货 / 库存
-        if matches(low, anyOf: ["缺货", "补货", "库存", "仓库", "进货", "不够", "买什么"]) {
+        if matches(low, anyOf: ["缺货", "补货", "库存", "仓库", "进货", "不够", "买什么", "采购"]) {
             let lowItems = state.inventory.filter(\.isLowStock)
             if lowItems.isEmpty {
-                return "目前仓库共 \(state.inventory.count) 种原料，全部高于警戒值，暂时无需补货。"
+                textParts.append("仓库状态充足：共 \(state.inventory.count) 种原料均高于警戒值，暂时无需补货。")
+            } else {
+                textParts.append("共有 \(lowItems.count) 项原料偏低，建议及时补货：")
+                cards.append(AIChatCard(type: "stock", itemIds: lowItems.map(\.id)))
             }
-            let lines = lowItems.map { item -> String in
-                let suggest = max(1, (item.minQty * 2 - item.qty).rounded())
-                return "• \(item.name)：剩 \(item.formattedQty)\(item.unit)（警戒 \(item.formattedMinQty)\(item.unit)，建议补 \(InventoryItem.formatNumber(suggest))\(item.unit)）"
-            }
-            return "当前共有 \(lowItems.count) 项原料偏低需要补货：\n" + lines.joined(separator: "\n")
         }
 
-        // 3. 收藏配方
         if matches(low, anyOf: ["收藏", "喜欢", "常用", "星标", "红心"]) {
             let favs = state.recipes.filter(\.favorite)
             if favs.isEmpty {
-                return "你还没有收藏任何配方。在「配方」页点击饮品卡片右上角的爱心图标即可收藏，筛选栏点「仅看收藏」可快速查看。"
+                textParts.append("你还没有收藏任何配方。在「配方」页点击爱心图标即可收藏。")
+            } else {
+                textParts.append("你已收藏 \(favs.count) 款配方：")
+                cards.append(AIChatCard(type: "recipeList", title: "已收藏配方", recipeIds: favs.map(\.id)))
             }
-            return "你已收藏 \(favs.count) 款配方：\n" + favs.map { "• \($0.name)（\($0.category)）" }.joined(separator: "\n")
         }
 
-        // 4. 打印机 / 飞鹅
         if matches(low, anyOf: ["打印", "飞鹅", "贴纸", "标签", "小票"]) {
             let cfg = state.settings.printer
-            if cfg.isConfigured {
-                return "飞鹅标签打印机已配置（SN：\(cfg.sn)，尺寸 \(cfg.paperWidth)×\(cfg.paperHeight)mm，默认 \(cfg.copies) 份）。\n在「效期」页任意批次卡片点击「打印」即可直接出效期贴。"
-            }
-            return "飞鹅标签打印机尚未配置。请到「我的 → 打印与设备 → 飞鹅标签打印机」填写 USER、UKEY 与 SN 后即可打印效期贴。"
+            textParts.append(cfg.isConfigured
+                ? "飞鹅标签打印机已配置（SN：\(cfg.sn)，\(cfg.paperWidth)×\(cfg.paperHeight)mm，默认 \(cfg.copies) 份）。"
+                : "飞鹅标签打印机尚未配置，请到「我的 → 打印与 AI → 飞鹅云标签打印」填写 USER / UKEY / SN。")
         }
 
-        // 5. 门店统计 / 概况
         if matches(low, anyOf: ["统计", "概况", "汇总", "总览", "多少"]) {
             let favCount = state.recipes.filter(\.favorite).count
             let lowCount = state.inventory.filter(\.isLowStock).count
-            let alertCount = state.batches.filter { b in
-                let info = DateHelper.expiryInfo(for: b, warnMinutes: warnMinutes)
-                return info.status == .expired || info.status == .soon
-            }.count
-            return "当前门店数据总览：\n• 配方：\(state.recipes.count) 款（收藏 \(favCount) 款）\n• 仓库原料：\(state.inventory.count) 种（需补货 \(lowCount) 项）\n• 效期批次：\(state.batches.count) 条（临期/过期 \(alertCount) 项）\n• 备料：\(state.sopDocs.count) 项"
+            let alertCount = expiryAlertCount
+            textParts.append("当前门店数据总览：\n• 配方：\(state.recipes.count) 款（收藏 \(favCount) 款）\n• 仓库原料：\(state.inventory.count) 种（需补货 \(lowCount) 项）\n• 效期批次：\(state.batches.count) 条（临期/过期 \(alertCount) 项）\n• 备料：\(state.sopDocs.count) 项")
         }
 
-        // 6. 精准匹配某款配方（名称双向包含）
-        let hitRecipe = state.recipes.first { r in
-            let name = r.name.lowercased()
-            return low.contains(name) || name.contains(low)
-        }
-        if let hitRecipe = hitRecipe {
-            let v = activeVariant(for: hitRecipe)
-            return "【\(hitRecipe.name)】· \(hitRecipe.category)（\(v.size)）\n\n原料配比：\n\(v.ingredients)\n\n制作步骤：\n\(v.steps)"
+        if !textParts.isEmpty || !cards.isEmpty {
+            return (textParts.joined(separator: "\n\n"), cards, true)
         }
 
-        // 7. 匹配备料（全文包含 + 关键词交叉命中）
-        let docs = state.sopDocs
-        let docBlob: (SopDoc) -> String = { doc in
-            let parts = [
-                doc.title, doc.category, doc.summary, doc.storage, doc.shelfLife,
-                doc.vessel, doc.utensils, doc.content, doc.tips, doc.yieldInfo
-            ] + doc.variants.flatMap { [$0.size, $0.ingredients, $0.yieldInfo] }
-            return parts.map { $0.lowercased() }.joined(separator: " ")
+        // D. 加权搜索配方
+        let scoredRecipes: [(recipe: Recipe, score: Double)] = state.recipes.compactMap { r in
+            let vs = resolvedVariants(for: r)
+            let best = max(
+                scoreMatch(q, target: r.name),
+                scoreMatch(q, target: r.category) * 0.6,
+                vs.map { scoreMatch(q, target: $0.ingredients) * 0.5 }.max() ?? 0,
+                vs.map { scoreMatch(q, target: $0.steps) * 0.4 }.max() ?? 0
+            )
+            return best >= 24 ? (r, best) : nil
+        }.sorted { $0.score > $1.score }
+
+        if let top = scoredRecipes.first, top.score >= 55 {
+            let variants = resolvedVariants(for: top.recipe)
+            let chosen = variants.first { q.contains($0.size) }?.size ?? activeVariant(for: top.recipe).size
+            aiLastRecipeId = top.recipe.id
+            return (
+                "找到配方【\(top.recipe.name)】· \(top.recipe.category)（可继续问“大杯呢？”切换规格）：",
+                [AIChatCard(type: "recipe", recipeId: top.recipe.id, size: chosen)],
+                true
+            )
         }
-        let prepKeywords = [
-            "茶汤", "奶底", "奶茶", "乌龙", "绿茶", "红茶", "珍珠", "西米", "芋圆", "芋泥",
-            "奶盖", "仙草", "糖度", "糖机", "校准", "小串", "炸鸡", "薯条", "备料", "舀料", "冰量", "温度"
-        ]
-        let hitDoc = docs.first { docBlob($0).contains(low) } ?? docs.first { doc in
-            let blob = docBlob(doc)
-            return prepKeywords.contains { kw in low.contains(kw) && blob.contains(kw) }
-        }
-        if let hitDoc = hitDoc {
+
+        // E. 加权搜索备料
+        let scoredDocs: [(doc: SopDoc, score: Double)] = state.sopDocs.compactMap { doc in
+            let vText = doc.variants.map { "\($0.size) \($0.ingredients) \($0.yieldInfo)" }.joined(separator: " ")
+            let best = max(
+                scoreMatch(q, target: doc.title),
+                scoreMatch(q, target: doc.category) * 0.7,
+                scoreMatch(q, target: "\(doc.summary) \(doc.content) \(doc.tips) \(vText)") * 0.45
+            )
+            return best >= 30 ? (doc, best) : nil
+        }.sorted { $0.score > $1.score }
+
+        if let hitDoc = scoredDocs.first?.doc {
             var parts: [String] = ["【备料 · \(hitDoc.category)】\(hitDoc.title)"]
-            let meta = [hitDoc.storage, hitDoc.shelfLife.isEmpty ? "" : "保质期：\(hitDoc.shelfLife)"]
-                .filter { !$0.isEmpty }
-                .joined(separator: " · ")
+            let meta = [hitDoc.storage, hitDoc.shelfLife.isEmpty ? "" : "保质期：\(hitDoc.shelfLife)"].filter { !$0.isEmpty }.joined(separator: " · ")
             if !meta.isEmpty { parts.append(meta) }
             if !hitDoc.variants.isEmpty {
-                let chosen = selectedPortions[hitDoc.id]
-                let av = hitDoc.variants.first { $0.size == chosen } ?? hitDoc.variants[0]
+                let av = hitDoc.variants.first { $0.size == selectedPortions[hitDoc.id] } ?? hitDoc.variants[0]
                 parts.append("\n原料配比（\(av.size)）：\n\(av.ingredients)")
-                if !av.yieldInfo.isEmpty {
-                    parts.append("\n参考杯量：\n\(av.yieldInfo)")
-                }
+                if !av.yieldInfo.isEmpty { parts.append("\n参考杯量：\n\(av.yieldInfo)") }
             }
             if !hitDoc.content.isEmpty { parts.append("\n\(hitDoc.content)") }
             if !hitDoc.tips.isEmpty { parts.append("\n注意事项：\n\(hitDoc.tips)") }
-            return parts.joined(separator: "\n")
+            return (parts.joined(separator: "\n"), [], true)
         }
 
-        // 8. 原料或配方模糊匹配
-        let fuzzyRecipes = state.recipes.filter { r in
-            let blob = ([r.name, r.category] + resolvedVariants(for: r).map(\.ingredients)).joined(separator: " ").lowercased()
-            return blob.contains(low)
-        }
-        if !fuzzyRecipes.isEmpty {
-            return "找到 \(fuzzyRecipes.count) 款相关配方：\n" + fuzzyRecipes.map { "• \($0.name)（\($0.category)）" }.joined(separator: "\n") + "\n\n想看具体配比，可以直接输入饮品全称。"
+        if !scoredRecipes.isEmpty {
+            return (
+                "找到 \(scoredRecipes.count) 款相关配方：",
+                [AIChatCard(type: "recipeList", title: "相关配方", recipeIds: scoredRecipes.prefix(6).map(\.recipe.id))],
+                true
+            )
         }
 
-        return "当前为离线本地助手，暂时没找到与「\(q)」直接匹配的数据。\n\n你可以试试问我：\n• 今天哪些快过期？\n• 哪些原料需要补货？\n• 我收藏了哪些配方？\n• 黑糖珍珠鲜奶怎么做？\n• 开店泡茶"
+        return (
+            "离线助手暂未找到与「\(q)」直接匹配的数据。\n\n你可以试试：\n• 今天哪些快过期？\n• 哪些原料需要补货？\n• 开封一盒鲜牛奶，明天过期\n• 黑糖珍珠少了 2 袋",
+            [],
+            false
+        )
     }
 
-    /// 当前生效的警戒分钟数，非法值回落到 60
+    private func parseNaturalRecipeDraft(_ raw: String) -> AIChatCard? {
+        let lines = raw
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard lines.count >= 2 else { return nil }
+
+        let full = lines.joined(separator: "\n")
+        let hasRecipeCue = matches(full, anyOf: ["原料", "配料", "配方", "配比", "步骤", "做法", "制作"])
+        let unitRegex = try? NSRegularExpression(pattern: #"\d+(?:\.\d+)?\s*(ml|ML|mL|g|G|克|毫升|泵|勺|片|颗|粒|份|oz|OZ|cc)"#)
+        let unitMatches = unitRegex?.numberOfMatches(in: full, range: NSRange(full.startIndex..., in: full)) ?? 0
+        guard hasRecipeCue || unitMatches >= 2 else { return nil }
+
+        var name = ""
+        var category = state.settings.recipeCategories.first ?? "经典奶茶"
+        var size = "大杯"
+        var ingredients: [String] = []
+        var steps: [String] = []
+        var mode = "ing"
+
+        let sizeHintRegex = try? NSRegularExpression(pattern: #"(中杯|大杯|超大杯|霸王杯|标准杯|常规杯|热饮|冰饮)"#)
+        let stripHeaderRegex = try? NSRegularExpression(pattern: #"^(配方名称|饮品名称|配方|名称|品名)\s*[:：]\s*"#)
+        let stripCatRegex = try? NSRegularExpression(pattern: #"^(分类|系列|类别)\s*[:：]\s*"#)
+        let stripSizeRegex = try? NSRegularExpression(pattern: #"^(杯型|规格)\s*[:：]\s*"#)
+
+        func stripRegex(_ rx: NSRegularExpression?, _ text: String) -> String {
+            guard let rx else { return text }
+            return rx.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
+        }
+
+        for (idx, line) in lines.enumerated() {
+            if matches(line, anyOf: ["分类：", "分类:", "系列：", "系列:", "类别：", "类别:"]) {
+                let c = stripRegex(stripCatRegex, line).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !c.isEmpty { category = c }
+                continue
+            }
+            if matches(line, anyOf: ["杯型：", "杯型:", "规格：", "规格:"]) {
+                let sz = stripRegex(stripSizeRegex, line).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !sz.isEmpty { size = sz }
+                continue
+            }
+            if matches(line, anyOf: ["原料", "配料", "配比"]) && line.count <= 14 {
+                mode = "ing"
+                continue
+            }
+            if matches(line, anyOf: ["步骤", "做法", "制作"]) && line.count <= 14 {
+                mode = "step"
+                continue
+            }
+            if idx == 0 && name.isEmpty {
+                var candidate = stripRegex(stripHeaderRegex, line).trimmingCharacters(in: .whitespacesAndNewlines)
+                if let m = sizeHintRegex?.firstMatch(in: candidate, range: NSRange(candidate.startIndex..., in: candidate)),
+                   let r = Range(m.range(at: 1), in: candidate) {
+                    size = String(candidate[r])
+                    candidate = candidate.replacingOccurrences(of: String(candidate[r]), with: "")
+                }
+                candidate = candidate.trimmingCharacters(in: CharacterSet(charactersIn: " ()（）[]【】·-—"))
+                let looksLikeIng = (unitRegex?.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil) && line.count < 24
+                if !candidate.isEmpty && candidate.count <= 24 && !looksLikeIng {
+                    name = candidate
+                    continue
+                }
+            }
+            let stepPrefix = line.range(of: #"^\d+[\.、\)）]\s*"#, options: .regularExpression) != nil
+            if mode == "step" || stepPrefix {
+                mode = "step"
+                steps.append(line)
+            } else {
+                ingredients.append(line)
+            }
+        }
+
+        if name.isEmpty {
+            name = "未命名配方"
+        }
+        guard !ingredients.isEmpty || !steps.isEmpty else { return nil }
+
+        let variant = CupVariant(
+            size: size,
+            ingredients: ingredients.joined(separator: "\n"),
+            steps: steps.joined(separator: "\n")
+        )
+        return AIChatCard(
+            type: "recipeDraft",
+            size: variant.size,
+            name: name,
+            category: category,
+            variants: [variant],
+            done: false
+        )
+    }
+
+    private func extractRecipesFromJsonText(_ rawText: String) -> [AIChatCard] {
+        var cleaned = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let start = cleaned.range(of: "```json") {
+            cleaned = String(cleaned[start.upperBound...])
+            if let end = cleaned.range(of: "```") { cleaned = String(cleaned[..<end.lowerBound]) }
+        } else if let start = cleaned.range(of: "```") {
+            cleaned = String(cleaned[start.upperBound...])
+            if let end = cleaned.range(of: "```") { cleaned = String(cleaned[..<end.lowerBound]) }
+        }
+        cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        func parseJSON(_ s: String) -> Any? {
+            guard let d = s.data(using: .utf8) else { return nil }
+            return try? JSONSerialization.jsonObject(with: d)
+        }
+
+        var obj = parseJSON(cleaned)
+        if obj == nil, let l = cleaned.firstIndex(of: "{"), let r = cleaned.lastIndex(of: "}"), l < r {
+            obj = parseJSON(String(cleaned[l...r]))
+        }
+        if obj == nil, let l = cleaned.firstIndex(of: "["), let r = cleaned.lastIndex(of: "]"), l < r {
+            obj = parseJSON(String(cleaned[l...r]))
+        }
+        guard let root = obj else { return [] }
+
+        let arr: [[String: Any]]
+        if let dict = root as? [String: Any], let recipes = dict["recipes"] as? [[String: Any]] {
+            arr = recipes
+        } else if let dict = root as? [String: Any], dict["name"] != nil {
+            arr = [dict]
+        } else if let list = root as? [[String: Any]] {
+            arr = list
+        } else {
+            return []
+        }
+
+        let defaultCat = state.settings.recipeCategories.first ?? "经典奶茶"
+        var cards: [AIChatCard] = []
+        for item in arr {
+            let name = ((item["name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { continue }
+            let rawCat = ((item["category"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let category = rawCat.isEmpty ? defaultCat : rawCat
+            var variants: [CupVariant] = []
+            if let vArr = item["variants"] as? [[String: Any]] {
+                for v in vArr {
+                    let sz = ((v["size"] as? String) ?? "大杯").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let ing = ((v["ingredients"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let st = ((v["steps"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !ing.isEmpty || !st.isEmpty {
+                        variants.append(CupVariant(size: sz.isEmpty ? "大杯" : sz, ingredients: ing, steps: st))
+                    }
+                }
+            }
+            if variants.isEmpty {
+                let sz = ((item["size"] as? String) ?? "大杯").trimmingCharacters(in: .whitespacesAndNewlines)
+                let ing = ((item["ingredients"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let st = ((item["steps"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !ing.isEmpty || !st.isEmpty {
+                    variants.append(CupVariant(size: sz.isEmpty ? "大杯" : sz, ingredients: ing, steps: st))
+                }
+            }
+            guard !variants.isEmpty else { continue }
+            cards.append(AIChatCard(
+                type: "recipeDraft",
+                size: variants[0].size,
+                name: name,
+                category: category,
+                variants: variants,
+                done: false
+            ))
+        }
+        return cards
+    }
+
+    private func extractRecipesWithCloudLLM(prompt: String, attachment: AIAttachment, config: AISettings) async -> (ok: Bool, text: String, cards: [AIChatCard]) {
+        let cats = state.settings.recipeCategories.joined(separator: "、")
+        let instruction = """
+        你是奶茶店配方录入助手。请从用户提供的图片、PDF 或文本中提取所有饮品配方，并严格只返回如下 JSON（不要附加 Markdown 解释）：
+        {"recipes":[{"name":"饮品名","category":"分类（优先从：\(cats) 中选择）","variants":[{"size":"中杯/大杯/霸王杯等","ingredients":"每行一项原料及用量，用\\n分隔","steps":"每行一步制作步骤，用\\n分隔"}]}]}
+        要求：保留准确数字与单位（ml/g/泵/勺等）；若只有一种杯型则 variants 仅含 1 项；未提及步骤时 steps 留空字符串。若附件中完全没有饮品配方，返回 {"recipes":[]}。
+        \(prompt.isEmpty ? "" : "\n用户补充说明：\(prompt)")
+        """
+
+        let key = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let model = config.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseUrl = config.apiUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if config.provider != "gemini" && attachment.isPdf {
+            return (false, "当前 OpenAI 兼容接口不支持直接解析 PDF，请切换为 Google Gemini 或上传图片/文本文件", [])
+        }
+
+        guard let url: URL = {
+            if config.provider == "gemini" {
+                let trimmed = baseUrl.hasSuffix("/") ? String(baseUrl.dropLast()) : baseUrl
+                var comps = URLComponents(string: "\(trimmed)/\(model):generateContent")
+                comps?.queryItems = [URLQueryItem(name: "key", value: key)]
+                return comps?.url
+            }
+            return URL(string: baseUrl)
+        }(), url.scheme?.lowercased() == "https" else {
+            return (false, "API 地址无效（需要 HTTPS）", [])
+        }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 35
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let bodyObj: [String: Any]
+        if config.provider == "gemini" {
+            var parts: [[String: Any]] = [["text": instruction]]
+            if let b64 = attachment.base64, (attachment.isImage || attachment.isPdf) {
+                parts.append(["inlineData": ["mimeType": attachment.mimeType, "data": b64]])
+            } else if let text = attachment.textContent {
+                parts.append(["text": "文档内容（\(attachment.name)）：\n\(String(text.prefix(12000)))"])
+            }
+            bodyObj = [
+                "contents": [["role": "user", "parts": parts]],
+                "generationConfig": ["temperature": 0.1, "responseMimeType": "application/json"]
+            ]
+        } else {
+            req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            var contentArr: [[String: Any]] = [["type": "text", "text": instruction]]
+            if let b64 = attachment.base64, attachment.isImage {
+                contentArr.append(["type": "image_url", "image_url": ["url": "data:\(attachment.mimeType);base64,\(b64)"]])
+            } else if let text = attachment.textContent {
+                contentArr.append(["type": "text", "text": "文档内容（\(attachment.name)）：\n\(String(text.prefix(12000)))"])
+            }
+            bodyObj = [
+                "model": model,
+                "messages": [["role": "user", "content": contentArr]],
+                "temperature": 0.1
+            ]
+        }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: bodyObj)
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: req)
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                var rawText = ""
+                if config.provider == "gemini",
+                   let cands = json["candidates"] as? [[String: Any]],
+                   let content = cands.first?["content"] as? [String: Any],
+                   let parts = content["parts"] as? [[String: Any]] {
+                    rawText = parts.compactMap { $0["text"] as? String }.joined()
+                } else if config.provider != "gemini",
+                          let choices = json["choices"] as? [[String: Any]],
+                          let msg = choices.first?["message"] as? [String: Any],
+                          let text = msg["content"] as? String {
+                    rawText = text
+                }
+                if !rawText.isEmpty && (200...299).contains(code) {
+                    let cards = extractRecipesFromJsonText(rawText)
+                    if cards.isEmpty {
+                        return (true, "未在附件中识别到完整配方，请确认内容清晰或补充说明。", [])
+                    }
+                    return (true, "已识别出 \(cards.count) 款配方，确认无误后点击「确认添加配方」入库：", cards)
+                }
+                if let err = json["error"] as? [String: Any], let msg = err["message"] as? String {
+                    return (false, msg, [])
+                }
+            }
+            return (false, "HTTP \(code)", [])
+        } catch {
+            return (false, error.localizedDescription, [])
+        }
+    }
+
+    private func parseNaturalExpiryDraft(_ q: String) -> AIChatCard? {
+        guard matches(q, anyOf: ["开封", "新增效期", "记录效期", "贴标", "到期", "过期", "打烊", "保质"]),
+              !matches(q, anyOf: ["哪些", "什么", "查", "看看", "有没有", "多少", "怎么", "?", "？"]) else {
+            return nil
+        }
+        var mode: ExpiryMode = .duration
+        var value = 24
+        var unit: ShelfLifeUnit = .hour
+        if matches(q, anyOf: ["当天打烊", "今晚打烊", "打烊"]) {
+            mode = .closing
+        } else if q.contains("后天") {
+            value = 2; unit = .day
+        } else if q.contains("明天") {
+            value = 1; unit = .day
+        } else if let regex = try? NSRegularExpression(pattern: #"(\d+)\s*(分钟|分|小时|天)"#),
+                  let m = regex.firstMatch(in: q, range: NSRange(q.startIndex..., in: q)),
+                  let r1 = Range(m.range(at: 1), in: q),
+                  let r2 = Range(m.range(at: 2), in: q) {
+            value = max(1, Int(q[r1]) ?? 1)
+            let u = String(q[r2])
+            unit = u.hasPrefix("分") ? .minute : (u == "小时" ? .hour : .day)
+        } else if !q.contains("开封") {
+            return nil
+        }
+
+        var storage = "冷藏"
+        if q.contains("冷冻") { storage = "冷冻" }
+        else if q.contains("保温") { storage = "常温保温" }
+        else if q.contains("常温") { storage = "常温" }
+        else if q.contains("阴凉") || q.contains("干燥") { storage = "阴凉干燥" }
+
+        var cleaned = q
+        let stripPatterns = [
+            #"^(帮我|请)?\s*(记录|新增|添加|记一下)?\s*(效期|开封了?|开了一?[盒瓶袋桶罐包个份]?|贴标)?\s*"#,
+            #"\d+\s*(分钟|分|小时|天)(后|内)?(过期|到期)?"#,
+            #"(当天打烊|今晚打烊|打烊|后天|明天)(过期|到期)?"#,
+            #"(冷冻|常温保温|保温|常温|阴凉干燥|冷藏)"#,
+            #"[，,。；;：:]+"#
+        ]
+        for pat in stripPatterns {
+            if let rx = try? NSRegularExpression(pattern: pat) {
+                cleaned = rx.stringByReplacingMatches(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned), withTemplate: " ")
+            }
+        }
+        cleaned = cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        guard cleaned.count >= 2 else { return nil }
+
+        let computed = DateHelper.computeExpiry(mode: mode, value: value, unit: unit)
+        return AIChatCard(
+            type: "expiryDraft",
+            name: cleaned,
+            storage: storage,
+            expiryMode: computed.mode,
+            shelfLifeValue: computed.value,
+            shelfLifeUnit: computed.unit,
+            expiryDate: computed.expiryDate,
+            displayExpiry: computed.display
+        )
+    }
+
+    private func parseNaturalStockDraft(_ q: String) -> AIChatCard? {
+        guard !matches(q, anyOf: ["哪些", "什么", "查", "看看", "有没有", "多少", "需要补", "?", "？"]),
+              let item = state.inventory.first(where: { q.lowercased().contains($0.name.lowercased()) }) else {
+            return nil
+        }
+        func firstNum(_ pattern: String) -> Double? {
+            guard let rx = try? NSRegularExpression(pattern: pattern),
+                  let m = rx.firstMatch(in: q, range: NSRange(q.startIndex..., in: q)),
+                  let r = Range(m.range(at: 1), in: q) else { return nil }
+            return Double(q[r])
+        }
+        if let v = firstNum(#"(?:少了?|用了?|消耗了?|减了?|减少|-)\s*([0-9]+(?:\.[0-9]+)?)"#) {
+            let next = max(0, ((item.qty - v) * 100).rounded() / 100)
+            return AIChatCard(type: "stockDraft", name: item.name, itemId: item.id, unit: item.unit, prevQty: item.qty, nextQty: next, opLabel: "减少 \(InventoryItem.formatNumber(v))\(item.unit)")
+        }
+        if let v = firstNum(#"(?:加了?|多了?|补了?|进了?|进货|入库|增加|\+)\s*([0-9]+(?:\.[0-9]+)?)"#) {
+            let next = max(0, ((item.qty + v) * 100).rounded() / 100)
+            return AIChatCard(type: "stockDraft", name: item.name, itemId: item.id, unit: item.unit, prevQty: item.qty, nextQty: next, opLabel: "入库 +\(InventoryItem.formatNumber(v))\(item.unit)")
+        }
+        if let v = firstNum(#"(?:剩|还有|改成|设为|盘点为?|更新为?)\s*([0-9]+(?:\.[0-9]+)?)"#) {
+            let next = max(0, (v * 100).rounded() / 100)
+            return AIChatCard(type: "stockDraft", name: item.name, itemId: item.id, unit: item.unit, prevQty: item.qty, nextQty: next, opLabel: "设为 \(InventoryItem.formatNumber(v))\(item.unit)")
+        }
+        return nil
+    }
+
+    private func scoreMatch(_ q: String, target: String) -> Double {
+        let lowQ = q.lowercased().trimmingCharacters(in: .whitespaces)
+        let lowT = target.lowercased().trimmingCharacters(in: .whitespaces)
+        guard !lowQ.isEmpty, !lowT.isEmpty else { return 0 }
+        if lowT == lowQ { return 100 }
+        if lowT.contains(lowQ) { return 75 }
+        if lowQ.contains(lowT) && lowT.count >= 2 { return 65 }
+        var score: Double = 0
+        let chars = Array(lowQ)
+        if chars.count >= 2 {
+            for i in 0..<(chars.count - 1) {
+                let bg = String(chars[i...i+1])
+                if lowT.contains(bg) { score += 12 }
+            }
+        }
+        return score
+    }
+
+    private func buildStoreContextText() -> String {
+        let rText = state.recipes.prefix(30).map { r -> String in
+            let v = activeVariant(for: r)
+            return "- \(r.name)(\(r.category)\(r.favorite ? ",收藏" : ""),\(v.size)): \(v.ingredients.replacingOccurrences(of: "\n", with: " / "))"
+        }.joined(separator: "\n")
+        let iText = state.inventory.map {
+            "- \($0.name): \($0.formattedQty)\($0.unit)（警戒\($0.formattedMinQty)\($0.unit)\($0.isLowStock ? ",缺货" : "")）"
+        }.joined(separator: "\n")
+        let bText = state.batches.map { b -> String in
+            let info = DateHelper.expiryInfo(for: b, warnMinutes: warnMinutes)
+            return "- \(b.name)(\(b.storage)): \(info.displayExpiry) [\(info.badgeText)]"
+        }.joined(separator: "\n")
+        return "你是「Tea Space / 茶铺管家」奶茶门店助手，请用简洁中文回答。\n\n【配方】\n\(rText)\n\n【仓库库存】\n\(iText)\n\n【效期批次】\n\(bText)"
+    }
+
+    private func askCloudLLM(question: String, config: AISettings) async -> (ok: Bool, text: String) {
+        let sysPrompt = buildStoreContextText()
+        let key = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let model = config.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseUrl = config.apiUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard let url: URL = {
+            if config.provider == "gemini" {
+                let trimmed = baseUrl.hasSuffix("/") ? String(baseUrl.dropLast()) : baseUrl
+                var comps = URLComponents(string: "\(trimmed)/\(model):generateContent")
+                comps?.queryItems = [URLQueryItem(name: "key", value: key)]
+                return comps?.url
+            }
+            return URL(string: baseUrl)
+        }(), url.scheme?.lowercased() == "https" else {
+            return (false, "API 地址无效（需要 HTTPS）")
+        }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 20
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let bodyObj: [String: Any]
+        if config.provider == "gemini" {
+            bodyObj = [
+                "systemInstruction": ["parts": [["text": sysPrompt]]],
+                "contents": [["role": "user", "parts": [["text": question]]]]
+            ]
+        } else {
+            req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            bodyObj = [
+                "model": model,
+                "messages": [
+                    ["role": "system", "content": sysPrompt],
+                    ["role": "user", "content": question]
+                ],
+                "temperature": 0.4
+            ]
+        }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: bodyObj)
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: req)
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                if config.provider == "gemini",
+                   let cands = json["candidates"] as? [[String: Any]],
+                   let content = cands.first?["content"] as? [String: Any],
+                   let parts = content["parts"] as? [[String: Any]] {
+                    let text = parts.compactMap { $0["text"] as? String }.joined()
+                    if !text.isEmpty && (200...299).contains(code) { return (true, text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                } else if config.provider != "gemini",
+                          let choices = json["choices"] as? [[String: Any]],
+                          let msg = choices.first?["message"] as? [String: Any],
+                          let text = msg["content"] as? String,
+                          (200...299).contains(code) {
+                    return (true, text.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+                if let err = json["error"] as? [String: Any], let msg = err["message"] as? String {
+                    return (false, msg)
+                }
+            }
+            return (false, "HTTP \(code)")
+        } catch {
+            return (false, error.localizedDescription)
+        }
+    }
+
     private var warnMinutes: Int {
         let m = state.settings.expiryWarningMinutes
         return m >= 1 ? m : 60
     }
 
-    /// 关键词匹配，语义对齐 Web 端正则 /(kw1|kw2)/.test()
     private func matches(_ text: String, anyOf keywords: [String]) -> Bool {
         keywords.contains { text.contains($0) }
     }
 
-    /// 配方杯型列表，兼容无 variants 的旧数据
     private func resolvedVariants(for recipe: Recipe) -> [CupVariant] {
         if !recipe.variants.isEmpty { return recipe.variants }
         let size = recipe.size.isEmpty ? "中杯" : recipe.size
         return [CupVariant(size: size, ingredients: recipe.ingredients, steps: recipe.steps)]
     }
 
-    /// 当前生效的杯型，优先用户选择，其次默认杯型
     private func activeVariant(for recipe: Recipe) -> CupVariant {
         let variants = resolvedVariants(for: recipe)
         if let chosen = selectedSizes[recipe.id],

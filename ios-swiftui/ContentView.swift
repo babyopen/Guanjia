@@ -72,6 +72,7 @@ struct ContentView: View {
             }
         }
         .tint(AppTheme.brand(for: scheme))
+        .toolbarColorScheme(adaptiveStatusBarScheme, for: .navigationBar)
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .sheet(isPresented: $showPrep) {
             PrepView()
@@ -181,6 +182,12 @@ struct ContentView: View {
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// 根据自定义背景图顶部亮度自适应状态栏文字颜色（亮底黑字，暗底白字）
+    private var adaptiveStatusBarScheme: ColorScheme? {
+        guard store.customBgImage != nil else { return nil }
+        return store.customBgTopIsBright ? .light : .dark
     }
 
     private func badgeCount(for tab: MainTab) -> Int {

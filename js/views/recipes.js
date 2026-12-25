@@ -1,6 +1,11 @@
 /**
- * views/recipes.js — 配方视图、多杯型编辑器与配方分类设置
+ * views/recipes.js — 配方视图、多杯型页签编辑器（对齐 iOS）与配方分类设置
  */
+
+    let activeDraftVariantIndex = 0;
+    let draftFavorite = false;
+    let showCustomSizeRow = false;
+    let snippetInputTarget = null; // 'ingredient' | 'step' | null
 
     function renderRecipes() {
       const container = document.getElementById('view-recipes');
@@ -78,31 +83,103 @@
       }).join('');
     }
 
+    function renderSnippetBarHtml(target) {
+      const isIng = target === 'ingredient';
+      const tags = isIng ? getIngredientSnippets() : getStepSnippets();
+      const inputOpen = snippetInputTarget === target;
+      const tagsHtml = tags.map(tag => `
+        <span class="inline-flex items-center rounded-full shrink-0 glass-chip overflow-hidden" style="border-width: 1px;">
+          <button type="button" data-action="insert-recipe-snippet" data-target="${target}" data-tag="${escapeHtml(tag)}" class="btn-tap px-2.5 py-1 text-[11.5px] font-semibold" style="color: var(--accent-deep);">+ ${escapeHtml(tag)}</button>
+          <button type="button" data-action="remove-recipe-snippet" data-target="${target}" data-tag="${escapeHtml(tag)}" aria-label="删除标签 ${escapeHtml(tag)}" class="btn-tap pr-2 pl-0.5 py-1 text-[11px] opacity-60 hover:opacity-100" style="color: var(--muted);">×</button>
+        </span>
+      `).join('');
+
+      const addInputHtml = inputOpen ? `
+        <div class="flex gap-2 mt-2">
+          <input id="new-snippet-input-${target}" type="text" placeholder="${isIng ? '如：少冰版' : '如：摇晃'}" class="glass-input flex-1 min-w-0 px-3 py-1.5 rounded-xl text-[12.5px]" />
+          <button type="button" data-action="confirm-add-snippet" data-target="${target}" class="btn-tap glass-pill-btn px-3 py-1.5 rounded-xl text-[12px] font-semibold text-white shrink-0">添加</button>
+          <button type="button" data-action="cancel-snippet-input" class="btn-tap glass-chip px-2.5 py-1.5 rounded-xl text-[12px] font-semibold shrink-0" style="color: var(--muted);">取消</button>
+        </div>
+      ` : '';
+
+      return `
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          ${tagsHtml}
+          <button type="button" data-action="toggle-snippet-input" data-target="${target}" aria-label="${isIng ? '添加原料配比标签' : '添加制作步骤标签'}" class="btn-tap glass-chip w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 font-bold text-[14px]" style="color: var(--accent-deep);">+</button>
+        </div>
+        ${addInputHtml}
+      `;
+    }
 
     function renderVariantEditorList() {
+      if (draftVariants.length === 0) {
+        draftVariants = [{ size: '中杯', ingredients: '', steps: '' }];
+      }
+      if (activeDraftVariantIndex >= draftVariants.length || activeDraftVariantIndex < 0) {
+        activeDraftVariantIndex = 0;
+      }
+
+      const tabsEl = document.getElementById('variant-tabs-row');
+      if (tabsEl) {
+        tabsEl.innerHTML = draftVariants.map((v, idx) => {
+          const isActive = idx === activeDraftVariantIndex;
+          const label = String(v.size || '').trim() || '未命名';
+          return `<button type="button" data-action="switch-draft-variant" data-index="${idx}" class="cup-size-pill shrink-0 ${isActive ? 'is-active' : ''}">${escapeHtml(label)}</button>`;
+        }).join('');
+      }
+
+      const presetsEl = document.getElementById('variant-preset-row');
+      if (presetsEl) {
+        const presetBtns = CUP_SIZE_PRESETS.map(p => {
+          const exists = draftVariants.some(v => v.size === p);
+          return `<button type="button" data-action="add-preset-variant" data-size="${escapeHtml(p)}" ${exists ? 'disabled' : ''} class="cup-size-pill shrink-0 ${exists ? 'opacity-45' : ''}">+ ${escapeHtml(p)}</button>`;
+        }).join('');
+        presetsEl.innerHTML = `
+          ${presetBtns}
+          <button type="button" data-action="toggle-custom-variant-row" aria-label="添加自定义杯型" class="cup-size-pill shrink-0 inline-flex items-center justify-center" style="min-width: 30px; color: var(--accent-deep);">+</button>
+        `;
+      }
+
+      const customRowEl = document.getElementById('custom-size-row');
+      if (customRowEl) {
+        customRowEl.classList.toggle('hidden', !showCustomSizeRow);
+      }
+
       const box = document.getElementById('variant-editor-list');
       if (!box) return;
-      box.innerHTML = draftVariants.map((v, idx) => `
-        <div class="variant-editor-card space-y-2" data-variant-index="${idx}">
+      const idx = activeDraftVariantIndex;
+      const v = draftVariants[idx];
+      const sizeLabel = String(v.size || '').trim() || '未命名';
+
+      box.innerHTML = `
+        <div class="variant-editor-card space-y-3" data-variant-index="${idx}">
           <div class="flex items-center justify-between gap-2">
-            <input type="text" data-vfield="size" data-index="${idx}" value="${escapeHtml(v.size)}" required placeholder="杯型名称（如 中杯）" class="glass-input flex-1 px-3 py-2 rounded-xl text-[13px] font-semibold" />
-            ${draftVariants.length > 1 ? `<button type="button" data-action="remove-variant" data-index="${idx}" class="btn-tap btn-danger-soft px-2.5 py-1.5 rounded-full text-[11.5px] font-semibold shrink-0">移除</button>` : ''}
+            <span class="text-[12px] font-semibold shrink-0" style="color: var(--muted);">当前规格名</span>
+            <input type="text" data-vfield="size" data-index="${idx}" value="${escapeHtml(v.size)}" required placeholder="杯型名称（如 中杯）" class="glass-input flex-1 min-w-0 px-3 py-2 rounded-xl text-[13px] font-semibold text-right" />
+            ${draftVariants.length > 1 ? `<button type="button" data-action="remove-variant" data-index="${idx}" aria-label="移除当前杯型" class="btn-tap btn-danger-soft w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
           </div>
-          <div>
-            <label class="block text-[11px] font-semibold mb-1" style="color: var(--muted);">原料配比（每行一项） *</label>
-            <textarea data-vfield="ingredients" data-index="${idx}" rows="3" required placeholder="红茶汤 150ml&#10;鲜牛奶 200ml&#10;冰块 180g" class="glass-input w-full px-3 py-2 rounded-xl text-[13px]">${escapeHtml(v.ingredients)}</textarea>
+
+          <div class="space-y-1.5">
+            <p class="text-[11.5px] font-bold" style="color: var(--accent-deep);">【${escapeHtml(sizeLabel)}】原料配比 *</p>
+            ${renderSnippetBarHtml('ingredient')}
+            <textarea id="recipe-ingredients-textarea" data-vfield="ingredients" data-index="${idx}" rows="4" required placeholder="例如：&#10;冰沙版：&#10;冰糖：45ml&#10;茉莉：100ml&#10;加料：桑甚原浆 60ml" class="glass-input w-full px-3 py-2 rounded-xl text-[13px] leading-relaxed">${escapeHtml(v.ingredients)}</textarea>
           </div>
-          <div>
-            <label class="block text-[11px] font-semibold mb-1" style="color: var(--muted);">制作步骤</label>
-            <textarea data-vfield="steps" data-index="${idx}" rows="2" placeholder="留空则沿用第一个杯型的步骤" class="glass-input w-full px-3 py-2 rounded-xl text-[13px]">${escapeHtml(v.steps)}</textarea>
+
+          <div class="space-y-1.5">
+            <p class="text-[11.5px] font-bold" style="color: var(--accent-deep);">【${escapeHtml(sizeLabel)}】制作步骤（留空沿用首杯型）</p>
+            ${renderSnippetBarHtml('step')}
+            <textarea id="recipe-steps-textarea" data-vfield="steps" data-index="${idx}" rows="4" placeholder="例如：&#10;冰饮：纸杯中加料→摇杯加冰糖、茶汤→加冰块摇匀&#10;去冰：…&#10;注：可提前备料冷藏" class="glass-input w-full px-3 py-2 rounded-xl text-[13px] leading-relaxed">${escapeHtml(v.steps)}</textarea>
           </div>
         </div>
-      `).join('');
+      `;
+
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
     }
 
     function openRecipeModal(recipe) {
       const isEdit = Boolean(recipe);
-      const modal = document.getElementById('modal');
       const title = document.getElementById('modal-title');
       const form = document.getElementById('modal-form');
       const cats = [...getRecipeCategories()];
@@ -113,6 +190,10 @@
       draftVariants = isEdit
         ? getRecipeVariants(recipe).map(v => ({ size: v.size, ingredients: v.ingredients, steps: v.steps }))
         : [{ size: '中杯', ingredients: '', steps: '' }];
+      activeDraftVariantIndex = 0;
+      draftFavorite = isEdit ? Boolean(recipe.favorite) : false;
+      showCustomSizeRow = false;
+      snippetInputTarget = null;
 
       form.dataset.mode = isEdit ? 'edit-recipe' : 'create';
       if (isEdit) {
@@ -121,34 +202,47 @@
         delete form.dataset.editId;
       }
 
-      title.textContent = isEdit ? '编辑配方' : '添加新配方';
-      const presetBtns = CUP_SIZE_PRESETS.map(p =>
-        `<button type="button" data-action="add-preset-variant" data-size="${escapeHtml(p)}" class="cup-size-pill">+ ${escapeHtml(p)}</button>`
-      ).join('');
+      title.textContent = isEdit ? '编辑配方' : '新增配方';
 
       form.innerHTML = `
-        <div>
-          <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">饮品名称 *</label>
-          <input name="name" required value="${isEdit ? escapeHtml(recipe.name) : ''}" placeholder="例如：生椰拿铁" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
-        </div>
-        <div>
-          <label class="field-label">分类</label>
-          ${renderSelectShell({
-            name: 'category',
-            selected: isEdit ? recipe.category : (cats[0] || ''),
-            options: cats
-          })}
-        </div>
-        <div class="space-y-2">
-          <p class="text-[12px] font-semibold" style="color: var(--muted);">杯型规格（可多选或自定义）</p>
-          <div class="flex flex-wrap gap-1.5">${presetBtns}</div>
-          <div class="flex gap-2">
-            <input id="custom-size-input" type="text" placeholder="自定义杯型（如 分享桶 1.5L）" class="glass-input flex-1 px-3 py-2 rounded-xl text-[13px]" />
-            <button type="button" data-action="add-custom-variant" class="btn-tap glass-chip px-3 py-2 rounded-xl text-[12.5px] font-semibold shrink-0" style="color: var(--accent-deep);">+ 添加</button>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-[12px] font-semibold mb-1.5" style="color: var(--muted);">饮品名称 *</label>
+            <input name="name" required value="${isEdit ? escapeHtml(recipe.name) : ''}" placeholder="例如：生椰拿铁" class="glass-input w-full px-3.5 py-2.5 rounded-2xl text-[14px]" />
           </div>
-          <div id="variant-editor-list" class="space-y-2.5"></div>
+          <div>
+            <label class="field-label">分类</label>
+            ${renderSelectShell({
+              name: 'category',
+              selected: isEdit ? recipe.category : (cats[0] || ''),
+              options: cats
+            })}
+          </div>
+          <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl" style="background: rgba(120, 120, 128, 0.12);">
+            <span class="text-[13.5px] font-semibold">标为收藏</span>
+            <input id="recipe-favorite-input" type="hidden" name="favorite" value="${draftFavorite ? '1' : '0'}" />
+            <button id="recipe-favorite-switch" type="button" role="switch" aria-checked="${draftFavorite ? 'true' : 'false'}" data-action="toggle-recipe-favorite" class="ios-switch ${draftFavorite ? 'is-on' : ''}">
+              <span class="ios-switch-thumb"></span>
+            </button>
+          </div>
         </div>
-        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存修改' : '保存配方'}</button>
+
+        <div class="space-y-2.5">
+          <p class="text-[12px] font-semibold" style="color: var(--muted);">杯型规格</p>
+          <div id="variant-tabs-row" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar"></div>
+          <div id="variant-preset-row" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar"></div>
+          <div id="custom-size-row" class="hidden flex gap-2">
+            <input id="custom-size-input" type="text" placeholder="自定义杯型（如 分享桶 1.5L）" class="glass-input flex-1 min-w-0 px-3 py-2 rounded-xl text-[13px]" />
+            <button type="button" data-action="add-custom-variant" class="btn-tap glass-pill-btn px-3 py-2 rounded-xl text-[12.5px] font-semibold text-white shrink-0">添加</button>
+            <button type="button" data-action="cancel-custom-variant-row" class="btn-tap glass-chip px-2.5 py-2 rounded-xl text-[12.5px] font-semibold shrink-0" style="color: var(--muted);">取消</button>
+          </div>
+          <div id="variant-editor-list"></div>
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">${isEdit ? '保存修改' : '保存配方'}</button>
+          ${isEdit ? `<button type="button" data-action="delete-recipe-modal" data-id="${escapeHtml(recipe.id)}" class="btn-tap btn-danger-soft w-full py-2.5 rounded-full text-[13px] font-semibold">删除配方</button>` : ''}
+        </div>
       `;
 
       renderVariantEditorList();
@@ -175,7 +269,32 @@
       }
       const ref = draftVariants[draftVariants.length - 1] || { ingredients: '', steps: '' };
       draftVariants.push({ size: clean, ingredients: ref.ingredients, steps: ref.steps });
+      activeDraftVariantIndex = draftVariants.length - 1;
+      showCustomSizeRow = false;
       renderVariantEditorList();
+    }
+
+    function insertRecipeSnippet(tag, isIngredient) {
+      const idx = activeDraftVariantIndex;
+      if (!draftVariants[idx]) return;
+      if (isIngredient) {
+        const cur = String(draftVariants[idx].ingredients || '');
+        draftVariants[idx].ingredients = !cur
+          ? `${tag}\n`
+          : (cur.endsWith('\n') ? `${cur}\n${tag}\n` : `${cur}\n\n${tag}\n`);
+      } else {
+        const cur = String(draftVariants[idx].steps || '');
+        draftVariants[idx].steps = !cur
+          ? `${tag}`
+          : (cur.endsWith('\n') ? `${cur}${tag}` : `${cur}\n${tag}`);
+      }
+      const taId = isIngredient ? 'recipe-ingredients-textarea' : 'recipe-steps-textarea';
+      const ta = document.getElementById(taId);
+      if (ta) {
+        ta.value = isIngredient ? draftVariants[idx].ingredients : draftVariants[idx].steps;
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      }
     }
 
     function collectDraftVariants() {
@@ -189,7 +308,7 @@
         .filter(v => v.size);
     }
 
-        function renderRecipeCategoriesList() {
+    function renderRecipeCategoriesList() {
       const listEl = document.getElementById('recipe-cat-list');
       if (!listEl) return;
       const cats = getRecipeCategories();
@@ -209,7 +328,6 @@
     }
 
     function openRecipeSettingsModal() {
-      const modal = document.getElementById('modal');
       const title = document.getElementById('modal-title');
       const form = document.getElementById('modal-form');
 
@@ -232,4 +350,3 @@
         window.lucide.createIcons();
       }
     }
-

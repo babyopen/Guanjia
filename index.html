@@ -123,14 +123,18 @@
         </button>
       </div>
 
-      <!-- AI 展开态：左侧原页面图标圆钮 + 右侧长条提问胶囊 -->
-      <div class="bottom-nav-ai">
+      <!-- AI 展开态：左侧原页面图标圆钮 + 右侧长条提问胶囊（支持图片/文档导入配方） -->
+      <div class="bottom-nav-ai" style="position: relative;">
+        <div id="ai-attachment-bar" class="hidden" style="position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 18px; background: rgba(30,26,24,0.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.18); color: #fff; font-size: 12px;"></div>
         <button id="ai-back-btn" type="button" class="ai-circle-btn glass-strong btn-tap" aria-label="返回上一页">
           <i id="ai-back-icon" data-lucide="book-open" class="w-[22px] h-[22px]"></i>
         </button>
         <form id="ai-bottom-form" class="ai-input-pill glass-strong">
-          <i data-lucide="sparkles" class="ai-input-icon w-[19px] h-[19px] shrink-0"></i>
-          <input id="ai-bottom-input" type="text" autocomplete="off" enterkeyhint="send" placeholder="向 AI 助手提问配方、效期或备料..." class="ai-input-field" />
+          <input id="ai-file-input" type="file" accept="image/*,.txt,.md,.csv,.json,.pdf" class="hidden" />
+          <button id="ai-attach-btn" type="button" class="btn-tap shrink-0 inline-flex items-center justify-center rounded-full" style="width: 30px; height: 30px; color: var(--accent-deep);" aria-label="上传图片或文档">
+            <i data-lucide="plus" class="w-[19px] h-[19px]"></i>
+          </button>
+          <input id="ai-bottom-input" type="text" autocomplete="off" enterkeyhint="send" placeholder="提问，或点 + 上传配方图片/文档..." class="ai-input-field" />
           <button id="ai-bottom-send" type="submit" class="ai-send-btn btn-tap" aria-label="发送问题">
             <i data-lucide="arrow-up" class="w-4 h-4"></i>
           </button>
@@ -177,17 +181,17 @@
 
   <!-- 按职责拆分的 JS 模块：数据模型 -> 状态存储 -> 通用 UI -> 各页面视图 -> 主调度 -->
   <script src="./js/beiliao-data.js?v=3.22"></script>
-  <script src="./js/data.js?v=3.29"></script>
-  <script src="./js/store.js?v=3.30"></script>
+  <script src="./js/data.js?v=3.31"></script>
+  <script src="./js/store.js?v=3.33"></script>
   <script src="./js/components.js?v=3.39"></script>
   <script src="./js/ui.js?v=3.39"></script>
-  <script src="./js/views/recipes.js?v=3.35"></script>
+  <script src="./js/views/recipes.js?v=3.36"></script>
   <script src="./js/views/inventory.js?v=3.33"></script>
   <script src="./js/views/expiry.js?v=3.39"></script>
-  <script src="./js/views/profile.js?v=3.35"></script>
+  <script src="./js/views/profile.js?v=3.36"></script>
   <script src="./js/views/kb.js?v=3.35"></script>
-  <script src="./js/views/ai.js?v=3.32"></script>
-  <script src="./js/app.js?v=3.39"></script>
+  <script src="./js/views/ai.js?v=3.34"></script>
+  <script src="./js/app.js?v=3.42"></script>
   <script src="./js/drag-sort.js?v=3.34"></script>
 </body>
 </html>

@@ -89,15 +89,89 @@
       __aiBackBtn.addEventListener('click', exitAiMode);
     }
 
+    const __aiAttachBtn = document.getElementById('ai-attach-btn');
+    const __aiFileInput = document.getElementById('ai-file-input');
+    if (__aiAttachBtn && __aiFileInput) {
+      __aiAttachBtn.addEventListener('click', () => __aiFileInput.click());
+      __aiFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (file.size > 8 * 1024 * 1024) {
+          showToast('附件过大（请控制在 8MB 以内）');
+          e.target.value = '';
+          return;
+        }
+        const isImage = file.type.startsWith('image/');
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+        const reader = new FileReader();
+        if (isImage) {
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const maxEdge = 1280;
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (Math.max(w, h) > maxEdge) {
+                const s = maxEdge / Math.max(w, h);
+                w = Math.round(w * s);
+                h = Math.round(h * s);
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+              pendingAiAttachment = {
+                name: file.name,
+                mimeType: 'image/jpeg',
+                isImage: true,
+                dataUrl,
+                base64: dataUrl.split(',')[1] || ''
+              };
+              renderAiAttachmentBar();
+            };
+            img.onerror = () => showToast('图片读取失败');
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        } else if (isPdf) {
+          reader.onload = () => {
+            const dataUrl = String(reader.result || '');
+            pendingAiAttachment = {
+              name: file.name,
+              mimeType: 'application/pdf',
+              isImage: false,
+              dataUrl,
+              base64: dataUrl.split(',')[1] || ''
+            };
+            renderAiAttachmentBar();
+          };
+          reader.readAsDataURL(file);
+        } else {
+          reader.onload = () => {
+            pendingAiAttachment = {
+              name: file.name,
+              mimeType: file.type || 'text/plain',
+              isImage: false,
+              textContent: String(reader.result || '').slice(0, 12000)
+            };
+            renderAiAttachmentBar();
+          };
+          reader.readAsText(file);
+        }
+        e.target.value = '';
+      });
+    }
+
     const __aiBottomForm = document.getElementById('ai-bottom-form');
     if (__aiBottomForm) {
       __aiBottomForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const input = document.getElementById('ai-bottom-input');
-        if (!input) return;
-        const text = String(input.value || '').trim();
-        if (!text) return;
-        input.value = '';
+        const text = input ? String(input.value || '').trim() : '';
+        if (!text && !pendingAiAttachment) return;
+        if (input) input.value = '';
         sendAiMessage(text);
       });
     }
@@ -148,6 +222,17 @@
       const idx = Number(e.target.dataset && e.target.dataset.index);
       if (field && Number.isInteger(idx) && draftVariants[idx]) {
         draftVariants[idx][field] = e.target.value;
+        if (field === 'size') {
+          const tabBtn = document.querySelector(`#variant-tabs-row [data-index="${idx}"]`);
+          if (tabBtn) tabBtn.textContent = String(e.target.value || '').trim() || '未命名';
+          const sizeHeading = String(e.target.value || '').trim() || '未命名';
+          const card = document.querySelector('#variant-editor-list .variant-editor-card');
+          if (card) {
+            const labels = card.querySelectorAll('p.text-\[11\.5px\].font-bold');
+            if (labels[0]) labels[0].textContent = `【${sizeHeading}】原料配比 *`;
+            if (labels[1]) labels[1].textContent = `【${sizeHeading}】制作步骤（留空沿用首杯型）`;
+          }
+        }
       }
     });
 
@@ -176,10 +261,44 @@
         const input = document.getElementById('print-copies-input');
         const delta = Number(btn.dataset.delta) || 0;
         syncPrintCopiesUI((Number(input && input.value) || 1) + delta);
+      } else if (action === 'toggle-ai-enabled') {
+        const inp = document.getElementById('ai-enabled-input');
+        const next = !(inp && inp.value === '1');
+        if (inp) inp.value = next ? '1' : '0';
+        btn.classList.toggle('is-on', next);
+        btn.setAttribute('aria-checked', next ? 'true' : 'false');
       } else if (action === 'close-modal-btn') {
         closeModal();
       } else if (action === 'goto-printer-settings') {
         openPrinterSettingsModal();
+      } else if (action === 'toggle-recipe-favorite') {
+        draftFavorite = !draftFavorite;
+        const hiddenInput = document.getElementById('recipe-favorite-input');
+        if (hiddenInput) hiddenInput.value = draftFavorite ? '1' : '0';
+        btn.classList.toggle('is-on', draftFavorite);
+        btn.setAttribute('aria-checked', draftFavorite ? 'true' : 'false');
+      } else if (action === 'switch-draft-variant') {
+        const idx = Number(btn.dataset.index);
+        if (Number.isInteger(idx) && idx >= 0 && idx < draftVariants.length) {
+          activeDraftVariantIndex = idx;
+          renderVariantEditorList();
+        }
+      } else if (action === 'toggle-custom-variant-row') {
+        showCustomSizeRow = !showCustomSizeRow;
+        const customRowEl = document.getElementById('custom-size-row');
+        if (customRowEl) {
+          customRowEl.classList.toggle('hidden', !showCustomSizeRow);
+          if (showCustomSizeRow) {
+            const input = document.getElementById('custom-size-input');
+            if (input) input.focus();
+          }
+        }
+      } else if (action === 'cancel-custom-variant-row') {
+        showCustomSizeRow = false;
+        const customRowEl = document.getElementById('custom-size-row');
+        if (customRowEl) customRowEl.classList.add('hidden');
+        const input = document.getElementById('custom-size-input');
+        if (input) input.value = '';
       } else if (action === 'add-preset-variant') {
         addDraftVariant(btn.dataset.size);
       } else if (action === 'add-custom-variant') {
@@ -188,6 +307,64 @@
           addDraftVariant(input.value);
           input.value = '';
         }
+      } else if (action === 'toggle-snippet-input') {
+        const target = btn.dataset.target;
+        snippetInputTarget = snippetInputTarget === target ? null : target;
+        renderVariantEditorList();
+        if (snippetInputTarget) {
+          const inp = document.getElementById(`new-snippet-input-${snippetInputTarget}`);
+          if (inp) inp.focus();
+        }
+      } else if (action === 'cancel-snippet-input') {
+        snippetInputTarget = null;
+        renderVariantEditorList();
+      } else if (action === 'confirm-add-snippet') {
+        const target = btn.dataset.target;
+        const inp = document.getElementById(`new-snippet-input-${target}`);
+        const res = addRecipeSnippet(inp ? inp.value : '', target === 'ingredient');
+        if (res.ok) {
+          snippetInputTarget = null;
+          renderVariantEditorList();
+          showToast(`已添加标签「${res.tag}」`);
+        } else {
+          showToast(res.msg);
+        }
+      } else if (action === 'insert-recipe-snippet') {
+        insertRecipeSnippet(btn.dataset.tag, btn.dataset.target === 'ingredient');
+      } else if (action === 'remove-recipe-snippet') {
+        const tag = btn.dataset.tag;
+        const isIng = btn.dataset.target === 'ingredient';
+        openConfirmDialog({
+          title: '删除快捷标签',
+          message: `确定删除标签「${tag}」吗？`,
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            removeRecipeSnippet(tag, isIng);
+            renderVariantEditorList();
+            showToast(`已删除标签「${tag}」`);
+          }
+        });
+      } else if (action === 'delete-recipe-modal') {
+        const delId = btn.dataset.id;
+        const target = state.recipes.find(r => r.id === delId);
+        openConfirmDialog({
+          title: '删除配方',
+          message: target
+            ? `确定删除配方「${target.name}」吗？删除后无法恢复。`
+            : '确定删除这款配方吗？删除后无法恢复。',
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            state.recipes = state.recipes.filter(r => r.id !== delId);
+            delete selectedSizes[delId];
+            if (expandedRecipeId === delId) expandedRecipeId = null;
+            saveState();
+            closeModal();
+            render();
+            showToast('已删除配方');
+          }
+        });
       } else if (action === 'move-recipe-cat') {
         const idx = Number(btn.dataset.index);
         const dir = Number(btn.dataset.dir);
@@ -587,6 +764,7 @@
           const doRemove = () => {
             if (draftVariants.length > 1 && idx >= 0 && idx < draftVariants.length) {
               draftVariants.splice(idx, 1);
+              activeDraftVariantIndex = Math.max(0, Math.min(activeDraftVariantIndex, draftVariants.length - 1));
               renderVariantEditorList();
             }
           };
@@ -735,6 +913,21 @@
         return;
       }
 
+      if (mode === 'ai-settings') {
+        state.settings.ai = sanitizeAiSettings({
+          enabled: fd.get('enabled') === '1',
+          provider: fd.get('provider'),
+          apiUrl: fd.get('apiUrl'),
+          model: fd.get('model'),
+          apiKey: fd.get('apiKey')
+        });
+        saveState();
+        closeModal();
+        render();
+        showToast(state.settings.ai.enabled && state.settings.ai.apiKey ? '已启用混合 AI 模式' : '已保存 AI 设置');
+        return;
+      }
+
       if (mode === 'edit-kb') {
         const editId = e.target.dataset.editId;
         const target = getSopDocs().find(d => d.id === editId);
@@ -807,6 +1000,7 @@
         if (target && variants.length > 0) {
           target.name = name;
           target.category = String(fd.get('category') || target.category);
+          target.favorite = fd.get('favorite') === '1';
           target.size = variants[0].size;
           target.ingredients = variants[0].ingredients;
           target.steps = variants[0].steps;
@@ -880,6 +1074,7 @@
           id,
           name,
           category: String(fd.get('category') || '奶茶系列'),
+          favorite: fd.get('favorite') === '1',
           size: first.size,
           ingredients: first.ingredients,
           steps: first.steps,
@@ -1026,8 +1221,130 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else if (action === 'clear-ai') {
         aiMessages = [];
+        aiLastRecipeId = null;
+        saveAiMessages();
         render();
         showToast('已清空对话记录');
+      } else if (action === 'open-ai-settings') {
+        openAiSettingsModal();
+      } else if (action === 'ai-copy-msg') {
+        const idx = Number(btn.dataset.msg);
+        const msg = aiMessages[idx];
+        if (msg && msg.text) {
+          copyTextToClipboard(msg.text).then(() => showToast('已复制回答'));
+        }
+      } else if (action === 'ai-copy-restock') {
+        const ids = String(btn.dataset.ids || '').split(',').filter(Boolean);
+        const items = ids.map(i => state.inventory.find(x => x.id === i)).filter(Boolean);
+        if (items.length > 0) {
+          const text = '补货清单：\n' + items.map(i => {
+            const suggest = Math.max(1, Number(i.minQty) * 2 - Number(i.qty));
+            return `• ${i.name}：剩 ${i.qty}${i.unit}，建议补 ${suggest}${i.unit}`;
+          }).join('\n');
+          copyTextToClipboard(text).then(() => showToast('已复制补货清单'));
+        }
+      } else if (action === 'ai-card-switch-size') {
+        const mIdx = Number(btn.dataset.msg);
+        const cIdx = Number(btn.dataset.card);
+        const size = btn.dataset.size;
+        const rId = btn.dataset.id;
+        if (rId && size) selectedSizes[rId] = size;
+        if (aiMessages[mIdx] && aiMessages[mIdx].cards && aiMessages[mIdx].cards[cIdx]) {
+          aiMessages[mIdx].cards[cIdx].size = size;
+          saveAiMessages();
+          render();
+        }
+      } else if (action === 'ai-confirm-expiry-draft') {
+        const mIdx = Number(btn.dataset.msg);
+        const cIdx = Number(btn.dataset.card);
+        const card = aiMessages[mIdx] && aiMessages[mIdx].cards && aiMessages[mIdx].cards[cIdx];
+        if (card && !card.done) {
+          state.batches.unshift({
+            id: createId('b'),
+            name: card.name,
+            storage: card.storage || '冷藏',
+            expiryDate: card.expiryDate,
+            expiryMode: card.expiryMode,
+            shelfLifeValue: card.shelfLifeValue,
+            shelfLifeUnit: card.shelfLifeUnit,
+            note: card.note || 'AI 快捷录入'
+          });
+          card.done = true;
+          saveState();
+          saveAiMessages();
+          render();
+          showToast(`已记录效期「${card.name}」`);
+        }
+      } else if (action === 'ai-confirm-stock-draft') {
+        const mIdx = Number(btn.dataset.msg);
+        const cIdx = Number(btn.dataset.card);
+        const card = aiMessages[mIdx] && aiMessages[mIdx].cards && aiMessages[mIdx].cards[cIdx];
+        if (card && !card.done) {
+          const item = state.inventory.find(i => i.id === card.itemId);
+          if (item) {
+            item.qty = card.nextQty;
+            card.done = true;
+            saveState();
+            saveAiMessages();
+            render();
+            showToast(`已更新「${item.name}」为 ${item.qty}${item.unit}`);
+          } else {
+            showToast('未找到该原料，可能已被删除');
+          }
+        }
+      } else if (action === 'ai-draft-switch-size') {
+        const mIdx = Number(btn.dataset.msg);
+        const cIdx = Number(btn.dataset.card);
+        const size = btn.dataset.size;
+        if (aiMessages[mIdx] && aiMessages[mIdx].cards && aiMessages[mIdx].cards[cIdx]) {
+          aiMessages[mIdx].cards[cIdx].activeSize = size;
+          saveAiMessages();
+          render();
+        }
+      } else if (action === 'ai-confirm-recipe-draft') {
+        const mIdx = Number(btn.dataset.msg);
+        const cIdx = Number(btn.dataset.card);
+        const card = aiMessages[mIdx] && aiMessages[mIdx].cards && aiMessages[mIdx].cards[cIdx];
+        if (card && !card.done) {
+          const variants = Array.isArray(card.variants) && card.variants.length > 0
+            ? card.variants.map(v => ({
+                size: String(v.size || '中杯').trim() || '中杯',
+                ingredients: String(v.ingredients || '').trim(),
+                steps: String(v.steps || '').trim()
+              }))
+            : [{ size: '中杯', ingredients: '', steps: '' }];
+          const first = variants[0];
+          const id = createId('r');
+          const cats = getRecipeCategories();
+          if (card.category && !cats.includes(card.category)) {
+            state.settings.recipeCategories = [...cats, card.category];
+          }
+          state.recipes.unshift({
+            id,
+            name: card.name || '未命名配方',
+            category: card.category || cats[0] || '奶茶系列',
+            favorite: false,
+            size: first.size,
+            ingredients: first.ingredients,
+            steps: first.steps,
+            variants
+          });
+          selectedSizes[id] = first.size;
+          expandedRecipeId = id;
+          card.done = true;
+          saveState();
+          saveAiMessages();
+          render();
+          showToast(`已添加配方「${card.name}」`);
+        }
+      } else if (action === 'ai-dismiss-card') {
+        const mIdx = Number(btn.dataset.msg);
+        const cIdx = Number(btn.dataset.card);
+        if (aiMessages[mIdx] && aiMessages[mIdx].cards) {
+          aiMessages[mIdx].cards.splice(cIdx, 1);
+          saveAiMessages();
+          render();
+        }
       } else if (action === 'open-ai') {
         enterAiMode();
       } else if (action === 'ai-quick') {
