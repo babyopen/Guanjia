@@ -117,8 +117,8 @@ struct InventoryView: View {
                         .listRowBackground(Color.clear)
                     }
                 } else {
-                    Section {
-                        ForEach(filteredItems) { item in
+                    ForEach(filteredItems) { item in
+                        Section {
                             inventoryRow(item)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) {
@@ -139,6 +139,7 @@ struct InventoryView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(10)
             .contentMargins(.top, 4, for: .scrollContent)
             .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
             .toolbar(.hidden, for: .navigationBar)

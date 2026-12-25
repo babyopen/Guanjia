@@ -91,8 +91,8 @@ struct RecipesView: View {
                         .listRowBackground(Color.clear)
                     }
                 } else {
-                    Section {
-                        ForEach(filteredRecipes) { recipe in
+                    ForEach(filteredRecipes) { recipe in
+                        Section {
                             recipeRow(recipe)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) {
@@ -124,6 +124,7 @@ struct RecipesView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(10)
             .contentMargins(.top, 4, for: .scrollContent)
             .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
             .toolbar(.hidden, for: .navigationBar)

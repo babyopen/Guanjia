@@ -81,8 +81,8 @@ struct PrepView: View {
                         .listRowBackground(Color.clear)
                     }
                 } else {
-                    Section {
-                        ForEach(filteredDocs) { doc in
+                    ForEach(filteredDocs) { doc in
+                        Section {
                             prepRow(doc)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) {
@@ -103,6 +103,7 @@ struct PrepView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(10)
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 4, for: .scrollContent)
             .toolbar(.hidden, for: .navigationBar)

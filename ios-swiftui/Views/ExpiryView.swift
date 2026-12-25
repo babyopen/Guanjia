@@ -72,8 +72,8 @@ struct ExpiryView: View {
                             .listRowBackground(Color.clear)
                         }
                     } else {
-                        Section {
-                            ForEach(snapshot.filtered, id: \.0.id) { batch, info in
+                        ForEach(snapshot.filtered, id: \.0.id) { batch, info in
+                            Section {
                                 batchRow(batch, info: info)
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                         Button(role: .destructive) {
@@ -102,6 +102,7 @@ struct ExpiryView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .listSectionSpacing(10)
                 .contentMargins(.top, 4, for: .scrollContent)
                 .customBackgroundIfNeeded(!store.state.settings.customBg.isEmpty)
             }
