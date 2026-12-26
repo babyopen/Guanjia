@@ -33,6 +33,7 @@ dist/
 build/
 www/
 capacitor-android/
+capacitor-ios/
 artifacts/
 ios-swiftui/build/
 ios-swiftui/*.xcodeproj/

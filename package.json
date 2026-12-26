@@ -2,16 +2,19 @@
   "name": "teaspace-app",
   "version": "3.21.0",
   "private": true,
-  "description": "Tea Space — Android Capacitor 打包工程",
+  "description": "Tea Space — Android / 低版本 iOS Capacitor 打包工程",
   "scripts": {
     "test:core": "node scripts/test-core.js",
     "sync:web": "node scripts/sync-web.mjs",
     "cap:init": "npm run sync:web && npx cap sync android",
-    "build:android:debug": "npm run sync:web && node scripts/ensure-capacitor-android.mjs && npx cap sync android"
+    "cap:ios:sync": "npm run sync:web && node scripts/ensure-capacitor-ios.mjs && npx cap sync ios",
+    "build:android:debug": "npm run sync:web && node scripts/ensure-capacitor-android.mjs && npx cap sync android",
+    "build:ios:legacy": "npm run sync:web && node scripts/ensure-capacitor-ios.mjs && npx cap sync ios"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
-    "@capacitor/core": "^7.0.0"
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.0.0"

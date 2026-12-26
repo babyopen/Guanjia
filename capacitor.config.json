@@ -7,6 +7,11 @@
     "allowMixedContent": false,
     "backgroundColor": "#F4EDE6"
   },
+  "ios": {
+    "path": "capacitor-ios",
+    "backgroundColor": "#F4EDE6",
+    "contentInset": "never"
+  },
   "plugins": {
     "CapacitorHttp": {
       "enabled": true
