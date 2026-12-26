@@ -176,10 +176,11 @@ function sanitizeState(parsed) {
                   }))
               : [],
             updatedAt: String(doc.updatedAt || offsetDate(0)).trim(),
-            version: Number.isFinite(Number(doc.version)) && Number(doc.version) >= 1 ? Math.round(Number(doc.version)) : undefined,
-            revisions: Array.isArray(doc.revisions) ? sanitizeSopRevisions(doc.revisions) : undefined
-          }))
+        version: Number.isFinite(Number(doc.version)) && Number(doc.version) >= 1 ? Math.round(Number(doc.version)) : undefined,
+        revisions: Array.isArray(doc.revisions) ? sanitizeSopRevisions(doc.revisions) : undefined
+      }))
       : JSON.parse(JSON.stringify(DEFAULT_STATE.sopDocs || [])),
+    stocktakeLogs: Array.isArray(parsed.stocktakeLogs) ? sanitizeStocktakeLogs(parsed.stocktakeLogs) : [],
     account: {
       loggedIn: Boolean(rawAccount.loggedIn),
       storeName: String(rawAccount.storeName || DEFAULT_STATE.account.storeName).trim(),
@@ -886,5 +887,75 @@ function restoreSopRevision(docId, revId) {
   target.version = curVer + 1;
   target.revisions = [backup, ...history].slice(0, MAX_REVISIONS);
   return { restoredFrom: rev.version, nextVersion: curVer + 1 };
+}
+
+/* ========== 仓库盘点记录（上限 30 条） ========== */
+const MAX_STOCKTAKE_LOGS = 30;
+
+function sanitizeStocktakeLogs(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter(rec => rec && typeof rec === 'object')
+    .slice(0, MAX_STOCKTAKE_LOGS)
+    .map(rec => ({
+      id: String(rec.id || createId('st')),
+      savedAt: String(rec.savedAt || '').trim(),
+      scopeLabel: String(rec.scopeLabel || '全部原料').trim(),
+      total: Math.max(0, Math.round(Number(rec.total) || 0)),
+      counted: Math.max(0, Math.round(Number(rec.counted) || 0)),
+      diffCount: Math.max(0, Math.round(Number(rec.diffCount) || 0)),
+      gainCount: Math.max(0, Math.round(Number(rec.gainCount) || 0)),
+      lossCount: Math.max(0, Math.round(Number(rec.lossCount) || 0)),
+      diffs: Array.isArray(rec.diffs)
+        ? rec.diffs
+            .filter(d => d && typeof d === 'object' && String(d.name || '').trim())
+            .map(d => ({
+              name: String(d.name || '').trim(),
+              category: String(d.category || '').trim(),
+              unit: String(d.unit || '').trim(),
+              bookQty: Number.isFinite(Number(d.bookQty)) ? Math.round(Number(d.bookQty) * 100) / 100 : 0,
+              actualQty: Number.isFinite(Number(d.actualQty)) ? Math.round(Number(d.actualQty) * 100) / 100 : 0,
+              diffQty: Number.isFinite(Number(d.diffQty)) ? Math.round(Number(d.diffQty) * 100) / 100 : 0
+            }))
+        : []
+    }));
+}
+
+function getStocktakeLogs() {
+  if (!Array.isArray(state.stocktakeLogs)) state.stocktakeLogs = [];
+  return state.stocktakeLogs;
+}
+
+function addStocktakeLog(record) {
+  const logs = getStocktakeLogs();
+  logs.unshift(record);
+  if (logs.length > MAX_STOCKTAKE_LOGS) {
+    logs.length = MAX_STOCKTAKE_LOGS;
+  }
+  state.stocktakeLogs = logs;
+}
+
+function deleteStocktakeLog(id) {
+  state.stocktakeLogs = getStocktakeLogs().filter(r => r.id !== id);
+}
+
+function buildStocktakeLogReportText(rec) {
+  if (!rec) return '';
+  const lines = [
+    `仓库盘点报告（${rec.savedAt || ''}）`,
+    `范围：${rec.scopeLabel || '全部原料'}`,
+    `已核对：${rec.counted}/${rec.total} 项 · 有差异：${rec.diffCount} 项（盘盈 ${rec.gainCount} / 盘亏 ${rec.lossCount}）`
+  ];
+  const diffs = Array.isArray(rec.diffs) ? rec.diffs : [];
+  if (diffs.length > 0) {
+    lines.push('', '差异明细：');
+    diffs.forEach(d => {
+      const sign = d.diffQty > 0 ? `+${d.diffQty}` : String(d.diffQty);
+      lines.push(`• ${d.name}：账面 ${d.bookQty}${d.unit} → 实盘 ${d.actualQty}${d.unit}（${sign}）`);
+    });
+  } else if (rec.counted > 0) {
+    lines.push('', '所有已核对原料均账实相符。');
+  }
+  return lines.join('\n');
 }
 

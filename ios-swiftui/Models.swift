@@ -588,11 +588,82 @@ struct AppSettings: Codable, Equatable {
 
 // MARK: - 门店完整状态
 
+// MARK: - 仓库盘点记录
+
+struct StocktakeDiffItem: Identifiable, Codable, Equatable {
+    var id: String { "\(name)|\(unit)" }
+    var name: String
+    var category: String
+    var unit: String
+    var bookQty: Double
+    var actualQty: Double
+    var diffQty: Double
+
+    var formattedDiff: String {
+        let sign = diffQty > 0 ? "+" : ""
+        return "\(sign)\(InventoryItem.formatNumber(diffQty))"
+    }
+}
+
+struct StocktakeRecord: Identifiable, Codable, Equatable {
+    var id: String
+    var savedAt: String
+    var scopeLabel: String
+    var total: Int
+    var counted: Int
+    var diffCount: Int
+    var gainCount: Int
+    var lossCount: Int
+    var diffs: [StocktakeDiffItem]
+
+    init(
+        id: String = "st_\(UUID().uuidString.prefix(8))",
+        savedAt: String = DateHelper.formatDateTime(Date()),
+        scopeLabel: String,
+        total: Int,
+        counted: Int,
+        diffCount: Int,
+        gainCount: Int,
+        lossCount: Int,
+        diffs: [StocktakeDiffItem]
+    ) {
+        self.id = id
+        self.savedAt = savedAt
+        self.scopeLabel = scopeLabel
+        self.total = total
+        self.counted = counted
+        self.diffCount = diffCount
+        self.gainCount = gainCount
+        self.lossCount = lossCount
+        self.diffs = diffs
+    }
+
+    var reportText: String {
+        var lines = [
+            "仓库盘点报告（\(savedAt)）",
+            "范围：\(scopeLabel)",
+            "已核对：\(counted)/\(total) 项 · 有差异：\(diffCount) 项（盘盈 \(gainCount) / 盘亏 \(lossCount)）"
+        ]
+        if !diffs.isEmpty {
+            lines.append("")
+            lines.append("差异明细：")
+            for d in diffs {
+                lines.append("• \(d.name)：账面 \(InventoryItem.formatNumber(d.bookQty))\(d.unit) → 实盘 \(InventoryItem.formatNumber(d.actualQty))\(d.unit)（\(d.formattedDiff)）")
+            }
+        } else if counted > 0 {
+            lines.append("")
+            lines.append("所有已核对原料均账实相符。")
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
 struct ShopState: Codable, Equatable {
     var recipes: [Recipe]
     var inventory: [InventoryItem]
     var batches: [ExpiryBatch]
     var sopDocs: [SopDoc]
+    var stocktakeLogs: [StocktakeRecord]?
     var account: AccountInfo
     var settings: AppSettings
 
@@ -775,7 +846,7 @@ struct ShopState: Codable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case recipes, inventory, batches, sopDocs, account, settings
+        case recipes, inventory, batches, sopDocs, stocktakeLogs, account, settings
     }
 
     init(
@@ -783,6 +854,7 @@ struct ShopState: Codable, Equatable {
         inventory: [InventoryItem],
         batches: [ExpiryBatch],
         sopDocs: [SopDoc],
+        stocktakeLogs: [StocktakeRecord]? = nil,
         account: AccountInfo,
         settings: AppSettings
     ) {
@@ -790,6 +862,7 @@ struct ShopState: Codable, Equatable {
         self.inventory = inventory
         self.batches = batches
         self.sopDocs = sopDocs
+        self.stocktakeLogs = stocktakeLogs
         self.account = account
         self.settings = settings
     }
@@ -800,6 +873,7 @@ struct ShopState: Codable, Equatable {
         inventory = try c.decodeIfPresent([InventoryItem].self, forKey: .inventory) ?? []
         batches = try c.decodeIfPresent([ExpiryBatch].self, forKey: .batches) ?? []
         sopDocs = try c.decodeIfPresent([SopDoc].self, forKey: .sopDocs) ?? []
+        stocktakeLogs = try c.decodeIfPresent([StocktakeRecord].self, forKey: .stocktakeLogs)
         account = try c.decodeIfPresent(AccountInfo.self, forKey: .account) ?? AccountInfo()
         settings = try c.decodeIfPresent(AppSettings.self, forKey: .settings) ?? AppSettings()
     }

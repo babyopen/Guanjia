@@ -365,32 +365,53 @@ extension View {
     }
 }
 
+struct UnifiedCardBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    let hasCustomBg: Bool
+    var cornerRadius: CGFloat = 22
+
+    var body: some View {
+        if hasCustomBg {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(scheme == .dark ? Color.black.opacity(0.14) : Color.white.opacity(0.24))
+                )
+        } else {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(AppTheme.surfaceCard(for: scheme))
+        }
+    }
+}
+
+struct SoftCardDivider: View {
+    @Environment(\.colorScheme) private var scheme
+    var leading: CGFloat = 16
+    var trailing: CGFloat = 16
+
+    var body: some View {
+        Rectangle()
+            .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.055))
+            .frame(height: 0.5)
+            .padding(.leading, leading)
+            .padding(.trailing, trailing)
+    }
+}
+
 struct AdaptiveRowBackground: View {
     @Environment(\.colorScheme) private var scheme
     let hasCustomBg: Bool
 
     var body: some View {
         if hasCustomBg {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-
-                LinearGradient(
-                    colors: scheme == .dark
-                        ? [Color.white.opacity(0.08), Color.black.opacity(0.24)]
-                        : [Color.white.opacity(0.36), Color.white.opacity(0.14)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    scheme == .dark
+                        ? Color.black.opacity(0.14)
+                        : Color.white.opacity(0.24)
                 )
-
-                Rectangle()
-                    .fill(Color.white.opacity(scheme == .dark ? 0.16 : 0.58))
-                    .frame(height: 0.75)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                Rectangle()
-                    .fill(Color.white.opacity(scheme == .dark ? 0.06 : 0.26))
-                    .frame(height: 0.5)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-            }
         } else {
             AppTheme.surfaceCard(for: scheme)
         }

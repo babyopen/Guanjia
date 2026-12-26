@@ -149,6 +149,36 @@
             showToast(`已删除标签「${tag}」`);
           }
         });
+      } else if (action === 'toggle-st-preview') {
+        const logId = btn.dataset.id;
+        const box = logId ? document.getElementById(`st-preview-${logId}`) : null;
+        if (box) {
+          const isHidden = box.classList.toggle('hidden');
+          btn.textContent = isHidden ? '查看' : '收起';
+        }
+      } else if (action === 'copy-st-report') {
+        const logId = btn.dataset.id;
+        const rec = getStocktakeLogs().find(r => r.id === logId);
+        if (rec) {
+          copyTextToClipboard(buildStocktakeLogReportText(rec)).then(() => showToast('已复制盘点报告'));
+        }
+      } else if (action === 'delete-st-log') {
+        const logId = btn.dataset.id;
+        const rec = getStocktakeLogs().find(r => r.id === logId);
+        if (!rec) return;
+        openConfirmDialog({
+          title: '删除盘点记录',
+          message: `确定删除 ${rec.savedAt}（${rec.scopeLabel}）的盘点记录吗？`,
+          confirmText: '确认删除',
+          icon: 'trash-2',
+          onConfirm: () => {
+            deleteStocktakeLog(logId);
+            saveState();
+            render();
+            openStocktakeHistoryModal();
+            showToast('已删除盘点记录');
+          }
+        });
       } else if (action === 'toggle-rev-preview') {
         const revId = btn.dataset.rev;
         const box = revId ? document.getElementById(`rev-preview-${revId}`) : null;

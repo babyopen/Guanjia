@@ -41,26 +41,40 @@ struct ExpiryView: View {
                 let snapshot = computeSnapshot()
 
                 List {
-                    // 状态汇总与筛选
+                    // 状态汇总与筛选（与「我的」页统一为单层一体化磨砂卡片）
                     Section {
-                        HStack(spacing: 10) {
-                            summaryColumn("已过期", count: snapshot.expiredCount, color: AppTheme.statusDanger(for: scheme))
-                            Divider()
-                            summaryColumn("临期 ≤\(DateHelper.formatWarnThreshold(warnMinutes))", count: snapshot.soonCount, color: AppTheme.statusWarning(for: scheme))
-                            Divider()
-                            summaryColumn("正常", count: snapshot.okCount, color: AppTheme.statusSuccess(for: scheme))
-                        }
-                        .padding(.vertical, 4)
-                        .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
-
-                        Picker("状态筛选", selection: $selectedFilter) {
-                            ForEach(filters, id: \.self) { f in
-                                Text(f).tag(f)
+                        VStack(spacing: 0) {
+                            HStack(spacing: 10) {
+                                summaryColumn("已过期", count: snapshot.expiredCount, color: AppTheme.statusDanger(for: scheme))
+                                Rectangle()
+                                    .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.055))
+                                    .frame(width: 0.5, height: 32)
+                                summaryColumn("临期 ≤\(DateHelper.formatWarnThreshold(warnMinutes))", count: snapshot.soonCount, color: AppTheme.statusWarning(for: scheme))
+                                Rectangle()
+                                    .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.055))
+                                    .frame(width: 0.5, height: 32)
+                                summaryColumn("正常", count: snapshot.okCount, color: AppTheme.statusSuccess(for: scheme))
                             }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+
+                            SoftCardDivider()
+
+                            Picker("状态筛选", selection: $selectedFilter) {
+                                ForEach(filters, id: \.self) { f in
+                                    Text(f).tag(f)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
                         }
-                        .pickerStyle(.segmented)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 8, trailing: 12))
-                        .adaptiveRowBackground(!store.state.settings.customBg.isEmpty)
+                        .background {
+                            UnifiedCardBackground(hasCustomBg: !store.state.settings.customBg.isEmpty)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                     }
 
                     // 批次列表
@@ -136,6 +150,7 @@ struct ExpiryView: View {
                     store.deleteBatch(id)
                 }
             )
+            .environmentObject(store)
             .presentationDetents([.medium, .large])
             .glassSheetStyle()
             .tint(AppTheme.brand(for: scheme))
@@ -298,6 +313,7 @@ struct ExpiryView: View {
 }
 
 struct ExpiryEditorSheet: View {
+    @EnvironmentObject private var store: ShopStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 
@@ -313,7 +329,29 @@ struct ExpiryEditorSheet: View {
     @State private var note: String
     @State private var keepOriginalDate: Bool
     @State private var originalExpiryDate: String
-    
+    @State private var customStorageOption: String?
+    @State private var lastPickedSopTitle: String = ""
+
+    private var availableStorageOptions: [String] {
+        var opts = ShopState.storageOptions
+        if let custom = customStorageOption, !custom.isEmpty, !opts.contains(custom) {
+            opts.append(custom)
+        }
+        if !storage.isEmpty, !opts.contains(storage) {
+            opts.append(storage)
+        }
+        return opts
+    }
+
+    private var sopSuggestions: [SopDoc] {
+        let q = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, q != lastPickedSopTitle else { return [] }
+        return Array(
+            store.state.sopDocs
+                .filter { $0.title.localizedCaseInsensitiveContains(q) }
+                .prefix(6)
+        )
+    }
 
     private var isDirty: Bool {
         if let existing {
@@ -340,6 +378,7 @@ struct ExpiryEditorSheet: View {
             _storage = State(initialValue: b.storage)
             _note = State(initialValue: b.note)
             _originalExpiryDate = State(initialValue: b.expiryDate)
+            _lastPickedSopTitle = State(initialValue: b.name)
             if b.expiryMode == ExpiryMode.closing.rawValue {
                 _mode = State(initialValue: .closing)
                 _durationValue = State(initialValue: 4)
@@ -393,7 +432,16 @@ struct ExpiryEditorSheet: View {
             onDelete: existing.map { b in { onDelete(b.id) } }
         ) {
                 Section("物品/批次名称") {
-                    TextField("例如：已开封椰乳（2号）", text: $name)
+                    TextField("例如：已开封椰乳（2号），输入单字可联想备料", text: $name)
+                        .onChange(of: name) { _, newValue in
+                            if !lastPickedSopTitle.isEmpty && newValue.trimmingCharacters(in: .whitespacesAndNewlines) != lastPickedSopTitle {
+                                lastPickedSopTitle = ""
+                            }
+                        }
+
+                    ForEach(sopSuggestions) { doc in
+                        suggestionRow(doc)
+                    }
                 }
                 .glassSheetRowBackground()
 
@@ -442,10 +490,11 @@ struct ExpiryEditorSheet: View {
 
                 Section("保存方式与备注") {
                     Picker("保存方式", selection: $storage) {
-                        ForEach(ShopState.storageOptions, id: \.self) { opt in
+                        ForEach(availableStorageOptions, id: \.self) { opt in
                             Text(opt).tag(opt)
                         }
                     }
+                    .id(availableStorageOptions.count)
                     TextField("备注（例如：晚班记得检查）", text: $note)
                 }
                 .glassSheetRowBackground()
@@ -462,6 +511,141 @@ struct ExpiryEditorSheet: View {
 
                 .glassSheetRowBackground()
         }
+    }
+
+    private func suggestionRow(_ doc: SopDoc) -> some View {
+        let meta = [doc.storage, doc.shelfLife]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+
+        return Button {
+            applySopDoc(doc)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "link")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.brand(for: scheme))
+                Text(doc.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                if !meta.isEmpty {
+                    Text(meta)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func applySopDoc(_ doc: SopDoc) {
+        lastPickedSopTitle = doc.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        name = lastPickedSopTitle
+
+        var filled: [String] = []
+        let mappedStorage = normalizeStorage(doc.storage)
+        if !mappedStorage.isEmpty {
+            if !ShopState.storageOptions.contains(mappedStorage) {
+                customStorageOption = mappedStorage
+            }
+            storage = mappedStorage
+            filled.append("保存方式")
+        }
+
+        if let parsed = parseShelfLife(doc.shelfLife) {
+            keepOriginalDate = false
+            mode = parsed.mode
+            if let v = parsed.value, let u = parsed.unit {
+                durationValue = v
+                durationUnit = u
+            }
+            filled.append("保质时长")
+        }
+
+        if !filled.isEmpty {
+            store.showToast("已从备料带入\(filled.joined(separator: "与"))")
+        } else {
+            store.showToast("已关联「\(lastPickedSopTitle)」，该备料暂未填写可识别的保存方式或保质时长")
+        }
+    }
+
+    private func normalizeStorage(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func parseChineseNumber(_ raw: String) -> Int? {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return nil }
+        let map: [Character: Int] = ["零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9]
+        if s == "十" { return 10 }
+        if s.contains("十") {
+            let parts = s.split(separator: "十", omittingEmptySubsequences: false)
+            guard parts.count == 2 else { return nil }
+            let tens = parts[0].isEmpty ? 1 : (parts[0].count == 1 ? map[parts[0].first!] : nil)
+            let ones = parts[1].isEmpty ? 0 : (parts[1].count == 1 ? map[parts[1].first!] : nil)
+            guard let t = tens, let o = ones else { return nil }
+            return t * 10 + o
+        }
+        if s.count == 1, let ch = s.first {
+            return map[ch]
+        }
+        return nil
+    }
+
+    private func parseShelfLife(_ raw: String) -> (mode: ExpiryMode, value: Int?, unit: ShelfLifeUnit?)? {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return nil }
+        let closingKeywords = ["当天打烊", "今晚打烊", "当日打烊", "打烊", "闭店", "营业结束", "不过夜", "当日", "当天", "当晚", "今晚"]
+        if closingKeywords.contains(where: { s.contains($0) }) {
+            return (.closing, nil, nil)
+        }
+        if s.range(of: #"半\s*小时"#, options: .regularExpression) != nil {
+            return (.duration, 30, .minute)
+        }
+        if s.range(of: #"半\s*天"#, options: .regularExpression) != nil {
+            return (.duration, 12, .hour)
+        }
+        if let rx = try? NSRegularExpression(pattern: #"(\d+(?:\.\d+)?)\s*个?\s*(分钟|分|小时|hrs?|h|H|天|日)"#),
+           let m = rx.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+           let r1 = Range(m.range(at: 1), in: s),
+           let r2 = Range(m.range(at: 2), in: s),
+           let num = Double(s[r1]), num > 0 {
+            let rawUnit = String(s[r2])
+            if rawUnit.hasPrefix("分") {
+                return (.duration, max(1, Int(num.rounded())), .minute)
+            }
+            if rawUnit == "天" || rawUnit == "日" {
+                if num.rounded() != num {
+                    return (.duration, max(1, Int((num * 24).rounded())), .hour)
+                }
+                return (.duration, max(1, Int(num)), .day)
+            }
+            if num.rounded() != num {
+                return (.duration, max(1, Int((num * 60).rounded())), .minute)
+            }
+            return (.duration, max(1, Int(num)), .hour)
+        }
+        if let crx = try? NSRegularExpression(pattern: #"([一二两三四五六七八九十]{1,3})\s*个?\s*(分钟|分|小时|天|日)"#),
+           let m = crx.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+           let r1 = Range(m.range(at: 1), in: s),
+           let r2 = Range(m.range(at: 2), in: s),
+           let num = parseChineseNumber(String(s[r1])), num > 0 {
+            let rawUnit = String(s[r2])
+            if rawUnit.hasPrefix("分") {
+                return (.duration, num, .minute)
+            }
+            if rawUnit == "天" || rawUnit == "日" {
+                return (.duration, num, .day)
+            }
+            return (.duration, num, .hour)
+        }
+        return nil
     }
 
     private func submit(shouldPrint: Bool) {

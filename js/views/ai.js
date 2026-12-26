@@ -244,9 +244,15 @@
         const variants = getRecipeVariants(recipe);
         const activeSize = card.size || getActiveVariant(recipe).size;
         const activeVar = variants.find(v => v.size === activeSize) || variants[0];
-        const sizePills = variants.map(v => `
-          <button type="button" data-action="ai-card-switch-size" data-msg="${msgIdx}" data-card="${cardIdx}" data-id="${escapeHtml(recipe.id)}" data-size="${escapeHtml(v.size)}" class="cup-size-pill ${v.size === activeVar.size ? 'is-active' : ''}">${escapeHtml(v.size)}</button>
-        `).join('');
+        const sizePills = renderPillSelector({
+          options: variants.map(v => v.size),
+          active: activeVar.size,
+          action: 'ai-card-switch-size',
+          id: recipe.id,
+          msgIdx,
+          cardIdx,
+          pillClass: 'cup-size-pill'
+        });
         return `
           <div class="variant-editor-card space-y-2.5 mt-2">
             <div class="flex items-center justify-between gap-2">
@@ -256,7 +262,7 @@
               </div>
               <button type="button" data-action="edit-recipe" data-id="${escapeHtml(recipe.id)}" class="btn-tap glass-chip px-2.5 py-1 rounded-full text-[11.5px] font-semibold shrink-0" style="color: var(--accent-deep);">编辑配方</button>
             </div>
-            <div class="flex flex-wrap gap-1.5">${sizePills}</div>
+            ${sizePills}
             <div class="rounded-xl p-2.5 text-[12.5px] whitespace-pre-line leading-relaxed" style="background: rgba(120,120,128,0.10);">${escapeHtml(activeVar.ingredients || '暂未填写原料')}</div>
             ${activeVar.steps ? `<div class="text-[12.5px] whitespace-pre-line leading-relaxed px-0.5">${escapeHtml(activeVar.steps)}</div>` : ''}
           </div>
@@ -368,9 +374,14 @@
         if (card.done) {
           return `<div class="variant-editor-card mt-2 text-[12.5px] font-semibold num-ok">✓ 已添加到配方库：${escapeHtml(card.name)}（${escapeHtml(card.category)}）</div>`;
         }
-        const sizePills = variants.map(v => `
-          <button type="button" data-action="ai-draft-switch-size" data-msg="${msgIdx}" data-card="${cardIdx}" data-size="${escapeHtml(v.size)}" class="cup-size-pill ${v.size === activeVar.size ? 'is-active' : ''}">${escapeHtml(v.size)}</button>
-        `).join('');
+        const sizePills = renderPillSelector({
+          options: variants.map(v => v.size),
+          active: activeVar.size,
+          action: 'ai-draft-switch-size',
+          msgIdx,
+          cardIdx,
+          pillClass: 'cup-size-pill'
+        });
         const needsCat = Boolean(card.categoryNeedsPick || !card.category);
         const catSubHtml = needsCat
           ? `<span style="color: var(--accent-deep); font-weight: 600;">待选择分类</span> · ${variants.length} 种规格`
@@ -384,7 +395,7 @@
               </div>
               <span class="glass-chip px-2 py-0.5 rounded-full text-[10.5px] font-semibold" style="color: var(--accent-deep);">待确认</span>
             </div>
-            <div class="flex flex-wrap gap-1.5">${sizePills}</div>
+            ${sizePills}
             <div class="rounded-xl p-2.5 text-[12.5px] whitespace-pre-line leading-relaxed" style="background: rgba(120,120,128,0.10);">${escapeHtml(activeVar.ingredients || '暂未识别到原料配比')}</div>
             ${activeVar.steps ? `<div class="text-[12.5px] whitespace-pre-line leading-relaxed px-0.5">${escapeHtml(activeVar.steps)}</div>` : ''}
             <div class="flex gap-2 pt-0.5">

@@ -120,10 +120,15 @@
         const expanded = expandedRecipeId === r.id;
         const variants = getRecipeVariants(r);
         const activeVar = getActiveVariant(r);
-        const pillsHtml = variants.map(v => {
-          const isActive = v.size === activeVar.size;
-          return `<button type="button" data-action="switch-cup-size" data-id="${escapeHtml(r.id)}" data-size="${escapeHtml(v.size)}" class="cup-size-pill ${isActive ? 'is-active' : ''}">${escapeHtml(v.size)}</button>`;
-        }).join('');
+        const pillsHtml = renderPillSelector({
+          label: '规格：',
+          options: variants.map(v => v.size),
+          active: activeVar.size,
+          action: 'switch-cup-size',
+          id: r.id,
+          extraClass: 'cup-size-row',
+          pillClass: 'cup-size-pill'
+        });
         return `
           <article class="card glass">
             <div class="p-4 flex items-start justify-between gap-3 relative z-10">
@@ -132,10 +137,7 @@
                   <h3 class="text-[16px] font-bold tracking-tight truncate">${escapeHtml(r.name)}</h3>
                   <span class="glass-chip text-[11px] px-2.5 py-0.5 rounded-full font-semibold" style="color: var(--accent-deep);">${escapeHtml(r.category)}</span>
                 </button>
-                <div class="cup-size-row">
-                  <span class="cup-size-label">规格：</span>
-                  ${pillsHtml}
-                </div>
+                ${pillsHtml}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" data-action="toggle-favorite" data-id="${escapeHtml(r.id)}" aria-label="${r.favorite ? '取消收藏' : '收藏配方'}" class="fav-btn btn-tap glass-chip w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${r.favorite ? 'is-fav' : ''}">
@@ -212,19 +214,25 @@
 
       const tabsEl = document.getElementById('variant-tabs-row');
       if (tabsEl) {
-        tabsEl.innerHTML = draftVariants.map((v, idx) => {
-          const isActive = idx === activeDraftVariantIndex;
-          const label = String(v.size || '').trim() || '未命名';
-          return `<button type="button" data-action="switch-draft-variant" data-index="${idx}" class="cup-size-pill shrink-0 ${isActive ? 'is-active' : ''}">${escapeHtml(label)}</button>`;
-        }).join('');
+        tabsEl.innerHTML = renderPillSelector({
+          options: draftVariants.map((v, idx) => ({ value: idx, label: String(v.size || '').trim() || '未命名' })),
+          active: activeDraftVariantIndex,
+          action: 'switch-draft-variant',
+          dataAttr: 'data-index',
+          pillClass: 'cup-size-pill shrink-0',
+          extraClass: 'flex-nowrap'
+        });
       }
 
       const presetsEl = document.getElementById('variant-preset-row');
       if (presetsEl) {
-        const presetBtns = CUP_SIZE_PRESETS.map(p => {
-          const exists = draftVariants.some(v => v.size === p);
-          return `<button type="button" data-action="add-preset-variant" data-size="${escapeHtml(p)}" ${exists ? 'disabled' : ''} class="cup-size-pill shrink-0 ${exists ? 'opacity-45' : ''}">+ ${escapeHtml(p)}</button>`;
-        }).join('');
+        const presetBtns = renderPillSelector({
+          options: CUP_SIZE_PRESETS.map(p => ({ value: p, label: `+ ${p}`, disabled: draftVariants.some(v => v.size === p) })),
+          active: null,
+          action: 'add-preset-variant',
+          pillClass: 'cup-size-pill shrink-0',
+          extraClass: 'flex-nowrap'
+        });
         presetsEl.innerHTML = `
           ${presetBtns}
           <button type="button" data-action="toggle-custom-variant-row" aria-label="添加自定义杯型" class="cup-size-pill shrink-0 inline-flex items-center justify-center" style="min-width: 30px; color: var(--accent-deep);">+</button>
@@ -366,9 +374,7 @@
       delete form.dataset.editId;
       title.textContent = `版本历史 · ${recipe.name}`;
 
-      const listHtml = revisions.length === 0
-        ? `<div class="variant-editor-card text-center py-6 text-[13px]" style="color: var(--muted);">暂无历史版本，在「编辑配方」里点击「保存为新版本」即可留档。</div>`
-        : revisions.map(rev => {
+      const listHtml = revisions.map(rev => {
             const previewVars = (Array.isArray(rev.variants) && rev.variants.length > 0)
               ? rev.variants
               : [{ size: rev.size || '中杯', ingredients: rev.ingredients || '', steps: rev.steps || '' }];
@@ -407,7 +413,7 @@
             `;
           }).join('');
 
-      form.innerHTML = `
+      const headerHtml = `
         <div class="variant-editor-card flex items-center justify-between">
           <div>
             <div class="flex items-center gap-1.5">
@@ -417,10 +423,12 @@
             <p class="text-[12px] mt-0.5" style="color: var(--muted);">${escapeHtml(recipe.category)} · ${getRecipeVariants(recipe).length} 种杯型</p>
           </div>
           <span class="text-[11.5px]" style="color: var(--muted);">共 ${revisions.length} 条快照</span>
-        </div>
-        <div class="space-y-2">${listHtml}</div>
-        <button type="button" data-action="close-modal-btn" class="btn-tap glass-chip w-full py-2.5 rounded-full text-[13.5px] font-semibold">完成</button>
-      `;
+        </div>`;
+      form.innerHTML = renderHistoryModalBody({
+        headerHtml,
+        emptyText: '暂无历史版本，在「编辑配方」里点击「保存为新版本」即可留档。',
+        itemsHtml: listHtml
+      });
 
       showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -488,16 +496,13 @@
       const listEl = document.getElementById('recipe-cat-list');
       if (!listEl) return;
       const cats = getRecipeCategories();
-      listEl.innerHTML = cats.map((cat, idx) => `
-        <div class="variant-editor-card cat-drag-item flex items-center gap-1.5" data-cat-index="${idx}" data-drag-index="${idx}">
-          <span class="cat-drag-handle shrink-0" data-drag-handle aria-label="按住拖动排序">
-            <i data-lucide="grip-vertical" class="w-4 h-4"></i>
-          </span>
-          <input type="text" data-cat-input="${idx}" value="${escapeHtml(cat)}" class="glass-input flex-1 min-w-0 px-3 py-2 rounded-xl text-[13.5px] font-medium" />
-          <button type="button" data-action="rename-recipe-cat" data-index="${idx}" class="btn-tap glass-chip px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0" style="color: var(--accent-deep);">保存</button>
-          ${cats.length > 1 ? `<button type="button" data-action="delete-recipe-cat" data-index="${idx}" class="btn-tap btn-danger-soft px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0">删除</button>` : ''}
-        </div>
-      `).join('');
+      listEl.innerHTML = renderDraggableCategoryList({
+        categories: cats,
+        indexAttr: 'data-cat-index',
+        inputAttr: 'data-cat-input',
+        renameAction: 'rename-recipe-cat',
+        deleteAction: 'delete-recipe-cat'
+      });
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
       }

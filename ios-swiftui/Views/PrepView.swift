@@ -395,7 +395,6 @@ struct PrepEditorSheet: View {
     @State private var variants: [PrepVariant]
     @State private var activeVariantIndex = 0
     @State private var newPortionName = ""
-    @State private var showDeleteConfirm = false
     @State private var showSaveVersionAlert = false
     @State private var newVersionNote = ""
 
@@ -456,168 +455,143 @@ struct PrepEditorSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("基本信息") {
-                    TextField("备料标题 *", text: $title)
-                    Picker("分类", selection: $category) {
-                        ForEach(displayCategories, id: \.self) { cat in
-                            Text(cat).tag(cat)
-                        }
+        GlassEditorSheet(
+            title: existing == nil ? "新增备料" : "编辑备料",
+            saveLabel: existing == nil ? "保存" : "保存修改",
+            saveDisabled: title.trimmingCharacters(in: .whitespaces).isEmpty,
+            isDirty: isDirty,
+            deleteTitle: existing != nil ? "删除备料" : nil,
+            deleteConfirmTitle: "确认删除该备料？",
+            onSave: {
+                onSave(buildDoc())
+                dismiss()
+            },
+            onDelete: existing.map { d in { onDelete(d.id) } }
+        ) {
+            Section("基本信息") {
+                TextField("备料标题 *", text: $title)
+                Picker("分类", selection: $category) {
+                    ForEach(displayCategories, id: \.self) { cat in
+                        Text(cat).tag(cat)
                     }
-                    TextField("保存方式（如：冷藏保存）", text: $storage)
-                    TextField("保质期（如：4小时）", text: $shelfLife)
                 }
-                .glassSheetRowBackground()
+                TextField("保存方式（如：冷藏保存）", text: $storage)
+                TextField("保质期（如：4小时）", text: $shelfLife)
+            }
+            .glassSheetRowBackground()
 
-                Section("多份量配比（可选）") {
-                    if !variants.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(variants.indices, id: \.self) { idx in
-                                    let isActive = activeVariantIndex == idx
-                                    Button {
-                                        activeVariantIndex = idx
-                                    } label: {
-                                        Text(variants[idx].size)
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(isActive ? AppTheme.onBrand(for: scheme) : .primary)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 6)
-                                            .background {
-                                                if isActive {
-                                                    Capsule().fill(AppTheme.brand(for: scheme))
-                                                }
+            Section("多份量配比（可选）") {
+                if !variants.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(variants.indices, id: \.self) { idx in
+                                let isActive = activeVariantIndex == idx
+                                Button {
+                                    activeVariantIndex = idx
+                                } label: {
+                                    Text(variants[idx].size)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(isActive ? AppTheme.onBrand(for: scheme) : .primary)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 6)
+                                        .background {
+                                            if isActive {
+                                                Capsule().fill(AppTheme.brand(for: scheme))
                                             }
-                                            .conditionalGlassPill(!isActive)
-                                    }
-                                    .buttonStyle(.plain)
+                                        }
+                                        .conditionalGlassPill(!isActive)
                                 }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
+                }
 
-                    HStack {
-                        TextField("新增份量（如：1份 / 2份）", text: $newPortionName)
-                        Button("添加") {
-                            let s = newPortionName.trimmingCharacters(in: .whitespaces)
-                            guard !s.isEmpty, !variants.contains(where: { $0.size == s }) else { return }
-                            variants.append(PrepVariant(size: s, ingredients: "", yieldInfo: ""))
-                            activeVariantIndex = variants.count - 1
-                            newPortionName = ""
-                        }
-                        .disabled(newPortionName.trimmingCharacters(in: .whitespaces).isEmpty)
+                HStack {
+                    TextField("新增份量（如：1份 / 2份）", text: $newPortionName)
+                    Button("添加") {
+                        let s = newPortionName.trimmingCharacters(in: .whitespaces)
+                        guard !s.isEmpty, !variants.contains(where: { $0.size == s }) else { return }
+                        variants.append(PrepVariant(size: s, ingredients: "", yieldInfo: ""))
+                        activeVariantIndex = variants.count - 1
+                        newPortionName = ""
                     }
+                    .disabled(newPortionName.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
 
-                    if variants.indices.contains(activeVariantIndex) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text("【\(variants[activeVariantIndex].size)】配比明细")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Button("移除该份量", role: .destructive) {
-                                    variants.remove(at: activeVariantIndex)
-                                    activeVariantIndex = max(0, activeVariantIndex - 1)
-                                }
-                                .font(.caption)
-                            }
-                            TextEditor(text: $variants[activeVariantIndex].ingredients)
-                                .frame(minHeight: 72)
-                        }
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("【\(variants[activeVariantIndex].size)】参考出杯")
+                if variants.indices.contains(activeVariantIndex) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("【\(variants[activeVariantIndex].size)】配比明细")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
-                            TextEditor(text: $variants[activeVariantIndex].yieldInfo)
-                                .frame(minHeight: 54)
+                            Spacer()
+                            Button("移除该份量", role: .destructive) {
+                                variants.remove(at: activeVariantIndex)
+                                activeVariantIndex = max(0, activeVariantIndex - 1)
+                            }
+                            .font(.caption)
                         }
+                        TextEditor(text: $variants[activeVariantIndex].ingredients)
+                            .frame(minHeight: 72)
                     }
-                }
 
-                .glassSheetRowBackground()
-
-                Section("器皿与通用出杯") {
-                    TextField("器皿（如：保温桶）", text: $vessel)
-                    TextField("器具（如：电子秤、滤网）", text: $utensils)
-                    TextField("通用参考出杯", text: $yieldInfo)
-                }
-
-                .glassSheetRowBackground()
-
-                Section("制作步骤") {
-                    TextEditor(text: $content)
-                        .frame(minHeight: 100)
-                }
-
-                .glassSheetRowBackground()
-
-                Section("注意事项") {
-                    TextEditor(text: $tips)
-                        .frame(minHeight: 68)
-                }
-
-                .glassSheetRowBackground()
-
-                if existing != nil {
-                    Section("版本管理") {
-                        Button {
-                            newVersionNote = ""
-                            showSaveVersionAlert = true
-                        } label: {
-                            Label("保存为新版本（当前 v\(existing?.currentVersion ?? 1) → v\((existing?.currentVersion ?? 1) + 1)）", systemImage: "clock.badge.plus")
-                        }
-                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("【\(variants[activeVariantIndex].size)】参考出杯")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        TextEditor(text: $variants[activeVariantIndex].yieldInfo)
+                            .frame(minHeight: 54)
                     }
-                    .glassSheetRowBackground()
-
-                    Section {
-                        Button("删除备料", role: .destructive) {
-                            showDeleteConfirm = true
-                        }
-                    }
-                    .glassSheetRowBackground()
                 }
             }
-            .scrollContentBackground(.hidden)
-            .navigationTitle(existing == nil ? "新增备料" : "编辑备料")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? "保存" : "保存修改") {
-                        onSave(buildDoc())
-                        dismiss()
+            .glassSheetRowBackground()
+
+            Section("器皿与通用出杯") {
+                TextField("器皿（如：保温桶）", text: $vessel)
+                TextField("器具（如：电子秤、滤网）", text: $utensils)
+                TextField("通用参考出杯", text: $yieldInfo)
+            }
+            .glassSheetRowBackground()
+
+            Section("制作步骤") {
+                TextEditor(text: $content)
+                    .frame(minHeight: 100)
+            }
+            .glassSheetRowBackground()
+
+            Section("注意事项") {
+                TextEditor(text: $tips)
+                    .frame(minHeight: 68)
+            }
+            .glassSheetRowBackground()
+
+            if existing != nil {
+                Section("版本管理") {
+                    Button {
+                        newVersionNote = ""
+                        showSaveVersionAlert = true
+                    } label: {
+                        Label("保存为新版本（当前 v\(existing?.currentVersion ?? 1) → v\((existing?.currentVersion ?? 1) + 1)）", systemImage: "clock.badge.plus")
                     }
-                    .fontWeight(.semibold)
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-            }
-            .alert("保存为新版本", isPresented: $showSaveVersionAlert) {
-                TextField("修改备注（选填，如：浸泡时间调整）", text: $newVersionNote)
-                Button("保存新版本") {
-                    store.saveSopNewVersion(buildDoc(), note: newVersionNote)
-                    newVersionNote = ""
-                    dismiss()
-                }
-                Button("取消", role: .cancel) {
-                    newVersionNote = ""
-                }
-            } message: {
-                Text("将先把当前已保存的 v\(existing?.currentVersion ?? 1) 存入历史，再写入新内容为 v\((existing?.currentVersion ?? 1) + 1)。")
-            }
-            .confirmationDialog("确认删除该备料？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-                Button("删除备料", role: .destructive) {
-                    if let existing { onDelete(existing.id) }
-                    dismiss()
-                }
-                Button("取消", role: .cancel) {}
+                .glassSheetRowBackground()
             }
         }
-        .interactiveDismissDisabled(isDirty)
+        .alert("保存为新版本", isPresented: $showSaveVersionAlert) {
+            TextField("修改备注（选填，如：浸泡时间调整）", text: $newVersionNote)
+            Button("保存新版本") {
+                store.saveSopNewVersion(buildDoc(), note: newVersionNote)
+                newVersionNote = ""
+                dismiss()
+            }
+            Button("取消", role: .cancel) {
+                newVersionNote = ""
+            }
+        } message: {
+            Text("将先把当前已保存的 v\(existing?.currentVersion ?? 1) 存入历史，再写入新内容为 v\((existing?.currentVersion ?? 1) + 1)。")
+        }
     }
 
     private func buildDoc() -> SopDoc {
@@ -647,7 +621,6 @@ private struct PrepHistorySheet: View {
     let doc: SopDoc
     let onRestore: (String) -> Void
 
-    @State private var expandedRevId: String?
     @State private var pendingRestore: SopRevision?
 
     private var revisions: [SopRevision] {
@@ -655,8 +628,14 @@ private struct PrepHistorySheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        HistoryRecordSheet(
+            title: "备料版本历史",
+            sectionTitle: "历史快照（共 \(revisions.count) 条）",
+            items: revisions,
+            emptyTitle: "暂无历史版本",
+            emptySystemImage: "clock",
+            emptyDescription: "在「编辑备料」底部点击「保存为新版本」即可留档。",
+            header: {
                 Section("当前版本") {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
@@ -682,148 +661,108 @@ private struct PrepHistorySheet: View {
                     .padding(.vertical, 2)
                 }
                 .glassSheetRowBackground()
-
-                Section("历史快照（共 \(revisions.count) 条）") {
-                    if revisions.isEmpty {
-                        ContentUnavailableView(
-                            "暂无历史版本",
-                            systemImage: "clock",
-                            description: Text("在「编辑备料」底部点击「保存为新版本」即可留档。")
-                        )
-                        .listRowBackground(Color.clear)
-                    } else {
-                        ForEach(revisions) { rev in
-                            let isExpanded = expandedRevId == rev.id
-                            VStack(alignment: .leading, spacing: 8) {
-                                Button {
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                                        expandedRevId = isExpanded ? nil : rev.id
-                                    }
-                                } label: {
-                                    HStack(alignment: .top, spacing: 8) {
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            HStack(spacing: 6) {
-                                                Text("v\(rev.version)")
-                                                    .font(.subheadline.weight(.bold))
-                                                    .foregroundStyle(.primary)
-                                                Text(rev.source == "restore" ? "回滚备份" : "手动保存")
-                                                    .font(.caption2.weight(.medium))
-                                                    .foregroundStyle(.secondary)
-                                                    .padding(.horizontal, 6)
-                                                    .padding(.vertical, 2)
-                                                    .background(Color(.tertiarySystemFill), in: Capsule())
-                                            }
-                                            if !rev.note.isEmpty {
-                                                Text(rev.note)
-                                                    .font(.callout)
-                                                    .foregroundStyle(.primary)
-                                            }
-                                            Text(rev.savedAt)
-                                                .font(.caption2)
-                                                .foregroundStyle(.tertiary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.tertiary)
-                                            .padding(.top, 4)
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-
-                                if isExpanded {
-                                    Divider()
-                                    if !rev.variants.isEmpty {
-                                        ForEach(rev.variants) { v in
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text("【\(v.size)】配比明细")
-                                                    .font(.caption.weight(.semibold))
-                                                    .foregroundStyle(.secondary)
-                                                Text(v.ingredients.isEmpty ? "暂未填写" : v.ingredients)
-                                                    .font(.callout)
-                                                    .foregroundStyle(.primary)
-                                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                                    .padding(8)
-                                                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                            }
-                                        }
-                                    }
-                                    if !rev.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                        Text("操作步骤")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.secondary)
-                                        Text(rev.content)
-                                            .font(.callout)
-                                            .foregroundStyle(.primary)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .padding(8)
-                                            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    }
-                                    if !rev.tips.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                        Text("注意事项")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.orange)
-                                        Text(rev.tips)
-                                            .font(.callout)
-                                            .foregroundStyle(.primary)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .padding(8)
-                                            .background(Color.orange.opacity(scheme == .dark ? 0.16 : 0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    }
-
-                                    HStack {
-                                        Spacer()
-                                        Button {
-                                            pendingRestore = rev
-                                        } label: {
-                                            Label("恢复此版本", systemImage: "arrow.uturn.backward")
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(AppTheme.brand(for: scheme))
-                                                .padding(.horizontal, 12)
-                                                .padding(.vertical, 6)
-                                                .glassControl(in: Capsule(), interactive: true)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                    .padding(.top, 4)
-                                }
+            },
+            rowSummary: { rev in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text("v\(rev.version)")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.primary)
+                        Text(rev.source == "restore" ? "回滚备份" : "手动保存")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color(.tertiarySystemFill), in: Capsule())
+                    }
+                    if !rev.note.isEmpty {
+                        Text(rev.note)
+                            .font(.callout)
+                            .foregroundStyle(.primary)
+                    }
+                    Text(rev.savedAt)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            },
+            detail: { rev in
+                VStack(alignment: .leading, spacing: 8) {
+                    if !rev.variants.isEmpty {
+                        ForEach(rev.variants) { v in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("【\(v.size)】配比明细")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text(v.ingredients.isEmpty ? "暂未填写" : v.ingredients)
+                                    .font(.callout)
+                                    .foregroundStyle(.primary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(8)
+                                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
-                            .padding(.vertical, 4)
                         }
-                        .glassSheetRowBackground()
                     }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .navigationTitle("备料版本历史")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                }
-            }
-            .confirmationDialog(
-                "确认恢复到 v\(pendingRestore?.version ?? 1)？",
-                isPresented: Binding(
-                    get: { pendingRestore != nil },
-                    set: { if !$0 { pendingRestore = nil } }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("恢复此版本") {
-                    if let rev = pendingRestore {
-                        onRestore(rev.id)
+                    if !rev.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("操作步骤")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(rev.content)
+                            .font(.callout)
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8)
+                            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
-                    pendingRestore = nil
-                    dismiss()
+                    if !rev.tips.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("注意事项")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.orange)
+                        Text(rev.tips)
+                            .font(.callout)
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8)
+                            .background(Color.orange.opacity(scheme == .dark ? 0.16 : 0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+
+                    HStack {
+                        Spacer()
+                        Button {
+                            pendingRestore = rev
+                        } label: {
+                            Label("恢复此版本", systemImage: "arrow.uturn.backward")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppTheme.brand(for: scheme))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .glassControl(in: Capsule(), interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 4)
                 }
-                Button("取消", role: .cancel) {
-                    pendingRestore = nil
-                }
-            } message: {
-                Text("当前版本会先自动备份到历史记录，不会丢失。")
             }
+        )
+        .confirmationDialog(
+            "确认恢复到 v\(pendingRestore?.version ?? 1)？",
+            isPresented: Binding(
+                get: { pendingRestore != nil },
+                set: { if !$0 { pendingRestore = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("恢复此版本") {
+                if let rev = pendingRestore {
+                    onRestore(rev.id)
+                }
+                pendingRestore = nil
+                dismiss()
+            }
+            Button("取消", role: .cancel) {
+                pendingRestore = nil
+            }
+        } message: {
+            Text("当前版本会先自动备份到历史记录，不会丢失。")
         }
     }
 }

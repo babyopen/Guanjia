@@ -9,13 +9,72 @@ function renderFilterPills({ options = [], active = '全部', dataAttr = 'data-f
   }).join('');
 }
 
-function renderPillSelector({ label = '', options = [], active = '', action = '', id = '', extraClass = '' } = {}) {
-  const labelHtml = label ? `<span class="text-[11.5px] font-medium shrink-0" style="color: var(--muted);">${escapeHtml(label)}</span>` : '';
+function renderPillSelector({
+  label = '',
+  options = [],
+  active = '',
+  action = '',
+  id = '',
+  dataAttr = 'data-size',
+  extraClass = '',
+  pillClass = 'cup-size-pill btn-tap',
+  msgIdx = null,
+  cardIdx = null,
+  showLabel = true
+} = {}) {
+  const labelHtml = (showLabel && label)
+    ? `<span class="cup-size-label">${escapeHtml(label)}</span>`
+    : '';
+  const extraData = [
+    id !== '' && id !== null && id !== undefined ? `data-id="${escapeHtml(id)}"` : '',
+    msgIdx !== null && msgIdx !== undefined ? `data-msg="${escapeHtml(msgIdx)}"` : '',
+    cardIdx !== null && cardIdx !== undefined ? `data-card="${escapeHtml(cardIdx)}"` : ''
+  ].filter(Boolean).join(' ');
   const pillsHtml = options.map(opt => {
-    const isActive = opt === active;
-    return `<button type="button" data-action="${escapeHtml(action)}" data-id="${escapeHtml(id)}" data-size="${escapeHtml(opt)}" class="cup-pill btn-tap ${isActive ? 'is-active' : ''}">${escapeHtml(opt)}</button>`;
+    const value = typeof opt === 'object' && opt !== null ? opt.value : opt;
+    const text = typeof opt === 'object' && opt !== null ? (opt.label ?? opt.value) : opt;
+    const disabled = typeof opt === 'object' && opt !== null ? Boolean(opt.disabled) : false;
+    const cls = typeof opt === 'object' && opt !== null && opt.extraClass ? opt.extraClass : '';
+    const isActive = value === active;
+    return `<button type="button" data-action="${escapeHtml(action)}" ${extraData} ${dataAttr}="${escapeHtml(value)}" ${disabled ? 'disabled' : ''} class="${pillClass} ${cls} ${isActive ? 'is-active' : ''} ${disabled ? 'opacity-45' : ''}">${escapeHtml(text)}</button>`;
   }).join('');
   return `<div class="flex items-center gap-1.5 flex-wrap ${extraClass}">${labelHtml}${pillsHtml}</div>`;
+}
+
+function renderHistoryModalBody({
+  headerHtml = '',
+  sectionMeta = '',
+  emptyText = '暂无历史记录。',
+  itemsHtml = ''
+} = {}) {
+  const bodyHtml = itemsHtml
+    ? `<div class="space-y-2">${itemsHtml}</div>`
+    : `<div class="variant-editor-card text-center py-6 text-[13px]" style="color: var(--muted);">${escapeHtml(emptyText)}</div>`;
+  return `
+    ${headerHtml}
+    ${sectionMeta ? `<p class="text-[12px]" style="color: var(--muted);">${escapeHtml(sectionMeta)}</p>` : ''}
+    ${bodyHtml}
+    <button type="button" data-action="close-modal-btn" class="btn-tap glass-chip w-full py-2.5 rounded-full text-[13.5px] font-semibold">完成</button>
+  `;
+}
+
+function renderDraggableCategoryList({
+  categories = [],
+  indexAttr = 'data-cat-index',
+  inputAttr = 'data-cat-input',
+  renameAction = '',
+  deleteAction = ''
+} = {}) {
+  return categories.map((cat, idx) => `
+    <div class="variant-editor-card cat-drag-item flex items-center gap-1.5" ${indexAttr}="${idx}" data-drag-index="${idx}">
+      <span class="cat-drag-handle shrink-0" data-drag-handle aria-label="按住拖动排序">
+        <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+      </span>
+      <input type="text" ${inputAttr}="${idx}" value="${escapeHtml(cat)}" class="glass-input flex-1 min-w-0 px-3 py-2 rounded-xl text-[13.5px] font-medium" />
+      <button type="button" data-action="${escapeHtml(renameAction)}" data-index="${idx}" class="btn-tap glass-chip px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0" style="color: var(--accent-deep);">保存</button>
+      ${categories.length > 1 ? `<button type="button" data-action="${escapeHtml(deleteAction)}" data-index="${idx}" class="btn-tap btn-danger-soft px-2.5 py-2 rounded-xl text-[12px] font-semibold shrink-0">删除</button>` : ''}
+    </div>
+  `).join('');
 }
 
 function renderModalFooter({ isEdit = false, deleteAction = '', deleteId = '', extraHtml = '', submitText = '' } = {}) {

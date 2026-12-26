@@ -464,18 +464,14 @@ struct ProfileView: View {
                 content()
             }
             .background {
-                ProfileUnifiedCardBackground(hasCustomBg: !store.state.settings.customBg.isEmpty)
+                UnifiedCardBackground(hasCustomBg: !store.state.settings.customBg.isEmpty)
             }
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
     }
 
     private var softDivider: some View {
-        Rectangle()
-            .fill(Color.primary.opacity(scheme == .dark ? 0.08 : 0.055))
-            .frame(height: 0.5)
-            .padding(.leading, 56)
-            .padding(.trailing, 16)
+        SoftCardDivider(leading: 56, trailing: 16)
     }
 
     private func menuRow(
@@ -1288,23 +1284,3 @@ private struct JSONDocumentPicker: UIViewControllerRepresentable {
 }
 
 
-// MARK: - 「我的」页一体化磨砂卡片背景（整张卡片共享同一层材质模糊）
-
-private struct ProfileUnifiedCardBackground: View {
-    @Environment(\.colorScheme) private var scheme
-    let hasCustomBg: Bool
-
-    var body: some View {
-        if hasCustomBg {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(scheme == .dark ? Color.black.opacity(0.14) : Color.white.opacity(0.24))
-                )
-        } else {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(AppTheme.surfaceCard(for: scheme))
-        }
-    }
-}

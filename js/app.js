@@ -581,6 +581,116 @@
             commit(false);
           }
         });
+      } else if (action === 'start-stocktake') {
+        startInventoryStocktake();
+      } else if (action === 'open-stocktake-history') {
+        openStocktakeHistoryModal();
+      } else if (action === 'stocktake-cancel') {
+        if (__stocktakeState && getStocktakeStats().counted > 0) {
+          openConfirmDialog({
+            title: '退出盘点',
+            message: '当前已录入的实盘数据尚未提交，确定直接退出吗？',
+            confirmText: '确认退出',
+            icon: 'alert-triangle',
+            onConfirm: cancelInventoryStocktake
+          });
+        } else {
+          cancelInventoryStocktake();
+        }
+      } else if (action === 'stocktake-category') {
+        if (__stocktakeState && btn.dataset.cat) {
+          __stocktakeState.selectedCategory = btn.dataset.cat;
+          render();
+        }
+      } else if (action === 'stocktake-filter') {
+        if (__stocktakeState && (btn.dataset.filter === 'all' || btn.dataset.filter === 'pending' || btn.dataset.filter === 'diff')) {
+          __stocktakeState.filter = btn.dataset.filter;
+          render();
+        }
+      } else if (action === 'stocktake-match-book') {
+        if (__stocktakeState && id) {
+          const bookVal = __stocktakeState.bookMap[id];
+          if (bookVal !== undefined) {
+            __stocktakeState.counts[id] = String(bookVal);
+            const input = document.querySelector(`[data-stocktake-input="${CSS.escape(id)}"]`);
+            if (input) input.value = String(bookVal);
+            const badgeEl = document.querySelector(`[data-stocktake-badge="${CSS.escape(id)}"]`);
+            if (badgeEl) {
+              const info = formatStocktakeDiffBadge(String(bookVal), bookVal);
+              badgeEl.className = `status-badge ${info.cls} text-[10.5px] px-2 py-0.5 font-semibold`;
+              badgeEl.textContent = info.text;
+            }
+            updateStocktakeSummaryDOM();
+          }
+        }
+      } else if (action === 'stocktake-copy-report') {
+        const text = buildStocktakeReportText();
+        if (text) {
+          copyTextToClipboard(text).then(() => showToast('已复制盘点报告'));
+        }
+      } else if (action === 'stocktake-submit') {
+        if (!__stocktakeState) return;
+        const stats = getStocktakeStats();
+        if (stats.counted === 0) {
+          showToast('请至少核对 1 项原料后再提交');
+          return;
+        }
+        const scopeLabel = getStocktakeScopeLabel();
+        const msg = stats.diffCount > 0
+          ? `范围「${scopeLabel}」已核对 ${stats.counted}/${stats.total} 项，将更新 ${stats.diffCount} 项有差异原料（盘盈 ${stats.gainCount} / 盘亏 ${stats.lossCount}）。`
+          : `范围「${scopeLabel}」已核对 ${stats.counted}/${stats.total} 项，全部账实相符，无需调整库存。`;
+        openConfirmDialog({
+          title: '提交盘点结果',
+          message: msg,
+          confirmText: '确认提交',
+          icon: 'clipboard-check',
+          onConfirm: () => {
+            if (!__stocktakeState) return;
+            const finalStats = getStocktakeStats();
+            const scopeLabel = getStocktakeScopeLabel();
+            const diffs = [];
+            getStocktakeScopedIds().forEach(itemId => {
+              const raw = __stocktakeState.counts[itemId];
+              if (raw === undefined || raw === null || String(raw).trim() === '') return;
+              const num = Number(raw);
+              if (!Number.isFinite(num) || num < 0) return;
+              const item = state.inventory.find(i => i.id === itemId);
+              if (item) {
+                const book = roundStockQty(__stocktakeState.bookMap[itemId] ?? item.qty);
+                const actual = roundStockQty(num);
+                const diff = roundStockQty(actual - book);
+                if (diff !== 0) {
+                  diffs.push({
+                    name: item.name,
+                    category: item.category,
+                    unit: item.unit,
+                    bookQty: book,
+                    actualQty: actual,
+                    diffQty: diff
+                  });
+                }
+                item.qty = actual;
+              }
+            });
+            addStocktakeLog({
+              id: createId('st'),
+              savedAt: formatRevisionTime(),
+              scopeLabel,
+              total: finalStats.total,
+              counted: finalStats.counted,
+              diffCount: finalStats.diffCount,
+              gainCount: finalStats.gainCount,
+              lossCount: finalStats.lossCount,
+              diffs
+            });
+            __stocktakeState = null;
+            saveState();
+            render();
+            showToast(finalStats.diffCount > 0
+              ? `盘点完成：核对 ${finalStats.counted} 项，更新 ${finalStats.diffCount} 项（已留档）`
+              : `盘点完成：核对 ${finalStats.counted} 项，账实相符（已留档）`);
+          }
+        });
       } else if (action === 'dec-stock') {
         const item = state.inventory.find(i => i.id === id);
         if (item) {
@@ -672,6 +782,21 @@
           }
         });
       }
+    });
+
+    document.querySelector('main').addEventListener('input', (e) => {
+      const inp = e.target && e.target.closest ? e.target.closest('[data-stocktake-input]') : null;
+      if (!inp || !__stocktakeState) return;
+      const itemId = inp.dataset.stocktakeInput;
+      if (!itemId) return;
+      __stocktakeState.counts[itemId] = inp.value;
+      const badgeEl = document.querySelector(`[data-stocktake-badge="${CSS.escape(itemId)}"]`);
+      if (badgeEl) {
+        const info = formatStocktakeDiffBadge(inp.value, __stocktakeState.bookMap[itemId]);
+        badgeEl.className = `status-badge ${info.cls} text-[10.5px] px-2 py-0.5 font-semibold`;
+        badgeEl.textContent = info.text;
+      }
+      updateStocktakeSummaryDOM();
     });
 
     document.getElementById('search-input').addEventListener('input', (e) => {

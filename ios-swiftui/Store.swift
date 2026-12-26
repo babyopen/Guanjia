@@ -646,6 +646,30 @@ final class ShopStore: ObservableObject {
         showToast("已删除原料")
     }
 
+    // MARK: - 仓库盘点记录（上限 30 条）
+
+    static let maxStocktakeLogs = 30
+
+    var stocktakeLogs: [StocktakeRecord] {
+        state.stocktakeLogs ?? []
+    }
+
+    func addStocktakeLog(_ record: StocktakeRecord) {
+        var logs = state.stocktakeLogs ?? []
+        logs.insert(record, at: 0)
+        if logs.count > Self.maxStocktakeLogs {
+            logs = Array(logs.prefix(Self.maxStocktakeLogs))
+        }
+        state.stocktakeLogs = logs
+    }
+
+    func deleteStocktakeLog(_ id: String) {
+        guard var logs = state.stocktakeLogs else { return }
+        logs.removeAll { $0.id == id }
+        state.stocktakeLogs = logs
+        showToast("已删除盘点记录")
+    }
+
     // MARK: - 效期批次 CRUD
 
     func upsertBatch(_ batch: ExpiryBatch) {
