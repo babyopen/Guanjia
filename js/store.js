@@ -7,12 +7,6 @@
  *   - Android 原生: Room / DataStore / 云端 API
  */
 
-const BG_DB_NAME = 'teaspace_assets_db';
-const BG_DB_STORE = 'assets';
-const BG_DB_KEY = 'customBg';
-
-// 旧版 IndexedDB 库名（茶铺管家时期），仅用于背景图读取兜底
-const LEGACY_BG_DB_NAMES = ['chapu_assets_db'];
 
 const LEGACY_SIZE_MAP = {
   '中杯 500ml': '中杯',
@@ -21,6 +15,13 @@ const LEGACY_SIZE_MAP = {
 };
 
 let state = loadState();
+// 启动后立即并行发起 IndexedDB 背景图读取，避免等全部视图脚本加载完才开始
+const __earlyBgPromise = (state.settings && state.settings.customBgCleared)
+  ? Promise.resolve('')
+  : readCustomBgFromIDB().catch((err) => {
+      console.warn('[teaspace] 预读取 IndexedDB 背景图失败:', err);
+      return '';
+    });
 let activeTab = 'recipes';
 let lastMainTab = 'recipes';
 let expandedRecipeId = 'r1';
@@ -37,6 +38,7 @@ let filters = {
   expiry: '全部',
   kb: '全部'
 };
+
 
 function cleanCupSizeLabel(raw) {
   const s = String(raw || '').trim();
@@ -187,7 +189,10 @@ function sanitizeState(parsed) {
       userName: String(rawAccount.userName || DEFAULT_STATE.account.userName).trim(),
       role: String(rawAccount.role || DEFAULT_STATE.account.role).trim(),
       phone: String(rawAccount.phone || '').trim(),
-      avatar: sanitizeAvatarDataUrl(rawAccount.avatar)
+      avatar: (() => {
+        const av = sanitizeAvatarDataUrl(rawAccount.avatar);
+        return av && av.length <= 200 * 1024 ? av : '';
+      })()
     },
     settings: {
       expiryWarningMinutes: Number.isFinite(warnMinRaw) && warnMinRaw >= 1 ? Math.round(warnMinRaw) : DEFAULT_STATE.settings.expiryWarningMinutes,
@@ -196,6 +201,7 @@ function sanitizeState(parsed) {
       themeMode: themeRaw === 'light' || themeRaw === 'dark' || themeRaw === 'auto' ? themeRaw : 'auto',
       accentColor: sanitizeAccentColor(rawSettings.accentColor),
       customBg: sanitizeAvatarDataUrl(rawSettings.customBg),
+      customBgCleared: Boolean(rawSettings.customBgCleared),
       recipeCategories: sanitizeRecipeCategories(rawSettings.recipeCategories),
       inventoryCategories: sanitizeInventoryCategories(rawSettings.inventoryCategories),
       prepCategories: sanitizePrepCategories(rawSettings.prepCategories),
@@ -207,142 +213,24 @@ function sanitizeState(parsed) {
   };
 }
 
-function openBgDb(dbName) {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB unavailable'));
-      return;
-    }
-    try {
-      const req = indexedDB.open(dbName || BG_DB_NAME, 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(BG_DB_STORE)) {
-          db.createObjectStore(BG_DB_STORE);
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
-    } catch (err) {
-      reject(err);
-    }
-  });
-}
 
-function writeCustomBgToIDB(dataUrl) {
-  return openBgDb().then(db => new Promise((resolve, reject) => {
-    try {
-      const tx = db.transaction(BG_DB_STORE, 'readwrite');
-      const store = tx.objectStore(BG_DB_STORE);
-      if (dataUrl) {
-        store.put(dataUrl, BG_DB_KEY);
-      } else {
-        store.delete(BG_DB_KEY);
-      }
-      tx.oncomplete = () => {
-        db.close();
-        resolve(true);
-      };
-      tx.onerror = () => {
-        db.close();
-        reject(tx.error || new Error('IndexedDB write failed'));
-      };
-    } catch (err) {
-      db.close();
-      reject(err);
-    }
-  }));
-}
-
-function readCustomBgFromIDB() {
-  const readFrom = (dbName) => new Promise((resolve, reject) => {
-    openBgDb(dbName).then(db => new Promise((res, rej) => {
-      try {
-        const tx = db.transaction(BG_DB_STORE, 'readonly');
-        const req = tx.objectStore(BG_DB_STORE).get(BG_DB_KEY);
-        req.onsuccess = () => {
-          db.close();
-          res(sanitizeAvatarDataUrl(req.result));
-        };
-        req.onerror = () => {
-          db.close();
-          rej(req.error || new Error('IndexedDB read failed'));
-        };
-      } catch (err) {
-        db.close();
-        rej(err);
-      }
-    })).then(resolve, reject);
-  });
-
-  return readFrom(BG_DB_NAME).then(result => {
-    if (result) return result;
-    // 旧库兜底：茶铺管家时期的 chapu_assets_db
-    const legacyNames = LEGACY_BG_DB_NAMES || [];
-    let chain = Promise.resolve('');
-    for (const legacyName of legacyNames) {
-      if (!legacyName || legacyName === BG_DB_NAME) continue;
-      chain = chain.then(prev => (prev ? prev : readFrom(legacyName).catch(() => '')));
-    }
-    return chain;
-  });
-}
-
-function readCustomBgFromLocalStorage() {
-  try {
-    const current = sanitizeAvatarDataUrl(localStorage.getItem(BG_STORAGE_KEY));
-    if (current) return current;
-    // 旧版背景图键迁移
-    for (const legacyKey of LEGACY_BG_STORAGE_KEYS || []) {
-      if (!legacyKey || legacyKey === BG_STORAGE_KEY) continue;
-      const legacy = sanitizeAvatarDataUrl(localStorage.getItem(legacyKey));
-      if (legacy) {
-        try {
-          localStorage.setItem(BG_STORAGE_KEY, legacy);
-        } catch (e) {
-          console.warn('[teaspace] 迁移旧版背景图失败:', e);
-        }
-        return legacy;
-      }
-    }
-    return '';
-  } catch (e) {
-    console.warn('[teaspace] 读取背景图缓存失败:', e);
-    return '';
-  }
-}
-
-function saveCustomBg(dataUrl) {
-  const safe = sanitizeAvatarDataUrl(dataUrl);
-  let lsOk = false;
-  try {
-    if (safe) {
-      localStorage.setItem(BG_STORAGE_KEY, safe);
-      lsOk = localStorage.getItem(BG_STORAGE_KEY) === safe;
-    } else {
-      localStorage.removeItem(BG_STORAGE_KEY);
-      lsOk = true;
-    }
-  } catch (e) {
-    console.warn('[teaspace] 背景图写入 localStorage 失败:', e);
-  }
-
-  return writeCustomBgToIDB(safe)
-    .then(() => ({ ok: true, localStorageOk: lsOk, idbOk: true }))
-    .catch((err) => {
-      console.warn('[teaspace] 背景图写入 IndexedDB 失败:', err);
-      return { ok: lsOk, localStorageOk: lsOk, idbOk: false };
-    });
-}
 
 function loadState() {
   let loaded = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const clean = sanitizeState(parsed);
-      if (clean) loaded = clean;
+    if (typeof window !== 'undefined' && window.__initialParsedState) {
+      const preParsed = window.__initialParsedState;
+      window.__initialParsedState = null;
+      const preClean = sanitizeState(preParsed);
+      if (preClean) loaded = preClean;
+    }
+    if (!loaded) {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const clean = sanitizeState(parsed);
+        if (clean) loaded = clean;
+      }
     }
   } catch (e) {
     console.warn('[teaspace] 读取本地状态失败，已回退默认数据:', e);
@@ -381,16 +269,20 @@ function loadState() {
     // 自动升级未修改过的旧版示例 sop1~sop6 为新版备料架构
     result.sopDocs = JSON.parse(JSON.stringify(DEFAULT_BEILIAO_DOCS));
   }
+  if (result.settings && result.settings.customBgCleared) {
+    result.settings.customBg = '';
+    return result;
+  }
   const legacyBg = sanitizeAvatarDataUrl(result.settings && result.settings.customBg);
   const dedicatedBg = readCustomBgFromLocalStorage();
   if (dedicatedBg) {
     result.settings.customBg = dedicatedBg;
   } else if (legacyBg) {
     result.settings.customBg = legacyBg;
-    try {
-      localStorage.setItem(BG_STORAGE_KEY, legacyBg);
-    } catch (e) {
-      console.warn('[teaspace] 迁移旧背景图到独立存储键失败:', e);
+    if (legacyBg.length <= 1.2 * 1024 * 1024) {
+      try {
+        localStorage.setItem(BG_STORAGE_KEY, legacyBg);
+      } catch (e) {}
     }
     writeCustomBgToIDB(legacyBg).catch(() => {});
   }
@@ -414,14 +306,15 @@ function saveState() {
     return true;
   } catch (e) {
     console.warn('[teaspace] saveState 失败:', e);
+    window.__saveErrorLockUntil = Date.now() + 2500;
     if (typeof showToast === 'function') {
       const errName = e && e.name ? e.name : '';
       if (errName === 'QuotaExceededError' || errName === 'NS_ERROR_DOM_QUOTA_REACHED') {
-        showToast('本地存储空间不足，保存失败，请清理头像或备份后重试');
+        showToast('本地存储空间不足，保存失败，请清理头像或备份后重试', true);
       } else if (errName === 'SecurityError') {
-        showToast('当前环境禁止写入本地存储（如无痕模式或 file://），刷新后数据会丢失');
+        showToast('当前环境禁止写入本地存储（如无痕模式或 file://），刷新后数据会丢失', true);
       } else {
-        showToast('本地存储写入异常，刷新后改动可能无法保留');
+        showToast('本地存储写入异常，刷新后改动可能无法保留', true);
       }
     }
     return false;
@@ -575,6 +468,9 @@ function exportBackupJson() {
     if (safeExport.settings && safeExport.settings.ai) {
       safeExport.settings.ai.apiKey = '';
     }
+    if (safeExport.settings) {
+      safeExport.settings.customBg = '';
+    }
     const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -584,7 +480,7 @@ function exportBackupJson() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast('已导出备份（已脱敏打印密钥与 AI Key）');
+    showToast('已导出备份（已脱敏密钥与 AI Key，不含背景图）');
   } catch (e) {
     showToast('导出失败，请重试');
   }
@@ -675,287 +571,3 @@ function getSopDocs() {
   }
   return state.sopDocs;
 }
-
-/* ========== 配方与备料 SOP 版本管理（手动保存快照 / 查看旧版 / 一键回滚） ========== */
-const MAX_REVISIONS = 20;
-
-function formatRevisionTime() {
-  const d = new Date();
-  const pad = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function getItemVersion(item) {
-  const v = Number(item && item.version);
-  return Number.isFinite(v) && v >= 1 ? Math.round(v) : 1;
-}
-
-function sanitizeRecipeRevisions(list) {
-  if (!Array.isArray(list)) return [];
-  return list
-    .filter(r => r && typeof r === 'object')
-    .slice(0, MAX_REVISIONS)
-    .map(r => ({
-      id: String(r.id || createId('rv')),
-      version: Number.isFinite(Number(r.version)) && Number(r.version) >= 1 ? Math.round(Number(r.version)) : 1,
-      savedAt: String(r.savedAt || '').trim(),
-      note: String(r.note || '').trim(),
-      source: r.source === 'restore' ? 'restore' : 'manual',
-      name: String(r.name || '').trim(),
-      category: String(r.category || '').trim(),
-      size: String(r.size || '中杯').trim(),
-      ingredients: String(r.ingredients || ''),
-      steps: String(r.steps || ''),
-      variants: Array.isArray(r.variants)
-        ? r.variants
-            .filter(v => v && String(v.size || '').trim())
-            .map(v => ({
-              size: String(v.size || '').trim(),
-              ingredients: String(v.ingredients || ''),
-              steps: String(v.steps || '')
-            }))
-        : []
-    }));
-}
-
-function sanitizeSopRevisions(list) {
-  if (!Array.isArray(list)) return [];
-  return list
-    .filter(r => r && typeof r === 'object')
-    .slice(0, MAX_REVISIONS)
-    .map(r => ({
-      id: String(r.id || createId('sv')),
-      version: Number.isFinite(Number(r.version)) && Number(r.version) >= 1 ? Math.round(Number(r.version)) : 1,
-      savedAt: String(r.savedAt || '').trim(),
-      note: String(r.note || '').trim(),
-      source: r.source === 'restore' ? 'restore' : 'manual',
-      title: String(r.title || '').trim(),
-      category: String(r.category || '').trim(),
-      storage: String(r.storage || '').trim(),
-      shelfLife: String(r.shelfLife || '').trim(),
-      vessel: String(r.vessel || '').trim(),
-      utensils: String(r.utensils || '').trim(),
-      summary: String(r.summary || '').trim(),
-      content: String(r.content || '').trim(),
-      tips: String(r.tips || '').trim(),
-      yieldInfo: String(r.yieldInfo || '').trim(),
-      variants: Array.isArray(r.variants)
-        ? r.variants
-            .filter(v => v && String(v.size || '').trim())
-            .map(v => ({
-              size: String(v.size || '').trim(),
-              ingredients: String(v.ingredients || ''),
-              yieldInfo: String(v.yieldInfo || '')
-            }))
-        : []
-    }));
-}
-
-function saveRecipeNewVersion(recipeId, payload, note) {
-  const target = state.recipes.find(r => r.id === recipeId);
-  if (!target) return null;
-  const curVer = getItemVersion(target);
-  const trimmedNote = String(note || '').trim();
-  const snap = {
-    id: createId('rv'),
-    version: curVer,
-    savedAt: formatRevisionTime(),
-    note: trimmedNote || `保存 v${curVer + 1} 前快照`,
-    source: 'manual',
-    name: target.name,
-    category: target.category,
-    size: target.size,
-    ingredients: target.ingredients,
-    steps: target.steps,
-    variants: getRecipeVariants(target).map(v => ({ size: v.size, ingredients: v.ingredients, steps: v.steps }))
-  };
-  const history = [snap, ...(Array.isArray(target.revisions) ? target.revisions : [])].slice(0, MAX_REVISIONS);
-  target.name = payload.name;
-  target.category = payload.category;
-  target.favorite = Boolean(payload.favorite);
-  target.size = payload.variants[0].size;
-  target.ingredients = payload.variants[0].ingredients;
-  target.steps = payload.variants[0].steps;
-  target.variants = payload.variants;
-  target.version = curVer + 1;
-  target.revisions = history;
-  return curVer + 1;
-}
-
-function restoreRecipeRevision(recipeId, revId) {
-  const target = state.recipes.find(r => r.id === recipeId);
-  if (!target) return null;
-  const history = Array.isArray(target.revisions) ? target.revisions : [];
-  const rev = history.find(x => x.id === revId);
-  if (!rev) return null;
-  const curVer = getItemVersion(target);
-  const backup = {
-    id: createId('rv'),
-    version: curVer,
-    savedAt: formatRevisionTime(),
-    note: `回滚至 v${rev.version} 前备份`,
-    source: 'restore',
-    name: target.name,
-    category: target.category,
-    size: target.size,
-    ingredients: target.ingredients,
-    steps: target.steps,
-    variants: getRecipeVariants(target).map(v => ({ size: v.size, ingredients: v.ingredients, steps: v.steps }))
-  };
-  target.name = rev.name || target.name;
-  target.category = rev.category || target.category;
-  target.size = rev.size || (rev.variants[0] && rev.variants[0].size) || target.size;
-  target.ingredients = rev.ingredients;
-  target.steps = rev.steps;
-  target.variants = (Array.isArray(rev.variants) && rev.variants.length > 0)
-    ? rev.variants.map(v => ({ size: v.size, ingredients: v.ingredients, steps: v.steps }))
-    : [{ size: target.size, ingredients: target.ingredients, steps: target.steps }];
-  target.version = curVer + 1;
-  target.revisions = [backup, ...history].slice(0, MAX_REVISIONS);
-  return { restoredFrom: rev.version, nextVersion: curVer + 1 };
-}
-
-function saveSopNewVersion(docId, payload, note) {
-  const target = getSopDocs().find(d => d.id === docId);
-  if (!target) return null;
-  const curVer = getItemVersion(target);
-  const trimmedNote = String(note || '').trim();
-  const snap = {
-    id: createId('sv'),
-    version: curVer,
-    savedAt: formatRevisionTime(),
-    note: trimmedNote || `保存 v${curVer + 1} 前快照`,
-    source: 'manual',
-    title: target.title,
-    category: target.category,
-    storage: target.storage || '',
-    shelfLife: target.shelfLife || '',
-    vessel: target.vessel || '',
-    utensils: target.utensils || '',
-    summary: target.summary || '',
-    content: target.content || '',
-    tips: target.tips || '',
-    yieldInfo: target.yieldInfo || '',
-    variants: Array.isArray(target.variants) ? target.variants.map(v => ({ size: v.size, ingredients: v.ingredients, yieldInfo: v.yieldInfo })) : []
-  };
-  const history = [snap, ...(Array.isArray(target.revisions) ? target.revisions : [])].slice(0, MAX_REVISIONS);
-  Object.assign(target, payload, {
-    updatedAt: offsetDate(0),
-    version: curVer + 1,
-    revisions: history
-  });
-  return curVer + 1;
-}
-
-function restoreSopRevision(docId, revId) {
-  const target = getSopDocs().find(d => d.id === docId);
-  if (!target) return null;
-  const history = Array.isArray(target.revisions) ? target.revisions : [];
-  const rev = history.find(x => x.id === revId);
-  if (!rev) return null;
-  const curVer = getItemVersion(target);
-  const backup = {
-    id: createId('sv'),
-    version: curVer,
-    savedAt: formatRevisionTime(),
-    note: `回滚至 v${rev.version} 前备份`,
-    source: 'restore',
-    title: target.title,
-    category: target.category,
-    storage: target.storage || '',
-    shelfLife: target.shelfLife || '',
-    vessel: target.vessel || '',
-    utensils: target.utensils || '',
-    summary: target.summary || '',
-    content: target.content || '',
-    tips: target.tips || '',
-    yieldInfo: target.yieldInfo || '',
-    variants: Array.isArray(target.variants) ? target.variants.map(v => ({ size: v.size, ingredients: v.ingredients, yieldInfo: v.yieldInfo })) : []
-  };
-  target.title = rev.title || target.title;
-  target.category = rev.category || target.category;
-  target.storage = rev.storage || '';
-  target.shelfLife = rev.shelfLife || '';
-  target.vessel = rev.vessel || '';
-  target.utensils = rev.utensils || '';
-  target.summary = rev.summary || '';
-  target.content = rev.content || '';
-  target.tips = rev.tips || '';
-  target.yieldInfo = rev.yieldInfo || '';
-  target.variants = Array.isArray(rev.variants) ? rev.variants.map(v => ({ size: v.size, ingredients: v.ingredients, yieldInfo: v.yieldInfo })) : [];
-  target.updatedAt = offsetDate(0);
-  target.version = curVer + 1;
-  target.revisions = [backup, ...history].slice(0, MAX_REVISIONS);
-  return { restoredFrom: rev.version, nextVersion: curVer + 1 };
-}
-
-/* ========== 仓库盘点记录（上限 30 条） ========== */
-const MAX_STOCKTAKE_LOGS = 30;
-
-function sanitizeStocktakeLogs(list) {
-  if (!Array.isArray(list)) return [];
-  return list
-    .filter(rec => rec && typeof rec === 'object')
-    .slice(0, MAX_STOCKTAKE_LOGS)
-    .map(rec => ({
-      id: String(rec.id || createId('st')),
-      savedAt: String(rec.savedAt || '').trim(),
-      scopeLabel: String(rec.scopeLabel || '全部原料').trim(),
-      total: Math.max(0, Math.round(Number(rec.total) || 0)),
-      counted: Math.max(0, Math.round(Number(rec.counted) || 0)),
-      diffCount: Math.max(0, Math.round(Number(rec.diffCount) || 0)),
-      gainCount: Math.max(0, Math.round(Number(rec.gainCount) || 0)),
-      lossCount: Math.max(0, Math.round(Number(rec.lossCount) || 0)),
-      diffs: Array.isArray(rec.diffs)
-        ? rec.diffs
-            .filter(d => d && typeof d === 'object' && String(d.name || '').trim())
-            .map(d => ({
-              name: String(d.name || '').trim(),
-              category: String(d.category || '').trim(),
-              unit: String(d.unit || '').trim(),
-              bookQty: Number.isFinite(Number(d.bookQty)) ? Math.round(Number(d.bookQty) * 100) / 100 : 0,
-              actualQty: Number.isFinite(Number(d.actualQty)) ? Math.round(Number(d.actualQty) * 100) / 100 : 0,
-              diffQty: Number.isFinite(Number(d.diffQty)) ? Math.round(Number(d.diffQty) * 100) / 100 : 0
-            }))
-        : []
-    }));
-}
-
-function getStocktakeLogs() {
-  if (!Array.isArray(state.stocktakeLogs)) state.stocktakeLogs = [];
-  return state.stocktakeLogs;
-}
-
-function addStocktakeLog(record) {
-  const logs = getStocktakeLogs();
-  logs.unshift(record);
-  if (logs.length > MAX_STOCKTAKE_LOGS) {
-    logs.length = MAX_STOCKTAKE_LOGS;
-  }
-  state.stocktakeLogs = logs;
-}
-
-function deleteStocktakeLog(id) {
-  state.stocktakeLogs = getStocktakeLogs().filter(r => r.id !== id);
-}
-
-function buildStocktakeLogReportText(rec) {
-  if (!rec) return '';
-  const lines = [
-    `仓库盘点报告（${rec.savedAt || ''}）`,
-    `范围：${rec.scopeLabel || '全部原料'}`,
-    `已核对：${rec.counted}/${rec.total} 项 · 有差异：${rec.diffCount} 项（盘盈 ${rec.gainCount} / 盘亏 ${rec.lossCount}）`
-  ];
-  const diffs = Array.isArray(rec.diffs) ? rec.diffs : [];
-  if (diffs.length > 0) {
-    lines.push('', '差异明细：');
-    diffs.forEach(d => {
-      const sign = d.diffQty > 0 ? `+${d.diffQty}` : String(d.diffQty);
-      lines.push(`• ${d.name}：账面 ${d.bookQty}${d.unit} → 实盘 ${d.actualQty}${d.unit}（${sign}）`);
-    });
-  } else if (rec.counted > 0) {
-    lines.push('', '所有已核对原料均账实相符。');
-  }
-  return lines.join('\n');
-}
-

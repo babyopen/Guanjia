@@ -56,7 +56,10 @@ function escapeHtml(str) {
       return escapeHtml(((acc && acc.userName) || '茶').slice(0, 1));
     }
 
-    function showToast(msg) {
+    function showToast(msg, isPriority = false) {
+      if (!isPriority && Date.now() < (window.__saveErrorLockUntil || 0)) {
+        return;
+      }
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.remove('hidden');
@@ -296,6 +299,8 @@ function escapeHtml(str) {
         bgLayer.style.backgroundImage = safeBg ? `url("${safeBg}")` : '';
       }
       document.body.classList.toggle('has-custom-bg', Boolean(safeBg));
+      document.documentElement.classList.remove('boot-has-custom-bg');
+      document.documentElement.style.removeProperty('--boot-custom-bg');
       updateCustomBgTone(safeBg);
     }
 

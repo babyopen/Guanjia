@@ -73,6 +73,53 @@
         if (customInp) customInp.value = '';
       } else if (action === 'close-modal-btn') {
         closeModal();
+      } else if (action === 'ota-save-and-check') {
+        const urlInput = document.getElementById('ota-manifest-url-input');
+        const raw = urlInput ? String(urlInput.value || '').trim() : '';
+        if (raw && !otaSanitizeHttpsUrl(raw)) {
+          const box = document.getElementById('ota-status-box');
+          if (box) box.innerHTML = `<p style="color: #C81E1E;">清单地址必须为有效的 https:// 链接</p>`;
+          showToast('清单地址必须为 https://');
+          return;
+        }
+        const saved = otaSetManifestUrl(raw);
+        if (saved && typeof runOtaCheckUI === 'function') {
+          runOtaCheckUI(saved);
+        } else {
+          const box = document.getElementById('ota-status-box');
+          if (box) box.innerHTML = `<p style="color: var(--muted);">已清空更新清单地址。</p>`;
+        }
+      } else if (action === 'ota-download-apply') {
+        const applyBtn = document.getElementById('ota-apply-btn');
+        const box = document.getElementById('ota-status-box');
+        if (applyBtn) {
+          applyBtn.disabled = true;
+          applyBtn.textContent = '正在下载并校验…';
+        }
+        otaDownloadAndApply().then((res) => {
+          if (res.ok) {
+            showToast('热更新已下载，正在切换生效…');
+          } else {
+            if (applyBtn) {
+              applyBtn.disabled = false;
+              applyBtn.textContent = '重试下载并应用';
+            }
+            if (box) box.innerHTML = `<p style="color: #C81E1E;">${escapeHtml(res.reason || '热更新失败')}</p>`;
+            showToast(res.reason || '热更新失败');
+          }
+        });
+      } else if (action === 'ota-reset-builtin') {
+        openConfirmDialog({
+          title: '恢复内置资源包',
+          message: '确定卸载当前热更新包并切回安装包自带的 Web 资源吗？',
+          confirmText: '确认恢复',
+          icon: 'rotate-ccw',
+          onConfirm: () => {
+            otaResetToBuiltin().then((res) => {
+              if (!res.ok) showToast(res.reason || '恢复失败');
+            });
+          }
+        });
       } else if (action === 'goto-printer-settings') {
         openPrinterSettingsModal();
       } else if (action === 'toggle-recipe-favorite') {
@@ -1021,8 +1068,11 @@
         expandedRecipeId = 'r1';
         expandedKbId = 'bl_demo_1';
         searchQuery = '';
-        filters = { recipes: '全部', inventory: '全部', expiry: '全部' };
+        filters = { recipes: '全部', inventory: '全部', expiry: '全部', kb: '全部' };
         document.getElementById('search-input').value = '';
+        state.settings.customBg = '';
+        state.settings.customBgCleared = true;
+        saveCustomBg('');
         saveState();
         closeModal();
         render();

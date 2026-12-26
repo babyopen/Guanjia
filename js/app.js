@@ -732,7 +732,9 @@
           confirmText: '确认恢复',
           icon: 'image-off',
           onConfirm: () => {
+            window.__customBgMutationSeq = (window.__customBgMutationSeq || 0) + 1;
             state.settings.customBg = '';
+            state.settings.customBgCleared = true;
             saveState();
             saveCustomBg('');
             render();
@@ -850,8 +852,12 @@
               confirmText: '确认合并',
               icon: 'file-plus-2',
               onConfirm: () => {
+                const prevState = state;
                 state = nextState;
-                saveState();
+                if (!saveState()) {
+                  state = prevState;
+                  return;
+                }
                 render();
                 showToast(`已合并新增 ${added.recipes} 配方 / ${added.inventory} 原料`);
               }
@@ -868,9 +874,27 @@
               confirmText: '确认恢复',
               icon: 'upload',
               onConfirm: () => {
+                const prevState = state;
+                const prevSizes = selectedSizes;
+                const prevBg = sanitizeAvatarUrl(state.settings && state.settings.customBg);
+                const prevBgCleared = Boolean(state.settings && state.settings.customBgCleared);
                 state = clean;
                 selectedSizes = {};
-                saveState();
+                if (clean.settings.customBg) {
+                  state.settings.customBgCleared = false;
+                } else {
+                  state.settings.customBg = prevBg;
+                  state.settings.customBgCleared = prevBgCleared;
+                }
+                if (!saveState()) {
+                  state = prevState;
+                  selectedSizes = prevSizes;
+                  return;
+                }
+                if (clean.settings.customBg) {
+                  window.__customBgMutationSeq = (window.__customBgMutationSeq || 0) + 1;
+                  saveCustomBg(clean.settings.customBg);
+                }
                 render();
                 showToast('备份数据已恢复');
               }
@@ -925,7 +949,10 @@
               showToast('图片处理失败，请换一张');
               return;
             }
+            window.__customBgMutationSeq = (window.__customBgMutationSeq || 0) + 1;
             state.settings.customBg = dataUrl;
+            state.settings.customBgCleared = false;
+            saveState();
             render();
             saveCustomBg(dataUrl).then((res) => {
               if (res && res.ok) {
@@ -946,20 +973,29 @@
     }
 
     render();
-    readCustomBgFromIDB().then((idbBg) => {
-      if (idbBg && idbBg !== sanitizeAvatarUrl(state.settings && state.settings.customBg)) {
-        state.settings.customBg = idbBg;
-        applyTheme();
-        if (activeTab === 'profile') {
-          renderProfile();
-          if (window.lucide && typeof window.lucide.createIcons === 'function') {
-            window.lucide.createIcons();
+    if (typeof initOtaUpdater === 'function') {
+      initOtaUpdater();
+    }
+    const __bgInitSeq = window.__customBgMutationSeq || 0;
+    if (!state.settings || !state.settings.customBgCleared) {
+      const bgPromise = (typeof __earlyBgPromise !== 'undefined' && __earlyBgPromise)
+        ? __earlyBgPromise
+        : readCustomBgFromIDB();
+      bgPromise.then((idbBg) => {
+        if ((window.__customBgMutationSeq || 0) !== __bgInitSeq) return;
+        if (state.settings && state.settings.customBgCleared) return;
+        if (idbBg && idbBg !== sanitizeAvatarUrl(state.settings && state.settings.customBg)) {
+          state.settings.customBg = idbBg;
+          applyTheme();
+          if (activeTab === 'profile') {
+            renderProfile();
+            refreshIcons();
           }
         }
-      }
-    }).catch((err) => {
-      console.warn('[teaspace] 从 IndexedDB 恢复背景图失败:', err);
-    });
+      }).catch((err) => {
+        console.warn('[teaspace] 从 IndexedDB 恢复背景图失败:', err);
+      });
+    }
 
     // 禁用双指捏合缩放（覆盖 iOS Safari / Android 触屏 / Mac 触控板 pinch 缩放）
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(evtName => {

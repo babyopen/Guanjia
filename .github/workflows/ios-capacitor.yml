@@ -38,7 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APP_VERSION=$(grep -oE "APP_VERSION\s*=\s*'[^']+'" js/data.js | head -n 1 | sed -E "s/.*'([^']+)'.*/\1/")
-          if [ -z "$APP_VERSION" ]; then APP_VERSION="3.21"; fi
+          if [ -z "$APP_VERSION" ]; then APP_VERSION="3.22"; fi
           TAG="v${APP_VERSION}"
           MAX_BUILD=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null \
             | grep -oE "TeaSpace-Legacy-v${APP_VERSION}-b[0-9]+-unsigned\.ipa" \

@@ -26,7 +26,7 @@ struct RecipesView: View {
     @Binding var searchText: String
     @Binding var selectedFilter: String
 
-    @State private var expandedIds: Set<String> = []
+    @State private var expandedId: String?
     @State private var editorTarget: RecipeEditorTarget?
     @State private var pendingDeleteRecipe: Recipe?
     @State private var historyRecipeId: String?
@@ -56,6 +56,7 @@ struct RecipesView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scrollProxy in
             List {
                 // 分类筛选栏
                 Section {
@@ -77,7 +78,8 @@ struct RecipesView: View {
                 } else {
                     ForEach(filteredRecipes) { recipe in
                         Section {
-                            recipeRow(recipe)
+                            recipeRow(recipe, scrollProxy: scrollProxy)
+                                .id(recipe.id)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) {
                                         pendingDeleteRecipe = recipe
@@ -137,6 +139,7 @@ struct RecipesView: View {
                 .padding(.bottom, 12)
                 .topBarBackdrop()
             }
+            }
             .navigationDestination(isPresented: $showPrep) {
                 PrepView()
             }
@@ -177,7 +180,7 @@ struct RecipesView: View {
             Button("删除配方", role: .destructive) {
                 if let r = pendingDeleteRecipe {
                     store.deleteRecipe(r.id)
-                    expandedIds.remove(r.id)
+                    if expandedId == r.id { expandedId = nil }
                 }
                 pendingDeleteRecipe = nil
             }
@@ -189,18 +192,35 @@ struct RecipesView: View {
         }
     }
 
-    private func toggleExpand(_ id: String) {
+    private func toggleExpand(_ id: String, scrollProxy: ScrollViewProxy) {
+        let previousId = expandedId
+        let isOpening = previousId != id
+        let collapsingAbove: Bool
+        if isOpening,
+           let prevId = previousId,
+           let prevIdx = filteredRecipes.firstIndex(where: { $0.id == prevId }),
+           let nextIdx = filteredRecipes.firstIndex(where: { $0.id == id }) {
+            collapsingAbove = prevIdx < nextIdx
+        } else {
+            collapsingAbove = false
+        }
+
         withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-            if expandedIds.contains(id) {
-                expandedIds.remove(id)
-            } else {
-                expandedIds.insert(id)
+            expandedId = isOpening ? id : nil
+        }
+
+        if collapsingAbove {
+            // 等待上方卡片收起布局更新后，将被点开的卡片标题拉回搜索栏下方可视区
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                    scrollProxy.scrollTo(id, anchor: .top)
+                }
             }
         }
     }
 
-    private func recipeRow(_ recipe: Recipe) -> some View {
-        let isExpanded = expandedIds.contains(recipe.id)
+    private func recipeRow(_ recipe: Recipe, scrollProxy: ScrollViewProxy) -> some View {
+        let isExpanded = expandedId == recipe.id
         let activeSize = store.selectedSizes[recipe.id] ?? recipe.variants.first?.size ?? recipe.size
         let activeVariant = recipe.variants.first(where: { $0.size == activeSize }) ?? recipe.variants.first
         let ingredients = activeVariant?.ingredients ?? recipe.ingredients
@@ -210,7 +230,7 @@ struct RecipesView: View {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
                     Button {
-                        toggleExpand(recipe.id)
+                        toggleExpand(recipe.id, scrollProxy: scrollProxy)
                     } label: {
                         HStack(spacing: 8) {
                             Text(recipe.name)
@@ -253,7 +273,7 @@ struct RecipesView: View {
                 .accessibilityLabel(recipe.favorite ? "取消收藏\(recipe.name)" : "收藏\(recipe.name)")
 
                 Button {
-                    toggleExpand(recipe.id)
+                    toggleExpand(recipe.id, scrollProxy: scrollProxy)
                 } label: {
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.semibold))
@@ -291,7 +311,7 @@ struct RecipesView: View {
                             .font(.body)
                             .foregroundStyle(.tertiary)
                     } else {
-                        StructuredRecipeStepsView(rawText: steps)
+                        StructuredRecipeStepsView(rawText: steps, customTags: store.state.settings.stepSnippets)
                     }
                 }
                 .padding(.top, 4)
@@ -1186,14 +1206,19 @@ private struct StructuredRecipeIngredientsView: View {
 private struct StructuredRecipeStepsView: View {
     @Environment(\.colorScheme) private var scheme
     let rawText: String
+    var customTags: [String] = []
 
     private let keywordRules: [(String, Color)] = [
+        ("冷饮版", .cyan),
+        ("冷饮", .cyan),
         ("冰沙版", .cyan),
         ("冰沙", .cyan),
         ("冰心", .cyan),
+        ("冰饮版", .cyan),
         ("冰饮", .cyan),
         ("去冰版", .blue),
         ("去冰", .blue),
+        ("少冰版", .teal),
         ("少冰", .teal),
         ("常温版", .teal),
         ("常温", .teal),
@@ -1266,9 +1291,24 @@ private struct StructuredRecipeStepsView: View {
         }
     }
 
+    private var effectiveRules: [(String, Color)] {
+        let builtInSet = Set(keywordRules.map { $0.0.trimmingCharacters(in: CharacterSet(charactersIn: "：:")) })
+        var extra: [(String, Color)] = []
+        var seen = builtInSet
+        let accent = AppTheme.brand(for: scheme)
+        for raw in customTags {
+            let kw = raw.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "：:"))
+            guard !kw.isEmpty, !seen.contains(kw) else { continue }
+            seen.insert(kw)
+            extra.append((kw, accent))
+        }
+        extra.sort { $0.0.count > $1.0.count }
+        return keywordRules + extra
+    }
+
     private func isVariantLineStart(_ line: String) -> Bool {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
-        return keywordRules.contains { rule in
+        return effectiveRules.contains { rule in
             let kw = rule.0
             if kw.hasSuffix("：") || kw.hasSuffix(":") {
                 return trimmed.hasPrefix(kw)
@@ -1282,7 +1322,7 @@ private struct StructuredRecipeStepsView: View {
         attributed.foregroundColor = .primary
 
         let trimmed = line.trimmingCharacters(in: .whitespaces)
-        for (keyword, color) in keywordRules {
+        for (keyword, color) in effectiveRules {
             let cleanKeyword = keyword.trimmingCharacters(in: CharacterSet(charactersIn: "：:"))
             let matchedPrefix: String?
             if trimmed.hasPrefix("\(cleanKeyword)：") || trimmed.hasPrefix("\(cleanKeyword):") {

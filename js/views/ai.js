@@ -13,8 +13,9 @@
         return;
       }
       bar.classList.remove('hidden');
-      const thumb = pendingAiAttachment.isImage && pendingAiAttachment.dataUrl
-        ? `<img src="${pendingAiAttachment.dataUrl}" alt="预览" style="width: 30px; height: 30px; object-fit: cover; border-radius: 8px;" />`
+      const safeThumbUrl = pendingAiAttachment.isImage ? sanitizeAvatarUrl(pendingAiAttachment.dataUrl) : '';
+      const thumb = safeThumbUrl
+        ? `<img src="${safeThumbUrl}" alt="预览" style="width: 30px; height: 30px; object-fit: cover; border-radius: 8px;" />`
         : `<i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>`;
       bar.innerHTML = `
         ${thumb}

@@ -8,11 +8,15 @@
     let snippetInputTarget = null; // 'ingredient' | 'step' | null
 
     const RECIPE_LABEL_RULES = [
+      { kw: '冷饮版', cls: 'step-kw-cyan' },
+      { kw: '冷饮', cls: 'step-kw-cyan' },
+      { kw: '冰饮版', cls: 'step-kw-cyan' },
       { kw: '冰饮', cls: 'step-kw-cyan' },
       { kw: '冰沙版', cls: 'step-kw-cyan' },
       { kw: '冰沙', cls: 'step-kw-cyan' },
       { kw: '去冰版', cls: 'step-kw-blue' },
       { kw: '去冰', cls: 'step-kw-blue' },
+      { kw: '少冰版', cls: 'step-kw-blue' },
       { kw: '少冰', cls: 'step-kw-blue' },
       { kw: '常温版', cls: 'step-kw-cyan' },
       { kw: '常温', cls: 'step-kw-cyan' },
@@ -52,39 +56,124 @@
       return '';
     }
 
+    function classifyRecipeBlockStyle(title) {
+      const t = String(title || '').trim();
+      if (t.startsWith('注') || t.startsWith('备注') || t.startsWith('提示') || t.startsWith('小贴士')) {
+        return { kind: 'note', icon: 'info', cls: 'recipe-block-note' };
+      }
+      if (t.includes('去冰') || t.includes('少冰') || t.includes('常温')) {
+        return { kind: 'noIce', icon: 'droplet', cls: 'recipe-block-noice' };
+      }
+      if (t.includes('冰沙') || t.includes('冰饮') || t.includes('冷') || t.includes('正常冰')) {
+        return { kind: 'slush', icon: 'snowflake', cls: 'recipe-block-slush' };
+      }
+      if (t.includes('热') || t.includes('温')) {
+        return { kind: 'hot', icon: 'flame', cls: 'recipe-block-hot' };
+      }
+      return { kind: 'neutral', icon: 'tag', cls: 'recipe-block-neutral' };
+    }
+
     function splitRecipeKeyValue(line) {
       const s = String(line || '').trim();
-      const m = s.match(/^([^：:]{1,10})([：:])\s*(.+)$/);
+      const m = s.match(/^([^：:]{1,8})([：:])\s*(.+)$/);
       if (!m) return null;
       return { key: m[1].trim(), sep: m[2], value: m[3].trim() };
     }
 
+    function parseRecipeBlocks(rawText) {
+      const normalized = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const rawGroups = normalized
+        .split('\n\n')
+        .map(g => g.trim())
+        .filter(Boolean);
+
+      return rawGroups.map(group => {
+        const lines = group.split('\n').map(l => l.trim()).filter(Boolean);
+        if (lines.length === 0) return { title: null, style: classifyRecipeBlockStyle(''), lines: [] };
+        const first = lines[0];
+        if ((first.endsWith('：') || first.endsWith(':')) && lines.length > 1) {
+          const cleanTitle = first.slice(0, -1).trim();
+          return {
+            title: cleanTitle,
+            style: classifyRecipeBlockStyle(cleanTitle),
+            lines: lines.slice(1)
+          };
+        }
+        const kv = splitRecipeKeyValue(first);
+        if (kv && lines.length === 1) {
+          const style = classifyRecipeBlockStyle(kv.key);
+          if (style.kind !== 'neutral') {
+            return { title: kv.key, style, lines: [kv.value] };
+          }
+        }
+        return { title: null, style: classifyRecipeBlockStyle(''), lines };
+      });
+    }
+
+    function getIngredientSectionHeader(line) {
+      const trimmed = String(line || '').trim();
+      if (!trimmed.endsWith('：') && !trimmed.endsWith(':')) return null;
+      const title = trimmed.slice(0, -1).trim();
+      if (!title || title.length > 8) return null;
+      const style = classifyRecipeBlockStyle(title);
+      if (style.kind === 'neutral') return null;
+      return { title, style };
+    }
+
+    function renderRecipePillBadgeHtml(title, style, extraClass) {
+      return `<span class="recipe-block-pill ${style.cls}${extraClass ? ` ${extraClass}` : ''}"><i data-lucide="${style.icon}" class="w-3 h-3 shrink-0"></i><span>${escapeHtml(title)}</span></span>`;
+    }
+
     function renderStructuredIngredientsHtml(rawText) {
       const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
-      if (!text) return '<div class="text-[13px]" style="color: var(--muted);">暂未填写</div>';
-      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-      const hasAnyKv = lines.some(l => Boolean(splitRecipeKeyValue(l)));
-      if (!hasAnyKv) {
-        return `<div class="whitespace-pre-line">${escapeHtml(text)}</div>`;
-      }
-      return `<div class="recipe-ing-list">${lines.map(line => {
-        const kv = splitRecipeKeyValue(line);
-        if (kv) {
-          return `<div class="recipe-ing-row"><span class="recipe-ing-key">${escapeHtml(kv.key)}</span><span class="recipe-ing-val">${escapeHtml(kv.value)}</span></div>`;
-        }
-        return `<div class="recipe-ing-plain">${escapeHtml(line)}</div>`;
+      if (!text) return '<div class="recipe-block recipe-block-neutral text-[13px]" style="color: var(--muted);">暂未填写</div>';
+
+      const blocks = parseRecipeBlocks(text);
+      return `<div class="recipe-blocks">${blocks.map(block => {
+        const headerHtml = block.title
+          ? `<div class="recipe-block-header">${renderRecipePillBadgeHtml(block.title, block.style)}</div>`
+          : '';
+        const linesHtml = block.lines.map((line, idx) => {
+          const inlineHeader = getIngredientSectionHeader(line);
+          if (inlineHeader) {
+            return `<div class="recipe-block-header${idx > 0 ? ' is-inline-next' : ''}">${renderRecipePillBadgeHtml(inlineHeader.title, inlineHeader.style)}</div>`;
+          }
+          if (line.startsWith('（') || line.startsWith('(')) {
+            return `<div class="recipe-ing-tip"><i data-lucide="lightbulb" class="w-3.5 h-3.5 shrink-0"></i><span>${escapeHtml(line)}</span></div>`;
+          }
+          const kv = splitRecipeKeyValue(line);
+          if (kv) {
+            return `<div class="recipe-ing-row"><span class="recipe-ing-key">${escapeHtml(kv.key)}</span><span class="recipe-ing-val">${escapeHtml(kv.value)}</span></div>`;
+          }
+          return `<div class="recipe-ing-plain">${escapeHtml(line)}</div>`;
+        }).join('');
+        return `<div class="recipe-block ${block.style.cls}">${headerHtml}<div class="recipe-ing-list">${linesHtml}</div></div>`;
       }).join('')}</div>`;
+    }
+
+    function getCustomStepHighlightRules() {
+      const tags = typeof getStepSnippets === 'function' ? getStepSnippets() : [];
+      const seen = new Set(RECIPE_LABEL_RULES.map(r => r.kw));
+      const custom = [];
+      tags.forEach(rawTag => {
+        const kw = String(rawTag || '').replace(/[：:]+$/, '').trim();
+        if (!kw || seen.has(kw)) return;
+        seen.add(kw);
+        custom.push({ kw, cls: classifyRecipeLabelClass(kw) || 'step-kw-accent' });
+      });
+      return custom.sort((a, b) => b.kw.length - a.kw.length);
     }
 
     function renderHighlightedStepsHtml(rawSteps) {
       const text = String(rawSteps || '');
       if (!text) return '';
+      const allRules = [...RECIPE_LABEL_RULES, ...getCustomStepHighlightRules()];
       return text.split('\n').map(line => {
         const leadingMatch = line.match(/^(\s*)/);
         const leading = leadingMatch ? leadingMatch[1] : '';
         const rest = line.slice(leading.length);
-        for (let i = 0; i < RECIPE_LABEL_RULES.length; i += 1) {
-          const { kw, cls } = RECIPE_LABEL_RULES[i];
+        for (let i = 0; i < allRules.length; i += 1) {
+          const { kw, cls } = allRules[i];
           if (rest.startsWith(kw + '：') || rest.startsWith(kw + ':')) {
             const sep = rest.charAt(kw.length);
             const after = rest.slice(kw.length + 1);
@@ -151,11 +240,11 @@
             ${expanded ? `
               <div class="px-4 pb-4 pt-3 border-t space-y-3 relative z-10" style="border-color: var(--divider);">
                 <div>
-                  <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">原料配比（${escapeHtml(activeVar.size)}）</p>
-                  <div class="recipe-ingredients-box text-[13.5px] leading-relaxed rounded-[18px] p-3.5">${renderStructuredIngredientsHtml(activeVar.ingredients)}</div>
+                  <p class="prep-section-label mb-2"><i data-lucide="leaf" class="w-3.5 h-3.5"></i><span>原料配比（${escapeHtml(activeVar.size)}）</span></p>
+                  ${renderStructuredIngredientsHtml(activeVar.ingredients)}
                 </div>
                 <div>
-                  <p class="text-[11px] font-bold tracking-wide mb-1.5" style="color: var(--accent-deep);">制作步骤</p>
+                  <p class="prep-section-label mb-2"><i data-lucide="list-ordered" class="w-3.5 h-3.5"></i><span>制作步骤</span></p>
                   <div class="text-[13.5px] leading-relaxed whitespace-pre-line px-1">${renderHighlightedStepsHtml(activeVar.steps)}</div>
                 </div>
                 <div class="flex justify-end gap-2 pt-1 flex-wrap">

@@ -313,7 +313,7 @@ struct ProfileView: View {
                             showUpdateSheet = true
                         }
                         softDivider
-                        menuRow(icon: "info.circle", color: .gray, title: "关于茶铺管家") {
+                        menuRow(icon: "info.circle", color: .gray, title: "关于 Tea Space") {
                             showAbout = true
                         }
                     }
@@ -430,7 +430,7 @@ struct ProfileView: View {
         } message: {
             Text("当前自定义配方、库存与效期记录将被示范数据覆盖。")
         }
-        .alert("茶铺管家", isPresented: $showAbout) {
+        .alert("Tea Space", isPresented: $showAbout) {
             Button("知道了", role: .cancel) {}
         } message: {
             Text("版本 v\(ShopState.appVersion)（\(ShopState.appBuildDate)）\n纯原生 SwiftUI · Apple HIG & Liquid Glass\n飞鹅云 UKEY 已启用 Keychain 安全存储\n数据键：\(ShopState.storageKey)")

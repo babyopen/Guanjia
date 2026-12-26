@@ -48,7 +48,10 @@
     loadSource('js/data.js'),
     loadSource('js/printer.js'),
     loadSource('js/ai-core.js'),
+    loadSource('js/bg-storage.js'),
+    loadSource('js/versioning.js'),
     loadSource('js/store.js'),
+    loadSource('js/ota.js'),
     `
     let passed = 0;
     let failed = 0;
@@ -184,6 +187,98 @@
 
     test('sha1Hex matches RFC 3174 test vector for "abc"', () => {
       assertEq(sha1Hex('abc'), 'a9993e364706816aba3e25717850c26c9cd0d89d', 'sha1("abc")');
+    });
+
+    test('loadState round-trips revisions and stocktakeLogs without TDZ error', () => {
+      const sample = sanitizeState({
+        recipes: [{
+          id: 'r_tdz',
+          name: 'TDZ 测试配方',
+          category: '奶茶系列',
+          version: 2,
+          revisions: [{ id: 'rv_tdz', version: 1, savedAt: '2026-12-26 10:00', note: '初版', source: 'manual', name: 'TDZ 测试配方', category: '奶茶系列', size: '中杯', ingredients: '', steps: '', variants: [] }]
+        }],
+        inventory: [],
+        batches: [],
+        stocktakeLogs: [{ id: 'st_tdz', savedAt: '2026-12-26 10:00', scopeLabel: '全部原料', total: 1, counted: 1, diffCount: 0, gainCount: 0, lossCount: 0, diffs: [] }]
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
+      const reloaded = loadState();
+      assertEq(reloaded.recipes.length, 1, 'reloaded recipes count');
+      assertEq(reloaded.recipes[0].revisions.length, 1, 'reloaded revisions count');
+      assertEq(reloaded.stocktakeLogs.length, 1, 'reloaded stocktakeLogs count');
+      localStorage.removeItem(STORAGE_KEY);
+    });
+
+    test('customBgCleared prevents legacy background resurrection on loadState', () => {
+      const oldBg = 'data:image/jpeg;base64,T0xEQkc=';
+      localStorage.setItem('milktea_manager_bg_v1', oldBg);
+      const clearedState = sanitizeState({
+        recipes: [],
+        inventory: [],
+        batches: [],
+        settings: { customBg: '', customBgCleared: true }
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(clearedState));
+      const reloaded = loadState();
+      assertEq(reloaded.settings.customBg, '', 'cleared bg stays empty');
+      assertEq(reloaded.settings.customBgCleared, true, 'cleared flag preserved');
+      clearLegacyCustomBgStorage();
+      assertEq(localStorage.getItem('milktea_manager_bg_v1'), null, 'legacy bg key removed');
+      localStorage.removeItem(STORAGE_KEY);
+    });
+
+    test('saveState locks error toast on QuotaExceededError', () => {
+      const origSet = localStorage.setItem;
+      const origToast = globalThis.showToast;
+      const captured = [];
+      globalThis.showToast = (msg, isPriority) => captured.push({ msg, isPriority: Boolean(isPriority) });
+      window.__saveErrorLockUntil = 0;
+      localStorage.setItem = () => {
+        const err = new Error('quota');
+        err.name = 'QuotaExceededError';
+        throw err;
+      };
+      try {
+        const ok = saveState();
+        assertEq(ok, false, 'saveState returns false on quota error');
+        assertTrue(window.__saveErrorLockUntil > Date.now(), 'error lock timestamp set');
+        assertTrue(captured.length === 1 && captured[0].isPriority === true, 'priority error toast emitted');
+      } finally {
+        localStorage.setItem = origSet;
+        globalThis.showToast = origToast;
+        window.__saveErrorLockUntil = 0;
+      }
+    });
+
+    test('otaCompareSemver compares 2-part and 3-part versions accurately', () => {
+      assertEq(otaCompareSemver('3.21', '3.21.0'), 0, '3.21 == 3.21.0');
+      assertTrue(otaCompareSemver('3.22', '3.21.9') > 0, '3.22 > 3.21.9');
+      assertTrue(otaCompareSemver('v3.20', '3.21') < 0, 'v3.20 < 3.21');
+    });
+
+    test('otaValidateManifest enforces https zipUrl and 64-hex sha256', () => {
+      const httpUrl = 'http:' + '//test.local/a.zip';
+      const httpsUrl = 'https:' + '//test.local/www-update.zip';
+      assertEq(otaValidateManifest({ appVersion: '3.22', zipUrl: httpUrl }), null, 'http rejected');
+      const good = otaValidateManifest({
+        appVersion: '3.22',
+        buildNumber: 4,
+        zipUrl: httpsUrl,
+        sha256: 'A'.repeat(64)
+      });
+      assertTrue(good !== null, 'valid manifest accepted');
+      assertEq(good.bundleVersion, '3.22-b4', 'bundleVersion synthesized');
+      assertEq(good.sha256, 'a'.repeat(64), 'sha256 lowercased');
+    });
+
+    test('otaIsUpdateNewer detects newer semver, sha256 change, or higher buildNumber', () => {
+      const sha1 = '1'.repeat(64);
+      const sha2 = '2'.repeat(64);
+      assertTrue(otaIsUpdateNewer({ appVersion: '3.22', buildNumber: 1, sha256: sha1 }, { appVersion: '3.21', appliedSha256: sha1, appliedVersion: '3.21-b1' }), 'higher semver');
+      assertEq(otaIsUpdateNewer({ appVersion: '3.21', buildNumber: 1, sha256: sha1 }, { appVersion: '3.21', appliedSha256: sha1, appliedVersion: '3.21-b1' }), false, 'same sha256 not newer');
+      assertTrue(otaIsUpdateNewer({ appVersion: '3.21', buildNumber: 2, sha256: sha2 }, { appVersion: '3.21', appliedSha256: sha1, appliedVersion: '3.21-b1' }), 'changed sha256 triggers update');
+      assertTrue(otaIsUpdateNewer({ appVersion: '3.21', buildNumber: 3, sha256: '' }, { appVersion: '3.21', appliedSha256: '', appliedVersion: '3.21-b2' }), 'higher buildNumber triggers update');
     });
 
     console.log('\\nSummary: ' + passed + ' passed, ' + failed + ' failed');

@@ -2093,7 +2093,7 @@ final class ShopStore: ObservableObject {
             let info = DateHelper.expiryInfo(for: b, warnMinutes: warnMinutes)
             return "- \(b.name)(\(b.storage)): \(info.displayExpiry) [\(info.badgeText)]"
         }.joined(separator: "\n")
-        return "你是「Tea Space / 茶铺管家」奶茶门店助手，请用简洁中文回答。\n\n【配方】\n\(rText)\n\n【仓库库存】\n\(iText)\n\n【效期批次】\n\(bText)"
+        return "你是「Tea Space」奶茶门店助手，请用简洁中文回答。\n\n【配方】\n\(rText)\n\n【仓库库存】\n\(iText)\n\n【效期批次】\n\(bText)"
     }
 
     private func askCloudLLM(question: String, config: AISettings) async -> (ok: Bool, text: String) {

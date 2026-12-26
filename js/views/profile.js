@@ -575,10 +575,15 @@
         onConfirm: () => {
           state = JSON.parse(JSON.stringify(DEFAULT_STATE));
           selectedSizes = {};
+          selectedPrepSizes = {};
           expandedRecipeId = 'r1';
+          expandedKbId = 'bl_demo_1';
           searchQuery = '';
-          filters = { recipes: '全部', inventory: '全部', expiry: '全部' };
+          filters = { recipes: '全部', inventory: '全部', expiry: '全部', kb: '全部' };
           document.getElementById('search-input').value = '';
+          state.settings.customBg = '';
+          state.settings.customBgCleared = true;
+          saveCustomBg('');
           saveState();
           render();
           showToast('已恢复初始示例数据');
@@ -591,6 +596,10 @@
       const form = document.getElementById('modal-form');
       if (!title || !form) return;
 
+      const isNative = typeof isOtaNativeSupported === 'function' && isOtaNativeSupported();
+      const savedUrl = typeof otaGetManifestUrl === 'function' ? otaGetManifestUrl() : '';
+      const applied = typeof otaGetAppliedMeta === 'function' ? otaGetAppliedMeta() : { sha256: '', version: '' };
+
       form.dataset.mode = 'check-update';
       delete form.dataset.editId;
       title.textContent = '关于与检查更新';
@@ -602,24 +611,80 @@
           <div>
             <h3 class="text-[17px] font-bold tracking-tight">Tea Space</h3>
             <span class="glass-chip inline-block mt-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold" style="color: var(--accent-deep);">当前版本 v${escapeHtml(APP_VERSION)} · ${escapeHtml(APP_BUILD_DATE)}</span>
+            <p id="ota-bundle-meta" class="text-[11.5px] mt-1" style="color: var(--muted);">${isNative ? '正在读取当前资源包信息…' : '当前为浏览器预览模式（热更新仅在 Capacitor App 内生效）'}</p>
+            ${applied.version ? `<p class="text-[11px] mt-0.5" style="color: var(--muted);">已记录热更新：${escapeHtml(applied.version)}${applied.sha256 ? ` · ${escapeHtml(applied.sha256.slice(0, 8))}` : ''}</p>` : ''}
           </div>
         </div>
-        <div class="variant-editor-card space-y-1.5 text-[13px] leading-relaxed">
-          <p class="font-semibold" style="color: var(--ink);">检查更新说明</p>
-          <p style="color: var(--muted);">当前为本地离线版本，尚未接入远程自动更新服务；如需升级，请刷新托管页面或覆盖安装新版。</p>
+        <div class="variant-editor-card space-y-2">
+          <label class="field-label" style="margin-bottom: 0;">热更新清单地址（HTTPS）</label>
+          <input id="ota-manifest-url-input" type="url" value="${escapeHtml(savedUrl)}" placeholder="粘贴 update-manifest.json 的 HTTPS 地址" autocomplete="off" class="glass-input w-full text-[12.5px]" />
+          <div class="flex items-center gap-2">
+            <button type="button" data-action="ota-save-and-check" class="btn-tap glass-chip flex-1 py-2 rounded-full text-[13px] font-semibold inline-flex items-center justify-center gap-1.5" style="color: var(--accent-deep);">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 保存并检查更新
+            </button>
+            ${isNative ? `<button type="button" data-action="ota-reset-builtin" id="ota-reset-btn" class="btn-tap glass-chip hidden px-3 py-2 rounded-full text-[12.5px] font-semibold" style="color: var(--muted);">恢复内置</button>` : ''}
+          </div>
         </div>
-        <div class="variant-editor-card space-y-1 text-[12.5px] leading-relaxed" style="color: var(--muted);">
-          <p class="font-semibold mb-1" style="color: var(--ink);">近期更新</p>
-          <p>• 新增「关于」、版本号展示与检查更新弹窗</p>
-          <p>• 新增自定义背景图，支持本地压缩与一键恢复默认</p>
-          <p>• 精简杯型显示为「中杯 / 大杯 / 霸王杯」</p>
-          <p>• 为删除、退出、重置与导入覆盖补充二次确认弹窗</p>
+        <div id="ota-status-box" class="variant-editor-card space-y-2 text-[13px] leading-relaxed">
+          <p class="font-semibold" style="color: var(--ink);">热更新说明</p>
+          <p style="color: var(--muted);">${isNative ? '已接入 Capacitor Updater 自托管热更新（手动模式，含 SHA-256 校验与启动异常自动回滚）。填入 update-manifest.json 地址即可检查并应用新版 Web 资源包。' : '当前处于普通浏览器中，仍可测试读取 update-manifest.json 检查是否有新版本；实际下载与切换热更新包需在 Android / Legacy iOS Capacitor 安装包内执行。'}</p>
         </div>
-        <button type="submit" class="btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">知道了</button>
+        <button type="button" data-action="ota-download-apply" id="ota-apply-btn" class="hidden btn-tap glass-pill-btn w-full py-3 rounded-full text-[14px] font-bold text-white">下载并应用热更新</button>
+        <button type="submit" class="btn-tap glass-chip w-full py-2.5 rounded-full text-[13.5px] font-semibold" style="color: var(--ink);">关闭</button>
       `;
       showModal();
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
+      }
+      if (isNative && typeof otaGetCurrentBundle === 'function') {
+        otaGetCurrentBundle().then((info) => {
+          const metaEl = document.getElementById('ota-bundle-meta');
+          const resetBtn = document.getElementById('ota-reset-btn');
+          if (metaEl) {
+            metaEl.textContent = info.isBuiltin
+              ? '当前运行：内置资源包（builtin）'
+              : `当前运行：热更新包 ${info.version || info.id}`;
+          }
+          if (resetBtn) resetBtn.classList.toggle('hidden', info.isBuiltin);
+        });
+      }
+      if (savedUrl && typeof runOtaCheckUI === 'function') {
+        runOtaCheckUI(savedUrl);
+      }
+    }
+
+    async function runOtaCheckUI(url) {
+      const box = document.getElementById('ota-status-box');
+      const applyBtn = document.getElementById('ota-apply-btn');
+      if (applyBtn) applyBtn.classList.add('hidden');
+      if (box) {
+        box.innerHTML = `<p style="color: var(--muted);">正在检查新版本…</p>`;
+      }
+      const res = await otaCheckForUpdate(url);
+      if (!box) return;
+      if (!res.ok) {
+        box.innerHTML = `<p class="font-semibold" style="color: var(--ink);">检查结果</p><p style="color: var(--muted);">${escapeHtml(res.reason || '检查失败')}</p>`;
+        return;
+      }
+      const m = res.manifest;
+      const verLabel = m.bundleVersion || m.appVersion;
+      if (!res.hasUpdate) {
+        box.innerHTML = `
+          <p class="font-semibold num-ok">已是最新版本（${escapeHtml(verLabel)}）</p>
+          ${m.publishedAt ? `<p class="text-[12px]" style="color: var(--muted);">发布时间：${escapeHtml(m.publishedAt)}</p>` : ''}
+        `;
+        return;
+      }
+      const isNative = typeof isOtaNativeSupported === 'function' && isOtaNativeSupported();
+      box.innerHTML = `
+        <p class="font-semibold" style="color: var(--accent-deep);">发现可用热更新：${escapeHtml(verLabel)}</p>
+        ${m.publishedAt ? `<p class="text-[12px]" style="color: var(--muted);">发布时间：${escapeHtml(m.publishedAt)}</p>` : ''}
+        ${m.sha256 ? `<p class="text-[11.5px] font-mono break-all" style="color: var(--muted);">SHA-256：${escapeHtml(m.sha256.slice(0, 16))}…</p>` : ''}
+        ${!isNative ? `<p class="text-[12px]" style="color: var(--muted);">请在 Capacitor App 内点击下载并应用。</p>` : ''}
+      `;
+      if (applyBtn && isNative) {
+        applyBtn.textContent = `下载并应用 ${verLabel}`;
+        applyBtn.classList.remove('hidden');
       }
     }
 

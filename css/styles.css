@@ -76,6 +76,17 @@ html, body {
     body.has-custom-bg .orb {
       opacity: 0;
     }
+    html.boot-has-custom-bg .custom-bg-layer {
+      background-image: var(--boot-custom-bg);
+      opacity: 1;
+      transition: none;
+    }
+    html.boot-has-custom-bg .custom-bg-scrim {
+      opacity: 1;
+    }
+    html.boot-has-custom-bg .orb {
+      opacity: 0;
+    }
     html[data-theme="dark"] body.has-custom-bg .custom-bg-scrim {
       background: rgba(10, 10, 12, 0.26);
     }
@@ -718,19 +729,19 @@ html, body {
 
     html[data-theme="dark"] body:not(.has-custom-bg) .glass,
     html[data-theme="dark"] body:not(.has-custom-bg) .card.glass {
-      background: #1C1613;
+      background: #1C1C1E;
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
-      border: none;
-      box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.65);
     }
 
     html[data-theme="dark"] body:not(.has-custom-bg) .glass-strong {
-      background: #231C18;
+      background: #2C2C2E;
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
-      border: none;
-      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.72);
     }
 
     html[data-theme="dark"] .card::before {
@@ -739,51 +750,51 @@ html, body {
     }
 
     html[data-theme="dark"] .glass-chip {
-      background: rgba(255, 255, 255, 0.09);
+      background: rgba(118, 118, 128, 0.24);
       border: none;
       color: var(--ink);
     }
 
     html[data-theme="dark"] .glass-input {
-      background-color: rgba(255, 255, 255, 0.07);
+      background-color: rgba(118, 118, 128, 0.24);
       border: 1px solid rgba(255, 255, 255, 0.06);
       color: var(--ink);
       box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
     }
     html[data-theme="dark"] .glass-input::placeholder {
-      color: rgba(245, 236, 228, 0.58);
+      color: rgba(235, 235, 245, 0.42);
     }
 
     html[data-theme="dark"] .glass-input:focus,
     html[data-theme="dark"] .select-shell:focus-within {
-      background-color: rgba(255, 255, 255, 0.14);
+      background-color: rgba(118, 118, 128, 0.34);
       border-color: color-mix(in srgb, var(--accent) 65%, transparent);
       box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
     }
 
     html[data-theme="dark"] .tab-btn {
-      color: rgba(245, 236, 228, 0.62);
+      color: rgba(235, 235, 245, 0.60);
     }
     html[data-theme="dark"] .tab-btn.is-active {
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(118, 118, 128, 0.36);
       color: var(--accent-deep);
       box-shadow: none;
     }
 
     html[data-theme="dark"] .filter-pill {
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(118, 118, 128, 0.20);
       border: none;
       color: var(--muted);
     }
     html[data-theme="dark"] .filter-pill.is-active {
       color: var(--accent-deep);
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(118, 118, 128, 0.36);
       box-shadow: none;
     }
 
     html[data-theme="dark"] .search-clear {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(118, 118, 128, 0.36);
+      border-color: rgba(255, 255, 255, 0.12);
       color: var(--ink);
     }
 
@@ -792,16 +803,16 @@ html, body {
     }
 
     html[data-theme="dark"] .ios-switch {
-      background: rgba(255, 255, 255, 0.18);
-      border-color: rgba(255, 255, 255, 0.22);
+      background: rgba(120, 120, 128, 0.36);
+      border-color: rgba(255, 255, 255, 0.12);
     }
     html[data-theme="dark"] .ios-switch.is-on {
       background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
-      border-color: rgba(255, 255, 255, 0.36);
+      border-color: rgba(255, 255, 255, 0.28);
     }
 
     html[data-theme="dark"] .modal-backdrop {
-      background: rgba(0, 0, 0, 0.56);
+      background: rgba(0, 0, 0, 0.62);
     }
 
     html[data-theme="dark"] .border-t,
@@ -811,14 +822,14 @@ html, body {
 
     html[data-theme="dark"] select option {
       background: #1C1C1E;
-      color: #F5ECE4;
+      color: #F5F5F7;
     }
 
     .modal-drag-handle {
       background: rgba(45, 30, 23, 0.18);
     }
     html[data-theme="dark"] .modal-drag-handle {
-      background: rgba(245, 236, 228, 0.26);
+      background: rgba(235, 235, 245, 0.26);
     }
     .modal-header-bar {
       border-bottom: 1px solid rgba(92, 56, 30, 0.10);
@@ -831,7 +842,7 @@ html, body {
       border: 1px solid rgba(92, 56, 30, 0.08);
     }
     html[data-theme="dark"] .account-avatar-card {
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(118, 118, 128, 0.16);
       border-color: rgba(255, 255, 255, 0.08);
     }
     .recipe-ingredients-box {
@@ -839,7 +850,7 @@ html, body {
       border: none;
     }
     html[data-theme="dark"] .recipe-ingredients-box {
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(118, 118, 128, 0.16);
       border: none;
     }
     .kb-yield-box {
@@ -983,291 +994,6 @@ html, body {
       transform: scale(1.1);
     }
 
-    /* ========== 全端响应式布局（手机 / 平板 / 电脑） ========== */
-    .app-shell {
-      width: 100%;
-      max-width: 520px;
-      min-height: 100vh;
-      min-height: 100dvh;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
-    }
-
-    /* iOS PWA black-translucent 模式下，浅色背景顶部状态栏文字为白色，叠加轻渐暗遮罩提升可读性 */
-    body::after {
-      content: "";
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: env(safe-area-inset-top, 0px);
-      z-index: 30;
-      pointer-events: none;
-      background: linear-gradient(180deg, rgba(24, 18, 14, 0.28) 0%, rgba(24, 18, 14, 0.08) 72%, rgba(24, 18, 14, 0) 100%);
-      transition: background 0.24s ease;
-    }
-
-    html[data-theme="dark"] body::after {
-      background: none;
-    }
-
-    .glass-header {
-      top: calc(10px + env(safe-area-inset-top, 0px));
-      margin: 10px 14px 0;
-    }
-
-    .bottom-nav-wrap {
-      bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) - 14px));
-    }
-
-    /* 平板竖屏/横屏（>= 640px） */
-    @media (min-width: 640px) {
-      .app-shell {
-        max-width: 860px;
-        padding-left: 12px;
-        padding-right: 12px;
-        box-shadow: none !important;
-      }
-
-      .glass-header {
-        top: calc(14px + env(safe-area-inset-top, 0px));
-        margin: 14px 14px 0;
-        padding: 14px 20px;
-      }
-
-      main {
-        padding-left: 14px !important;
-        padding-right: 14px !important;
-      }
-
-      #view-recipes:not(.hidden),
-      #view-kb:not(.hidden) {
-        display: block;
-        column-count: 2;
-        column-gap: 14px;
-      }
-
-      #view-recipes > article.card,
-      #view-kb > article.card {
-        display: inline-block;
-        width: 100%;
-        break-inside: avoid;
-        -webkit-column-break-inside: avoid;
-        margin-bottom: 14px;
-        vertical-align: top;
-      }
-
-      #view-inventory:not(.hidden),
-      #view-expiry:not(.hidden) {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px;
-        align-items: stretch;
-      }
-
-      /* 仓库与效期卡片统一高度与内部对齐 */
-      #view-inventory > article.card {
-        min-height: 108px;
-        height: 100%;
-        display: flex;
-        align-items: center;
-      }
-
-      #view-expiry > article.card {
-        min-height: 118px;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-      }
-
-      #view-recipes > *,
-      #view-inventory > *,
-      #view-expiry > * {
-        margin-top: 0 !important;
-      }
-
-      /* 统计栏、一键复制补货清单与空状态提示跨整行显示 */
-      #view-inventory > .grid,
-      #view-expiry > .grid,
-      #view-inventory > .text-center,
-      #view-expiry > .text-center {
-        grid-column: 1 / -1;
-      }
-
-      #view-recipes > .text-center,
-      #view-kb > .text-center {
-        column-span: all;
-      }
-
-      /* 「我的」页面居中收敛，避免小平板单列过宽 */
-      #view-profile {
-        max-width: 640px;
-        width: 100%;
-        margin: 0 auto;
-      }
-
-      .bottom-nav-default,
-      .bottom-nav-ai {
-        max-width: 560px;
-        gap: 12px;
-      }
-
-      #modal > div {
-        max-width: 540px !important;
-      }
-    }
-
-    /* 平板竖屏/横屏及以上（>= 768px）：「我的」页面采用等高对称双栏网格 */
-    @media (min-width: 768px) {
-      #view-profile:not(.hidden) {
-        max-width: 820px;
-        margin: 0 auto;
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px 18px;
-        align-items: stretch;
-      }
-
-      #view-profile > :nth-child(1) {
-        grid-column: 1;
-        grid-row: 1;
-        height: 100%;
-      }
-
-      #view-profile > :nth-child(2) {
-        grid-column: 2;
-        grid-row: 1;
-        height: 100%;
-      }
-
-      #view-profile > :nth-child(2) > .card {
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-      }
-
-      #view-profile > .profile-group-general,
-      #view-profile > .profile-group-data,
-      #view-profile > .profile-group-printer,
-      #view-profile > .profile-group-about {
-        display: flex;
-        flex-direction: column;
-      }
-
-      #view-profile > .profile-group-general > .card,
-      #view-profile > .profile-group-data > .card,
-      #view-profile > .profile-group-printer > .card,
-      #view-profile > .profile-group-about > .card {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-      }
-
-      /* 第二行：4 行 vs 4 行，等高对齐 */
-      #view-profile > .profile-group-general {
-        grid-column: 1;
-        grid-row: 2;
-      }
-
-      #view-profile > .profile-group-data {
-        grid-column: 2;
-        grid-row: 2;
-      }
-
-      /* 第三行：分类设置横向三等分，消除右侧留白 */
-      #view-profile > .profile-group-category {
-        grid-column: 1 / -1;
-        grid-row: 3;
-      }
-
-      #view-profile > .profile-group-category > .card {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-
-      #view-profile > .profile-group-category .settings-row {
-        padding: 15px 18px;
-      }
-
-      #view-profile > .profile-group-category .settings-row + .settings-row {
-        border-top: none;
-        border-left: 1px solid var(--divider);
-      }
-
-      /* 第四行：2 行 vs 2 行，等高对齐 */
-      #view-profile > .profile-group-printer {
-        grid-column: 1;
-        grid-row: 4;
-      }
-
-      #view-profile > .profile-group-about {
-        grid-column: 2;
-        grid-row: 4;
-      }
-    }
-
-    /* 桌面电脑 / 大屏平板（>= 1024px） */
-    @media (min-width: 1024px) {
-      .app-shell {
-        max-width: 1180px;
-        padding-left: 24px;
-        padding-right: 24px;
-        padding-bottom: calc(136px + env(safe-area-inset-bottom, 0px));
-      }
-
-      #search-filter-area:not(.hidden) {
-        display: grid;
-        grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-        align-items: center;
-        gap: 14px;
-      }
-
-      #search-filter-area > * {
-        margin-top: 0 !important;
-      }
-
-      #view-recipes:not(.hidden),
-      #view-kb:not(.hidden) {
-        column-count: 2;
-        column-gap: 16px;
-      }
-
-      #view-recipes > article.card,
-      #view-kb > article.card {
-        margin-bottom: 16px;
-      }
-
-      #view-inventory:not(.hidden),
-      #view-expiry:not(.hidden) {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 16px;
-      }
-
-      /* 桌面端收敛最大宽度并微调间距，保持等高对称双栏 */
-      #view-profile:not(.hidden) {
-        max-width: 1020px;
-        gap: 20px 22px;
-      }
-
-      .bottom-nav-default,
-      .bottom-nav-ai {
-        max-width: 620px;
-        gap: 14px;
-      }
-
-      .bottom-nav {
-        padding: 7px 10px;
-      }
-
-      #modal > div {
-        max-width: 600px !important;
-      }
-    }
-
-    /* ========== 系统无障碍降级适配（HIG：降低透明度 / 增强对比度） ========== */
     @media (prefers-reduced-transparency: reduce) {
       .glass,
       .glass-strong,
@@ -1684,6 +1410,7 @@ html, body {
     .step-kw-green { color: #16A34A; }
     .step-kw-purple { color: #7C3AED; }
     .step-kw-pink { color: #DB2777; }
+    .step-kw-accent { color: var(--accent-deep); }
 
     html[data-theme="dark"] .step-kw-cyan { color: #22D3EE; }
     html[data-theme="dark"] .step-kw-blue { color: #60A5FA; }
@@ -1722,6 +1449,117 @@ html, body {
     .recipe-ing-plain {
       font-size: 13.5px;
       line-height: 1.5;
+    }
+    .recipe-ing-tip {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      padding-top: 2px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+    .recipe-ing-tip svg {
+      margin-top: 2px;
+    }
+    .recipe-blocks {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .recipe-block {
+      border-radius: 16px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .recipe-block-neutral {
+      background: rgba(255, 255, 255, 0.34);
+    }
+    html[data-theme="dark"] .recipe-block-neutral {
+      background: rgba(118, 118, 128, 0.16);
+    }
+    .recipe-block-slush {
+      background: rgba(6, 182, 212, 0.08);
+    }
+    html[data-theme="dark"] .recipe-block-slush {
+      background: rgba(34, 211, 238, 0.12);
+    }
+    .recipe-block-noice {
+      background: rgba(59, 130, 246, 0.08);
+    }
+    html[data-theme="dark"] .recipe-block-noice {
+      background: rgba(96, 165, 250, 0.12);
+    }
+    .recipe-block-hot {
+      background: rgba(249, 115, 22, 0.08);
+    }
+    html[data-theme="dark"] .recipe-block-hot {
+      background: rgba(251, 146, 60, 0.12);
+    }
+    .recipe-block-note {
+      background: rgba(234, 179, 8, 0.10);
+    }
+    html[data-theme="dark"] .recipe-block-note {
+      background: rgba(250, 204, 21, 0.13);
+    }
+    .recipe-block-header {
+      display: flex;
+      align-items: center;
+    }
+    .recipe-block-header.is-inline-next {
+      padding-top: 6px;
+    }
+    .recipe-block-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .recipe-block-pill.recipe-block-slush {
+      color: #0891B2;
+      background: rgba(6, 182, 212, 0.14);
+    }
+    html[data-theme="dark"] .recipe-block-pill.recipe-block-slush {
+      color: #22D3EE;
+      background: rgba(34, 211, 238, 0.22);
+    }
+    .recipe-block-pill.recipe-block-noice {
+      color: #2563EB;
+      background: rgba(59, 130, 246, 0.14);
+    }
+    html[data-theme="dark"] .recipe-block-pill.recipe-block-noice {
+      color: #60A5FA;
+      background: rgba(96, 165, 250, 0.22);
+    }
+    .recipe-block-pill.recipe-block-hot {
+      color: #EA580C;
+      background: rgba(249, 115, 22, 0.14);
+    }
+    html[data-theme="dark"] .recipe-block-pill.recipe-block-hot {
+      color: #FB923C;
+      background: rgba(251, 146, 60, 0.22);
+    }
+    .recipe-block-pill.recipe-block-note {
+      color: #B45309;
+      background: rgba(234, 179, 8, 0.18);
+    }
+    html[data-theme="dark"] .recipe-block-pill.recipe-block-note {
+      color: #FACC15;
+      background: rgba(250, 204, 21, 0.22);
+    }
+    .recipe-block-pill.recipe-block-neutral {
+      color: var(--accent-deep);
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+    }
+    html[data-theme="dark"] .recipe-block-pill.recipe-block-neutral {
+      color: var(--accent-deep);
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
     }
 
     /* ========== 备料卡片详情排版（与配方页对齐） ========== */

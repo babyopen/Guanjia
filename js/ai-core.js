@@ -518,10 +518,13 @@ function askCloudLlm(question, aiCfg) {
   const sysPrompt = buildStoreContextText();
   if (cfg.provider === 'gemini') {
     const baseUrl = cfg.apiUrl.replace(/\/$/, '');
-    const url = `${baseUrl}/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const url = `${baseUrl}/${encodeURIComponent(cfg.model)}:generateContent`;
     return fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': cfg.apiKey
+      },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sysPrompt }] },
         contents: [{ role: 'user', parts: [{ text: question }] }]
@@ -783,7 +786,7 @@ function extractRecipesWithCloudLlm(userPrompt, attachment, aiCfg) {
 
   if (cfg.provider === 'gemini') {
     const baseUrl = cfg.apiUrl.replace(/\/$/, '');
-    const url = `${baseUrl}/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const url = `${baseUrl}/${encodeURIComponent(cfg.model)}:generateContent`;
     const parts = [{ text: textPart }];
     if (attachment && attachment.base64 && attachment.mimeType) {
       parts.push({
@@ -797,7 +800,10 @@ function extractRecipesWithCloudLlm(userPrompt, attachment, aiCfg) {
     }
     return fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': cfg.apiKey
+      },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: sysPrompt }] },
         contents: [{ role: 'user', parts }],
